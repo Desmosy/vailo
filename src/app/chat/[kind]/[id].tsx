@@ -13,8 +13,7 @@ import {
   useSendDirectMessage,
   useSendEventMessage,
   useEvent,
-  useEventMessages,
-} from '@/lib/api';
+  useEventMessages, useBlocked } from '@/lib/api';
 import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
@@ -109,6 +108,8 @@ function DirectChat({ me, other }: { me: string; other: string }) {
   const person = useProfile(other);
   const messages = useDirectMessages(me, other);
   const send = useSendDirectMessage(me, other);
+  const blocks = useBlocked(me);
+  const iBlocked = !!blocks.data?.has(other);
 
   if (person.isLoading) return <Loading />;
 
@@ -156,7 +157,13 @@ function DirectChat({ me, other }: { me: string; other: string }) {
         sending={send.isPending}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}
-        blocked={verified ? undefined : <VerifyNote what="send direct messages" />}
+        blocked={
+          iBlocked ? (
+            <T tone="text2">You blocked {person.data.name.split(' ')[0]}. Unblock them from their profile to send a message.</T>
+          ) : verified ? undefined : (
+            <VerifyNote what="send direct messages" />
+          )
+        }
       />
     </View>
   );

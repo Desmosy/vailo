@@ -4,13 +4,25 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Cover, artSource } from '@/components/Cover';
-import { Camera, ChevronDown, Heart, MessageCircle, Send, Trash, X } from '@/components/Icon';
+import { Camera, ChevronDown, Heart, MessageCircle, Send, X } from '@/components/Icon';
 import { Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { Avatar, Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
-import { useAddComment, useCreatePost, useDeletePost, useFeed, useMyEvents, useToggleLike, useEvents, type Post } from '@/lib/api';
+import { ReportBox } from '@/components/ReportBox';
+import {
+  useAddComment,
+  useCreatePost,
+  useDeletePost,
+  useEvents,
+  useFeed,
+  useTaggableEvents,
+  useToggleBlock,
+  useToggleLike,
+  type Post,
+  type PostComment,
+} from '@/lib/api';
 import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange, timeAgo } from '@/lib/format';
@@ -22,6 +34,7 @@ export default function Feed() {
   const feed = useFeed(userId);
   const wide = useWide();
   const signedIn = ready && !!userId && !!profile;
+  const posts = feed.data?.pages.flat() ?? [];
 
   const column = (
     <View style={{ gap: space[5] }}>
@@ -43,12 +56,30 @@ export default function Feed() {
           {verified ? <Composer /> : <VerifyNote what="post, comment or like" />}
           {feed.isLoading ? (
             <Loading />
-          ) : feed.error ? (
+          ) : feed.error && !feed.data ? (
             <ErrorNote message={`Could not load the feed. ${feed.error.message}`} />
-          ) : (feed.data ?? []).length === 0 ? (
+          ) : posts.length === 0 ? (
             <Empty title="Nothing here yet" body="Be the first to share a photo from a hike." />
           ) : (
-            feed.data!.map((post) => <PostCard key={post.id} post={post} me={userId!} verified={verified} />)
+            <>
+              {posts.map((post) => (
+                <PostCard key={post.id} post={post} me={userId!} verified={verified} />
+              ))}
+              {feed.hasNextPage ? (
+                <Button
+                  label="Load more"
+                  variant="secondary"
+                  onPress={() => feed.fetchNextPage()}
+                  loading={feed.isFetchingNextPage}
+                  style={{ alignSelf: 'center' }}
+                />
+              ) : (
+                <T v="small" tone="text3" style={{ textAlign: 'center' }}>
+                  You have seen every post.
+                </T>
+              )}
+              <ErrorNote message={feed.isFetchNextPageError ? 'Could not load more posts. Try again.' : null} />
+            </>
           )}
         </>
       )}
@@ -128,13 +159,14 @@ function Composer() {
   const t = useTheme();
   const { userId, profile } = useAuth();
   const create = useCreatePost(userId);
-  const mine = useMyEvents(userId);
+  const taggable = useTaggableEvents(userId);
   const [photo, setPhoto] = useState<{ uri: string; mime: string } | null>(null);
   const [caption, setCaption] = useState('');
   const [eventId, setEventId] = useState<string>('none');
   const [error, setError] = useState<string | null>(null);
 
-  const events = [{ value: 'none', label: 'No trek' }, ...(mine.data ?? []).map((tr) => ({ value: tr.id, label: tr.title }))];
+  // Only treks the person was part of can be tagged. The database checks this too.
+  const events = [{ value: 'none', label: 'No trek' }, ...(taggable.data ?? []).map((tr) => ({ value: tr.id, label: tr.title }))];
 
   async function choose() {
     setError(null);
@@ -216,17 +248,31 @@ function Composer() {
   );
 }
 
+type PostMenuChoice = '' | 'delete' | 'report' | 'block';
+
 function PostCard({ post, me, verified }: { post: Post; me: string; verified: boolean }) {
   const t = useTheme();
   const like = useToggleLike(me);
   const comment = useAddComment(me);
   const remove = useDeletePost();
+  const block = useToggleBlock(me);
   const [text, setText] = useState('');
   const [all, setAll] = useState(false);
-  const [confirm, setConfirm] = useState(false);
+  const [panel, setPanel] = useState<'none' | 'delete' | 'report' | 'block'>('none');
+  const [reporting, setReporting] = useState<number | null>(null);
 
+  const mine = post.user_id === me;
+  const removed = !!post.removed_at;
+  const first = post.author.name.split(' ')[0];
   const liked = post.likes.some((l) => l.user_id === me);
   const shown = all ? post.comments : post.comments.slice(-2);
+
+  const choices: { value: PostMenuChoice; label: string }[] = mine
+    ? [{ value: 'delete', label: 'Delete post' }]
+    : [
+        { value: 'report', label: 'Report post' },
+        { value: 'block', label: `Block ${first}` },
+      ];
 
   function send() {
     const body = text.trim();
@@ -235,7 +281,7 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
   }
 
   return (
-    <Card>
+    <Card style={removed ? { opacity: 0.7 } : undefined}>
       <View style={styles.head}>
         <Link href={`/u/${post.user_id}`} style={{ flex: 1 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
@@ -251,46 +297,85 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
             </View>
           </View>
         </Link>
-        {post.user_id === me ? (
-          confirm ? (
-            <View style={{ flexDirection: 'row', gap: 6 }}>
-              <Button label="Delete" size="sm" variant="danger" onPress={() => remove.mutate(post)} loading={remove.isPending} />
-              <Button label="Keep" size="sm" variant="ghost" onPress={() => setConfirm(false)} />
+        <Menu label="Post options" options={choices} value="" onChange={(v) => v && setPanel(v)} width={200}>
+          {() => (
+            <View accessibilityRole="button" accessibilityLabel="Post options" style={[styles.more, { borderColor: t.border }]}>
+              <ChevronDown size={16} color={t.text2} />
             </View>
-          ) : (
-            <Pressable accessibilityRole="button" accessibilityLabel="Delete post" onPress={() => setConfirm(true)} hitSlop={8}>
-              <Trash size={18} color={t.text3} />
-            </Pressable>
-          )
-        ) : null}
+          )}
+        </Menu>
       </View>
+
+      {removed ? (
+        <View style={[styles.removed, { backgroundColor: t.soft }]}>
+          <T v="strong">Removed by the Vailo team</T>
+          <T v="small" tone="text2">
+            Only you can see this post now. It broke the community rules.
+          </T>
+        </View>
+      ) : null}
+
+      {panel !== 'none' ? (
+        <View style={{ paddingHorizontal: space[3], paddingBottom: space[3], gap: space[2] }}>
+          {panel === 'delete' ? (
+            <>
+              <T tone="text2">Delete this post? This cannot be undone.</T>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <Button label="Delete" size="sm" variant="danger" onPress={() => remove.mutate(post)} loading={remove.isPending} />
+                <Button label="Keep" size="sm" variant="ghost" onPress={() => setPanel('none')} />
+              </View>
+            </>
+          ) : panel === 'report' ? (
+            <ReportBox type="post" targetId={String(post.id)} question="What is wrong with this post?" onClose={() => setPanel('none')} />
+          ) : (
+            <>
+              <T tone="text2">
+                Block {first}? You will not see each other&apos;s posts or comments, and neither of you can send the other a message. {first} will
+                not be told. You can unblock from their profile.
+              </T>
+              <View style={{ flexDirection: 'row', gap: 6 }}>
+                <Button
+                  label={`Block ${first}`}
+                  size="sm"
+                  variant="danger"
+                  onPress={() => block.mutate({ other: post.user_id, blocked: false })}
+                  loading={block.isPending}
+                />
+                <Button label="Never mind" size="sm" variant="ghost" onPress={() => setPanel('none')} />
+              </View>
+            </>
+          )}
+        </View>
+      ) : null}
 
       <Pressable accessibilityLabel="Photo. Double tap the heart below to like." onPress={post.event ? () => router.push(`/t/${post.event!.id}`) : undefined}>
         <Image source={artSource(post.image)} style={{ width: '100%', aspectRatio: 1, backgroundColor: t.pill }} contentFit="cover" transition={150} />
       </Pressable>
 
       <View style={{ padding: space[3], gap: space[2] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={liked ? 'Unlike' : 'Like'}
-            accessibilityState={{ selected: liked }}
-            onPress={() => (verified ? like.mutate({ postId: post.id, liked }) : router.push('/verify'))}
-            style={pstyle(({ pressed }) => [styles.action, liked && { backgroundColor: t.accentBg }, { transform: [{ scale: pressed ? 0.92 : 1 }] }])}>
-            <Heart size={20} color={liked ? t.accent : t.text} />
-            <T v="label" tone={liked ? 'accent' : 'text'}>
-              {post.likes.length}
-            </T>
-          </Pressable>
-          <View style={styles.action}>
-            <MessageCircle size={20} />
-            <T v="label">{post.comments.length}</T>
+        {removed ? null : (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={liked ? 'Unlike' : 'Like'}
+              accessibilityState={{ selected: liked }}
+              onPress={() => (verified ? like.mutate({ postId: post.id, liked }) : router.push('/verify'))}
+              style={pstyle(({ pressed }) => [styles.action, liked && { backgroundColor: t.accentBg }, { transform: [{ scale: pressed ? 0.92 : 1 }] }])}>
+              <Heart size={20} color={liked ? t.accent : t.text} />
+              <T v="label" tone={liked ? 'accent' : 'text'}>
+                {post.likes.length}
+              </T>
+            </Pressable>
+            <View style={styles.action}>
+              <MessageCircle size={20} />
+              <T v="label">{post.comments.length}</T>
+            </View>
           </View>
-        </View>
+        )}
 
         {post.caption ? (
           <T>
-            <T v="strong">{post.author.name.split(' ')[0]}</T> {post.caption}
+            <T v="strong">{first}</T> {post.caption}
           </T>
         ) : null}
 
@@ -301,36 +386,58 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
             </T>
           </Pressable>
         ) : null}
-        {shown.map((c) => (
-          <T key={c.id} v="small">
-            <T v="label">{c.profile.name.split(' ')[0]}</T> {c.body}
-          </T>
-        ))}
+        {shown.map((c) =>
+          reporting === c.id ? (
+            <ReportBox key={c.id} type="comment" targetId={String(c.id)} question="What is wrong with this comment?" onClose={() => setReporting(null)} />
+          ) : (
+            <CommentLine key={c.id} comment={c} me={me} onReport={() => setReporting(c.id)} />
+          ),
+        )}
 
-        {verified ? (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: 2 }}>
-          <Input
-            accessibilityLabel="Add a comment"
-            placeholder="Add a comment"
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={send}
-            maxLength={600}
-            style={{ flex: 1, minHeight: 36, borderRadius: 18, fontSize: 14 }}
-          />
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Send comment"
-            disabled={!text.trim() || comment.isPending}
-            onPress={send}
-            style={[styles.send, { backgroundColor: t.primary, opacity: text.trim() ? 1 : 0.3 }]}>
-            <Send size={16} color={t.onPrimary} />
-          </Pressable>
-        </View>
+        {verified && !removed ? (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: 2 }}>
+            <Input
+              accessibilityLabel="Add a comment"
+              placeholder="Add a comment"
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={send}
+              maxLength={600}
+              style={{ flex: 1, minHeight: 36, borderRadius: 18, fontSize: 14 }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send comment"
+              disabled={!text.trim() || comment.isPending}
+              onPress={send}
+              style={[styles.send, { backgroundColor: t.primary, opacity: text.trim() ? 1 : 0.3 }]}>
+              <Send size={16} color={t.onPrimary} />
+            </Pressable>
+          </View>
         ) : null}
-        <ErrorNote message={comment.error?.message ?? like.error?.message ?? remove.error?.message} />
+        <ErrorNote message={comment.error?.message ?? like.error?.message ?? remove.error?.message ?? block.error?.message} />
       </View>
     </Card>
+  );
+}
+
+/** One comment. Other people's comments can be reported; your removed ones say so. */
+function CommentLine({ comment: c, me, onReport }: { comment: PostComment; me: string; onReport: () => void }) {
+  const mine = c.user_id === me;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
+      <T v="small" style={{ flex: 1 }} tone={c.removed_at ? 'text3' : 'text'}>
+        <T v="label">{c.profile.name.split(' ')[0]}</T> {c.body}
+        {c.removed_at ? ' (Removed by the Vailo team. Only you can see it.)' : ''}
+      </T>
+      {mine ? null : (
+        <Pressable accessibilityRole="button" accessibilityLabel="Report comment" onPress={onReport} hitSlop={6}>
+          <T v="small" tone="text3" style={{ textDecorationLine: 'underline' }}>
+            Report
+          </T>
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -342,4 +449,6 @@ const styles = StyleSheet.create({
   head: { flexDirection: 'row', alignItems: 'center', gap: space[2], padding: space[3] },
   action: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 32, paddingHorizontal: 8, marginLeft: -8, borderRadius: 16 },
   send: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
+  more: { width: 32, height: 32, borderRadius: 16, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
+  removed: { marginHorizontal: space[3], marginBottom: space[3], padding: space[3], borderRadius: radius.md, gap: 2 },
 });

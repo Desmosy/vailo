@@ -180,6 +180,35 @@ select p.id, 'a0000000-0000-4000-8000-000000000008', 'How cold was it at night?'
 insert into public.post_comments (post_id, user_id, body, created_at)
 select p.id, 'a0000000-0000-4000-8000-000000000001', 'About -12 C in Gorak Shep. Bring the good sleeping bag.', p.created_at + interval '70 minutes' from public.posts p where p.image_url = 'art:everest-3';
 
+-- More tagged posts from people who were in the group, and older posts so
+-- the feed has more than one page.
+insert into public.posts (user_id, image_url, caption, event_id, created_at) values
+  ('a0000000-0000-4000-8000-000000000002', 'art:everest-2', 'Namche on the acclimatisation day. Bakery count: three.', 'ebc12day', now() - interval '5 hours'),
+  ('a0000000-0000-4000-8000-000000000005', 'art:annapurna-3', 'Rhododendrons on the way down to Ghandruk.', 'poonhill', now() - interval '26 hours');
+insert into public.posts (user_id, image_url, caption, created_at)
+select
+  (array['a0000000-0000-4000-8000-000000000002','a0000000-0000-4000-8000-000000000003','a0000000-0000-4000-8000-000000000005','a0000000-0000-4000-8000-000000000007'])[1 + n % 4]::uuid,
+  (array['art:kathmandu-1','art:kathmandu-2','art:mustang-1','art:mustang-2','art:langtang-3','art:other-1','art:other-2','art:other-3'])[1 + n % 8],
+  (array['Tea stop with a view.','Prayer flags at the pass.','Long day, good dal bhat.','Morning light on the ridge.','Market day in town.','Dust, wind and apple pie.'])[1 + n % 6],
+  now() - interval '7 days' - n * interval '19 hours'
+from generate_series(1, 14) as n;
+
+-- A reported post and a reported comment, waiting in the staff queue.
+insert into public.post_comments (post_id, user_id, body, created_at)
+select p.id, 'a0000000-0000-4000-8000-000000000003', 'DM me for cheap permits, no guide needed, cash only.', p.created_at + interval '2 hours'
+from public.posts p where p.image_url = 'art:annapurna-2';
+insert into public.reports (reporter_id, target_type, target_id, reason)
+select 'a0000000-0000-4000-8000-000000000004', 'comment', c.id::text, 'Selling permits and telling people to skip the guide.'
+from public.post_comments c where c.body like 'DM me for cheap permits%';
+insert into public.reports (reporter_id, target_type, target_id, reason)
+select 'a0000000-0000-4000-8000-000000000005', 'post', p.id::text, 'This photo is mine. They took it from my Instagram.'
+from public.posts p where p.image_url = 'art:manaslu-3';
+
+-- Aiko has blocked Tom. Neither sees the other's posts or comments, and
+-- neither can message the other. Tom is not told.
+insert into public.blocks (blocker_id, blocked_id) values
+  ('a0000000-0000-4000-8000-000000000004', 'a0000000-0000-4000-8000-000000000003');
+
 -- Staff: one demo team member who checks licences.
 update public.profiles set is_staff = true, multiday_treks = 8,
   bio = 'Checks guide licences and reads reports.'

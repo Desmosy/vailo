@@ -15,6 +15,7 @@ import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/Ev
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
+import { TripPhotos } from '@/components/TripPhotos';
 import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T } from '@/components/ui';
 import {
   fileReport,
@@ -107,6 +108,7 @@ export default function EventPage() {
         <BeforeYouGo event={t} route={route} />
       </View>
       <Going members={s.going} spotsLeft={s.spotsLeft} />
+      <TripPhotos eventId={t.id} />
       <Questions event={t} />
       <EventActions event={t} isHost={s.isHost} />
     </>

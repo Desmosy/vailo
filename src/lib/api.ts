@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { today } from './format';
@@ -535,8 +535,12 @@ export function useDirectMessages(me: string | null, other: string) {
 export function useSendDirectMessage(me: string | null, other: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: string) =>
-      unwrap(await supabase.from('direct_messages').insert({ sender_id: me!, recipient_id: other, body })),
+    mutationFn: async (body: string) => {
+      const res = await supabase.from('direct_messages').insert({ sender_id: me!, recipient_id: other, body });
+      // A block either way refuses the message. Say so plainly without saying who blocked whom.
+      if (res.error?.message.includes('row-level security')) throw new Error('This message could not be sent.');
+      unwrap(res);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dm', other] });
       qc.invalidateQueries({ queryKey: ['inbox'] });
@@ -553,7 +557,9 @@ export function useInbox(userId: string | null) {
   });
 }
 
-export async function fileReport(reporterId: string, type: 'event' | 'user' | 'message', targetId: string, reason: string) {
+export type ReportTarget = 'event' | 'user' | 'message' | 'post' | 'comment';
+
+export async function fileReport(reporterId: string, type: ReportTarget, targetId: string, reason: string) {
   unwrap(await supabase.from('reports').insert({ reporter_id: reporterId, target_type: type, target_id: targetId, reason }));
 }
 
@@ -575,6 +581,16 @@ export async function uploadImage(bucket: 'covers' | 'avatars', userId: string, 
 // feed (members only)
 // ---------------------------------------------------------------------------
 
+export type PostComment = {
+  id: number;
+  user_id: string;
+  body: string;
+  created_at: string;
+  /** Set when staff removed it. Only its author (and staff) still get it back. */
+  removed_at: string | null;
+  profile: Profile;
+};
+
 export type Post = {
   id: number;
   user_id: string;
@@ -584,39 +600,92 @@ export type Post = {
   caption: string;
   event_id: string | null;
   created_at: string;
+  /** Set when staff removed it. Only its author (and staff) still get it back. */
+  removed_at: string | null;
   author: Profile;
   event: { id: string; title: string } | null;
   likes: { user_id: string }[];
-  comments: { id: number; user_id: string; body: string; created_at: string; profile: Profile }[];
+  comments: PostComment[];
 };
 
+const POST_SELECT =
+  '*, author:profiles!user_id(*), event:events(id, title), likes:post_likes(user_id), comments:post_comments(id, user_id, body, created_at, removed_at, profile:profiles!user_id(*))';
+
+export const FEED_PAGE = 10;
+
+type Cursor = { created_at: string; id: number };
+
+/** Uploaded photos live in a private bucket, so ask for links that expire in an hour. */
+async function withImages(rows: Post[]): Promise<Post[]> {
+  const paths = rows.map((r) => r.image_url).filter((u) => !u.startsWith('art:'));
+  const signed = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await supabase.storage.from('posts').createSignedUrls(paths, 3600);
+    for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+  }
+  return rows.map((r) => ({
+    ...r,
+    image: r.image_url.startsWith('art:') ? r.image_url : (signed.get(r.image_url) ?? ''),
+    comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  }));
+}
+
+/**
+ * The feed, newest first, one page at a time. Pages are cut on (created_at, id)
+ * so a post that arrives while someone scrolls never shifts or repeats a page.
+ * Row level security already drops removed posts and anyone blocked either way.
+ */
 export function useFeed(userId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['feed', userId],
     enabled: !!userId,
-    queryFn: async () => {
-      const rows = unwrap<Post[]>(
-        await supabase
-          .from('posts')
-          .select(
-            '*, author:profiles!user_id(*), event:events(id, title), likes:post_likes(user_id), comments:post_comments(id, user_id, body, created_at, profile:profiles(*))',
-          )
-          .order('created_at', { ascending: false })
-          .limit(60),
-      );
-      // Uploaded photos live in a private bucket, so ask for links that expire in an hour.
-      const paths = rows.map((r) => r.image_url).filter((u) => !u.startsWith('art:'));
-      const signed = new Map<string, string>();
-      if (paths.length) {
-        const { data } = await supabase.storage.from('posts').createSignedUrls(paths, 3600);
-        for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+    initialPageParam: null as Cursor | null,
+    queryFn: async ({ pageParam }) => {
+      let q = supabase
+        .from('posts')
+        .select(POST_SELECT)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(FEED_PAGE);
+      if (pageParam) {
+        const at = `"${pageParam.created_at}"`;
+        q = q.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${pageParam.id})`);
       }
-      return rows.map((r) => ({
-        ...r,
-        image: r.image_url.startsWith('art:') ? r.image_url : (signed.get(r.image_url) ?? ''),
-        comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-      }));
+      return withImages(unwrap<Post[]>(await q));
     },
+    getNextPageParam: (last): Cursor | null => {
+      if (last.length < FEED_PAGE) return null;
+      const end = last[last.length - 1];
+      return { created_at: end.created_at, id: end.id };
+    },
+  });
+}
+
+/** Posts tagged to one event. Signed-out visitors only get the count. */
+export function useEventPhotos(eventId: string, signedIn: boolean) {
+  const count = useQuery({
+    queryKey: ['event-photos', eventId, 'count'],
+    queryFn: async () => unwrap<number>(await supabase.rpc('tagged_post_count', { p_event: eventId })),
+  });
+  const posts = useQuery({
+    queryKey: ['event-photos', eventId, 'posts'],
+    enabled: signedIn,
+    queryFn: async () =>
+      withImages(
+        unwrap<Post[]>(
+          await supabase.from('posts').select(POST_SELECT).eq('event_id', eventId).is('removed_at', null).order('created_at', { ascending: false }).limit(24),
+        ),
+      ),
+  });
+  return { count, posts };
+}
+
+/** Events the signed-in person can tag a post with: ones they were in, as a member or the guide. */
+export function useTaggableEvents(userId: string | null) {
+  return useQuery({
+    queryKey: ['taggable-events', userId],
+    enabled: !!userId,
+    queryFn: async () => unwrap<{ id: string; title: string; start_date: string }[]>(await supabase.rpc('my_taggable_events')),
   });
 }
 
@@ -629,9 +698,17 @@ export function useCreatePost(userId: string | null) {
       const path = `${userId}/${Date.now()}.${ext}`;
       const up = await supabase.storage.from('posts').upload(path, bytes, { contentType: v.mime });
       if (up.error) throw new Error(up.error.message);
-      unwrap(await supabase.from('posts').insert({ user_id: userId!, image_url: path, caption: v.caption, event_id: v.eventId }));
+      const res = await supabase.from('posts').insert({ user_id: userId!, image_url: path, caption: v.caption, event_id: v.eventId });
+      if (res.error) {
+        // Don't leave an orphan photo behind when the post itself is refused.
+        await supabase.storage.from('posts').remove([path]);
+        throw new Error(res.error.message);
+      }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
   });
 }
 
@@ -642,7 +719,10 @@ export function useDeletePost() {
       unwrap(await supabase.from('posts').delete().eq('id', post.id));
       if (!post.image_url.startsWith('art:')) await supabase.storage.from('posts').remove([post.image_url]);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
   });
 }
 
@@ -657,11 +737,16 @@ export function useToggleLike(userId: string | null) {
     // Flip the heart straight away, then confirm with the server.
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueryData<Post[]>(key);
-      qc.setQueryData<Post[]>(key, (posts) =>
-        posts?.map((p) =>
-          p.id !== v.postId ? p : { ...p, likes: v.liked ? p.likes.filter((l) => l.user_id !== userId) : [...p.likes, { user_id: userId! }] },
-        ),
+      const prev = qc.getQueryData<InfiniteData<Post[]>>(key);
+      qc.setQueryData<InfiniteData<Post[]>>(key, (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) =>
+            page.map((p) =>
+              p.id !== v.postId ? p : { ...p, likes: v.liked ? p.likes.filter((l) => l.user_id !== userId) : [...p.likes, { user_id: userId! }] },
+            ),
+          ),
+        },
       );
       return { prev };
     },
@@ -676,5 +761,98 @@ export function useAddComment(userId: string | null) {
     mutationFn: async (v: { postId: number; body: string }) =>
       unwrap(await supabase.from('post_comments').insert({ post_id: v.postId, user_id: userId!, body: v.body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// blocking
+// ---------------------------------------------------------------------------
+
+/** Ids of the people the signed-in person has blocked. Nobody can see who blocked them. */
+export function useBlocked(userId: string | null) {
+  return useQuery({
+    queryKey: ['blocks', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const rows = unwrap<{ blocked_id: string }[]>(await supabase.from('blocks').select('blocked_id').eq('blocker_id', userId!));
+      return new Set(rows.map((r) => r.blocked_id));
+    },
+  });
+}
+
+export function useToggleBlock(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { other: string; blocked: boolean }) =>
+      v.blocked
+        ? unwrap(await supabase.from('blocks').delete().eq('blocker_id', userId!).eq('blocked_id', v.other))
+        : unwrap(await supabase.from('blocks').insert({ blocker_id: userId!, blocked_id: v.other })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['blocks'] });
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// staff: reported posts and comments
+// ---------------------------------------------------------------------------
+
+export type ContentReport = {
+  report_id: number;
+  target_type: 'post' | 'comment';
+  target_id: number;
+  reason: string;
+  reported_at: string;
+  reporter_name: string;
+  author_id: string;
+  author_name: string;
+  /** The caption of a post, or the text of a comment. */
+  body: string;
+  image_url: string | null;
+  /** A link the app can show for a reported post's photo. */
+  image: string | null;
+  post_id: number;
+  content_created_at: string;
+  removed_at: string | null;
+};
+
+/** Open reports on posts and comments, oldest first. Staff only; the database refuses anyone else. */
+export function useContentReports(enabled: boolean) {
+  return useQuery({
+    queryKey: ['content-reports'],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<Omit<ContentReport, 'image'>[]>(await supabase.rpc('staff_content_reports'));
+      const paths = rows.map((r) => r.image_url).filter((u): u is string => !!u && !u.startsWith('art:'));
+      const signed = new Map<string, string>();
+      if (paths.length) {
+        const { data } = await supabase.storage.from('posts').createSignedUrls(paths, 3600);
+        for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+      }
+      return rows.map((r) => ({
+        ...r,
+        image: !r.image_url ? null : r.image_url.startsWith('art:') ? r.image_url : (signed.get(r.image_url) ?? null),
+      }));
+    },
+  });
+}
+
+export function useRemoveContent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { type: 'post' | 'comment'; id: number; reason: string }) =>
+      unwrap(await supabase.rpc('staff_remove_content', { p_type: v.type, p_id: v.id, p_reason: v.reason })),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useDismissReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { reportId: number; note: string }) =>
+      unwrap(await supabase.rpc('staff_dismiss_report', { p_report: v.reportId, p_note: v.note })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['content-reports'] }),
   });
 }
