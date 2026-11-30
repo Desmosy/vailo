@@ -15,6 +15,7 @@ import {
 } from '@/components/AboutYou';
 import { CountryPicker } from '@/components/CountryPicker';
 import { ProfileHeader } from '@/components/ProfileHeader';
+import { MedicalCard } from '@/components/MedicalCard';
 import { ReviewsAbout, Standing } from '@/components/Record';
 import { SignedOut } from '@/components/SignedOut';
 import { EventGrid } from '@/components/EventGrid';
@@ -65,6 +66,7 @@ export default function MyProfile() {
             ) : null}
             <Standing userId={userId} />
             <AccountChecks userId={userId} onEdit={() => setEditing(true)} />
+            <MedicalCard userId={userId} />
             <MyGuideCard profile={profile} />
             {profile.is_staff ? <StaffCard /> : null}
             <ReviewsAbout userId={userId} />

@@ -17,7 +17,10 @@ import type {
   Review,
   Sanction,
   Strike,
+  StatusView,
   TrekRecord,
+  CheckIn,
+  MedicalInfo,
 } from './types';
 
 const EVENT_SELECT =
@@ -737,6 +740,100 @@ export function useFileAppeal(userId: string | null) {
     mutationFn: async (v: { sanctionId: number; body: string }) =>
       unwrap(await supabase.rpc('file_appeal', { p_sanction: v.sanctionId, p_body: v.body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['standing', userId] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// safety: check-ins, status links, medical info
+// ---------------------------------------------------------------------------
+
+/** Check-ins on one trek, newest first. Only the group can read them. */
+export function useCheckIns(eventId: string, enabled: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!enabled) return;
+    const ch = supabase
+      .channel(`checkins:${eventId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'check_ins', filter: `event_id=eq.${eventId}` }, () =>
+        qc.invalidateQueries({ queryKey: ['check-ins', eventId] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [eventId, enabled, qc]);
+
+  return useQuery({
+    queryKey: ['check-ins', eventId],
+    enabled,
+    queryFn: async () =>
+      unwrap<CheckIn[]>(await supabase.from('check_ins').select('*').eq('event_id', eventId).order('created_at', { ascending: false }).limit(200)),
+  });
+}
+
+/** Check yourself in, or (host or guide) the whole group. */
+export function useCheckIn(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { note: string; group: boolean }) =>
+      unwrap(await supabase.rpc(v.group ? 'check_in_group' : 'check_in', { p_event: eventId, p_note: v.note })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['check-ins', eventId] }),
+  });
+}
+
+/** The signed-in person's status link token for one trek. */
+export function useMyStatusToken(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['status-token', eventId],
+    enabled,
+    staleTime: Infinity,
+    queryFn: async () => unwrap<string>(await supabase.rpc('my_status_token', { p_event: eventId })),
+  });
+}
+
+/** The public status page behind a link. Works signed out. */
+export function useStatus(token: string) {
+  return useQuery({
+    queryKey: ['status', token],
+    refetchInterval: 60000,
+    queryFn: async () => unwrap<StatusView | null>(await supabase.rpc('status_by_token', { p_token: token })),
+  });
+}
+
+export function useMyMedical(userId: string | null) {
+  return useQuery({
+    queryKey: ['medical', userId],
+    enabled: !!userId,
+    queryFn: async () => unwrap<MedicalInfo | null>(await supabase.from('medical_info').select('*').eq('user_id', userId!).maybeSingle()),
+  });
+}
+
+export function useSaveMedical(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { notes: string; hide_from_host: boolean }) =>
+      unwrap(await supabase.from('medical_info').upsert({ user_id: userId!, ...v, updated_at: new Date().toISOString() })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['medical', userId] }),
+  });
+}
+
+/** Who has read the signed-in person's medical info, newest first. */
+export function useMedicalReads(userId: string | null) {
+  return useQuery({
+    queryKey: ['medical-reads', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<{ id: number; read_as: 'host' | 'guide' | 'staff'; created_at: string; event: { id: string; title: string } | null }[]>(
+        await supabase.from('medical_access_log').select('id, read_as, created_at, event:events(id, title)').order('created_at', { ascending: false }).limit(20),
+      ),
+  });
+}
+
+/** The group's medical info for the host or guide. Fetched only on request, because each read is logged. */
+export function useGroupMedical(eventId: string) {
+  return useMutation({
+    mutationFn: async () =>
+      unwrap<{ user_id: string; name: string; notes: string; updated_at: string }[]>(await supabase.rpc('group_medical_info', { p_event: eventId })),
   });
 }
 

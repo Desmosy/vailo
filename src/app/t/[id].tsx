@@ -12,6 +12,7 @@ import { Poster } from '@/components/Poster';
 import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
+import { SafetySection } from '@/components/SafetySection';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -117,6 +118,7 @@ export default function EventPage() {
         <BeforeYouGo event={t} route={route} />
       </View>
       <Going event={t} members={s.going} spotsLeft={s.spotsLeft} isHost={s.isHost} />
+      <SafetySection event={t} />
       <AfterTrek event={t} />
       <TripPhotos eventId={t.id} />
       <Questions event={t} />

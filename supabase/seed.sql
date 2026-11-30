@@ -291,3 +291,20 @@ insert into public.reviews (event_id, reviewer_id, subject_user, would_again, ta
   ('khopra', 'a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000002', true,
    '{"Good company","Well prepared"}', 'Lena planned every day well and never rushed anyone.');
 select public.run_reminders();
+
+-- Slice 8, LOCAL DEVELOPMENT ONLY: Emergency Contact emails go to Mailpit
+-- (http://127.0.0.1:54324). Don't copy these settings to production.
+insert into public.app_settings (key, value) values
+  ('email_provider', 'mailpit'),
+  ('email_send_url', 'http://supabase_inbucket_sathi:8025/api/v1/send'),
+  ('email_from', 'safety@vailo.test'),
+  ('app_url', 'http://localhost:8081');
+
+-- Medical info: Maya hides hers from the host, Lena doesn't.
+insert into public.medical_info (user_id, notes, hide_from_host) values
+  ('a0000000-0000-4000-8000-000000000007', 'Asthma, inhaler in the top pocket of my pack. Allergic to penicillin.', true),
+  ('a0000000-0000-4000-8000-000000000002', 'Took Diamox before on Mont Blanc, no side effects.', false);
+
+-- Shivapuri starts in 2 days: Lena has already checked herself in.
+insert into public.check_ins (event_id, user_id, by_user, by_role, note, created_at) values
+  ('shivapuri', 'a0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', 'self', 'In Kathmandu, all packed.', now() - interval '3 hours');

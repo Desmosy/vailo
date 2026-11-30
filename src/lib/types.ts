@@ -299,3 +299,28 @@ export type Review = {
 
 /** Public numbers on a profile or guide record. */
 export type TrekRecord = { treks: number; no_shows: number; reviews: number; yes: number };
+
+/** "I'm OK" at a moment, made by the person or by the host or guide for the group. */
+export type CheckIn = {
+  id: number;
+  event_id: string;
+  user_id: string;
+  by_user: string | null;
+  by_role: 'self' | 'host' | 'guide';
+  note: string;
+  created_at: string;
+};
+
+/** What the status link shows an Emergency Contact. */
+export type StatusView = {
+  first_name: string;
+  title: string;
+  start_date: string;
+  end_date: string;
+  start_point: string;
+  region: Region;
+  status: 'open' | 'cancelled';
+  check_ins: { at: string; by_role: CheckIn['by_role']; by_name: string | null; note: string }[];
+};
+
+export type MedicalInfo = { user_id: string; notes: string; hide_from_host: boolean; updated_at: string };
