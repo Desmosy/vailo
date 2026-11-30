@@ -308,3 +308,17 @@ insert into public.medical_info (user_id, notes, hide_from_host) values
 -- Shivapuri starts in 2 days: Lena has already checked herself in.
 insert into public.check_ins (event_id, user_id, by_user, by_role, note, created_at) values
   ('shivapuri', 'a0000000-0000-4000-8000-000000000002', 'a0000000-0000-4000-8000-000000000002', 'self', 'In Kathmandu, all packed.', now() - interval '3 hours');
+
+-- Slice 9: more for the staff queues. A report on a trek, on a person and on
+-- a public question, and Tom's appeal against his warning.
+insert into public.reports (reporter_id, target_type, target_id, reason) values
+  ('a0000000-0000-4000-8000-000000000008', 'event', 'mustang', 'The host asked me to pay a deposit to his own account.'),
+  ('a0000000-0000-4000-8000-000000000004', 'user', 'a0000000-0000-4000-8000-000000000003', 'Keeps messaging me after I said no.');
+insert into public.messages (event_id, user_id, channel, body, created_at) values
+  ('mardi', 'a0000000-0000-4000-8000-000000000003', 'public', 'Skip the permit, I know a way round the checkpoint. DM me.', now() - interval '6 hours');
+insert into public.reports (reporter_id, target_type, target_id, reason)
+select 'a0000000-0000-4000-8000-000000000005', 'message', m.id::text, 'Telling people to skip the permit.'
+from public.messages m where m.body like 'Skip the permit%';
+insert into public.appeals (sanction_id, user_id, body)
+select s.id, s.user_id, 'I messaged the host the night before to say I was ill. I can show the messages.'
+from public.sanctions s where s.user_id = 'a0000000-0000-4000-8000-000000000003' and s.kind = 'warning';

@@ -9,6 +9,7 @@ import { Image } from 'expo-image';
 import { EmergencyContactPrompt, VerifyNote } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
+import { ReportBox } from '@/components/ReportBox';
 import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
@@ -883,6 +884,7 @@ function Questions({ event }: { event: Event }) {
   const messages = useEventMessages(event.id, 'public');
   const send = useSendEventMessage(event.id, 'public', userId);
   const [text, setText] = useState('');
+  const [reporting, setReporting] = useState<number | null>(null);
 
   function submit() {
     const body = text.trim();
@@ -907,6 +909,19 @@ function Questions({ event }: { event: Event }) {
                   </T>
                 </View>
                 <T style={{ marginTop: 2 }}>{m.body}</T>
+                {userId && m.user_id !== userId ? (
+                  reporting === m.id ? (
+                    <View style={{ marginTop: space[2] }}>
+                      <ReportBox type="message" targetId={String(m.id)} question="What is wrong with this message?" onClose={() => setReporting(null)} />
+                    </View>
+                  ) : (
+                    <Pressable accessibilityRole="button" onPress={() => setReporting(m.id)} hitSlop={6} style={{ alignSelf: 'flex-start', marginTop: 2 }}>
+                      <T v="micro" tone="text3" style={{ textDecorationLine: 'underline' }}>
+                        Report
+                      </T>
+                    </Pressable>
+                  )
+                ) : null}
               </View>
             </View>
           ) : null,

@@ -5,11 +5,15 @@ import { View } from 'react-native';
 
 import { artSource } from '@/components/Cover';
 import { Page } from '@/components/Page';
+import { Appeals, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, StaffLog, Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
 import {
   useContentReports,
   useDismissReport,
+  useIdQueue,
+  useOpenAppeals,
+  useOtherReports,
   usePendingLicences,
   useRemoveContent,
   useReviewLicence,
@@ -20,12 +24,28 @@ import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import { space } from '@/theme';
 
-/** Staff only: reported posts and comments, and guide licences waiting for a check. The database refuses anyone else. */
+type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'log';
+
+/** Staff only: every queue the team works from. The database refuses anyone else, and logs every action. */
 export default function Staff() {
   const { ready, profile } = useAuth();
   const staff = !!profile?.is_staff;
+  const [queue, setQueue] = useState<Queue>('reports');
   const licences = usePendingLicences(staff);
-  const reports = useContentReports(staff);
+  const content = useContentReports(staff);
+  const others = useOtherReports(staff);
+  const appeals = useOpenAppeals(staff);
+  const ids = useIdQueue(staff);
+  const tabs: { key: Queue; label: string; badge?: number }[] = [
+    { key: 'reports', label: 'Treks, people, messages', badge: others.data?.length },
+    { key: 'content', label: 'Posts and comments', badge: content.data?.length },
+    { key: 'licences', label: 'Guide licences', badge: licences.data?.length },
+    { key: 'ids', label: 'Citizenship cards', badge: ids.data?.length },
+    { key: 'appeals', label: 'Appeals', badge: appeals.data?.length },
+    { key: 'penalties', label: 'Strikes and bans' },
+    { key: 'medical', label: 'Medical info' },
+    { key: 'log', label: 'Log' },
+  ];
 
   return (
     <View style={{ flex: 1 }}>
@@ -41,40 +61,53 @@ export default function Staff() {
           />
         ) : (
           <View style={{ gap: space[6] }}>
-            <View style={{ gap: space[2] }}>
-              <T v="h1" accessibilityRole="header">
-                Reported posts and comments
-              </T>
-              <T tone="text2">
-                Removing hides it from everyone except its author, who is told the team removed it. Dismissing keeps it up. Both are logged.
-              </T>
-            </View>
-            {reports.isLoading ? <Loading /> : null}
-            <ErrorNote message={reports.error?.message} />
-            {reports.data?.length === 0 ? <T tone="text2">No open reports.</T> : null}
-            {(reports.data ?? []).map((r) => (
-              <ReportRow key={r.report_id} report={r} />
-            ))}
-
-            <View style={{ gap: space[2], marginTop: space[4] }}>
-              <T v="h1" accessibilityRole="header">
-                Guide licences to check
-              </T>
-              <T tone="text2">
-                Check each licence against the official register before you confirm it. Rejecting one removes the guide from every trek that
-                has not finished. Every decision is logged.
-              </T>
-            </View>
-            {licences.isLoading ? <Loading /> : null}
-            <ErrorNote message={licences.error?.message} />
-            {licences.data?.length === 0 ? <T tone="text2">Nothing waiting. All licences are checked.</T> : null}
-            {(licences.data ?? []).map((g) => (
-              <LicenceRow key={g.id} guide={g} />
-            ))}
+            <Tabs tabs={tabs} value={queue} onChange={setQueue} />
+            {queue === 'reports' ? <OtherReports /> : null}
+            {queue === 'content' ? <ContentQueue reports={content} /> : null}
+            {queue === 'licences' ? <LicenceQueue licences={licences} /> : null}
+            {queue === 'ids' ? <IdCards /> : null}
+            {queue === 'appeals' ? <Appeals /> : null}
+            {queue === 'penalties' ? <Penalties /> : null}
+            {queue === 'medical' ? <MedicalRelease /> : null}
+            {queue === 'log' ? <StaffLog /> : null}
           </View>
         )}
       </Page>
     </View>
+  );
+}
+
+function ContentQueue({ reports }: { reports: ReturnType<typeof useContentReports> }) {
+  return (
+    <>
+      <QueueTitle
+        title="Reported posts and comments"
+        sub="Removing hides it from everyone except its author, who is told the team removed it. Dismissing keeps it up. Both are logged."
+      />
+      {reports.isLoading ? <Loading /> : null}
+      <ErrorNote message={reports.error?.message} />
+      {reports.data?.length === 0 ? <T tone="text2">No open reports.</T> : null}
+      {(reports.data ?? []).map((r) => (
+        <ReportRow key={r.report_id} report={r} />
+      ))}
+    </>
+  );
+}
+
+function LicenceQueue({ licences }: { licences: ReturnType<typeof usePendingLicences> }) {
+  return (
+    <>
+      <QueueTitle
+        title="Guide licences to check"
+        sub="Check each licence against the official register before you confirm it. Rejecting one removes the guide from every trek that has not finished. Every decision is logged."
+      />
+      {licences.isLoading ? <Loading /> : null}
+      <ErrorNote message={licences.error?.message} />
+      {licences.data?.length === 0 ? <T tone="text2">Nothing waiting. All licences are checked.</T> : null}
+      {(licences.data ?? []).map((g) => (
+        <LicenceRow key={g.id} guide={g} />
+      ))}
+    </>
   );
 }
 

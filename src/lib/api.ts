@@ -1185,3 +1185,237 @@ export function useDismissReport() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['content-reports'] }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// staff: treks, people, messages, penalties, appeals, medical, ID cards, log
+// ---------------------------------------------------------------------------
+
+export type OtherReport = {
+  report_id: number;
+  target_type: 'event' | 'user' | 'message';
+  target_id: string;
+  reason: string;
+  reported_at: string;
+  reporter_name: string;
+  /** The host, the person, or the message's author. */
+  subject_id: string;
+  subject_name: string;
+  event_id: string | null;
+  event_title: string | null;
+  /** The trek's plan, the person's bio, or the message. */
+  body: string;
+};
+
+export function useOtherReports(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'other-reports'],
+    enabled,
+    queryFn: async () => unwrap<OtherReport[]>(await supabase.rpc('staff_other_reports')),
+  });
+}
+
+/** Every staff action takes a note for the log; the database refuses one without. */
+function useStaffMutation<V>(fn: (v: V) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => unwrap(await fn(v)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  });
+}
+
+export const useCloseReport = () =>
+  useStaffMutation((v: { reportId: number; note: string }) => supabase.rpc('staff_close_report', { p_report: v.reportId, p_note: v.note }));
+export const useRemoveMessage = () =>
+  useStaffMutation((v: { messageId: number; reason: string }) => supabase.rpc('staff_remove_message', { p_message: v.messageId, p_reason: v.reason }));
+export const useStaffBan = () =>
+  useStaffMutation((v: { userId: string; cause: 'safety' | 'fraud'; note: string }) =>
+    supabase.rpc('staff_ban', { p_user: v.userId, p_cause: v.cause, p_note: v.note }),
+  );
+export const useLiftSanction = () =>
+  useStaffMutation((v: { sanctionId: number; note: string }) => supabase.rpc('staff_lift_sanction', { p_sanction: v.sanctionId, p_note: v.note }));
+export const useVoidStrike = () =>
+  useStaffMutation((v: { strikeId: number; note: string }) => supabase.rpc('staff_void_strike', { p_strike: v.strikeId, p_note: v.note }));
+export const useDecideAppeal = () =>
+  useStaffMutation((v: { appealId: number; overturn: boolean; note: string }) =>
+    supabase.rpc('staff_decide_appeal', { p_appeal: v.appealId, p_overturn: v.overturn, p_note: v.note }),
+  );
+
+export type StaffSanction = Sanction & {
+  person: { id: string; name: string } | null;
+  guide: { id: string; name: string } | null;
+  strike: (Strike & { event: { id: string; title: string } | null }) | null;
+};
+
+/** Penalties in force (and the Strikes behind them), newest first. */
+export function useActiveSanctions(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'sanctions'],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<(StaffSanction & { appeal: unknown })[]>(
+        await supabase
+          .from('sanctions')
+          .select('*, person:profiles!user_id(id, name), guide:guides(id, name), strike:strikes(*, event:events(id, title)), appeal:appeals(*)')
+          .is('lifted_at', null)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      );
+      const now = new Date().toISOString();
+      return rows
+        .map((r) => ({ ...r, appeal: Array.isArray(r.appeal) ? (r.appeal[0] ?? null) : r.appeal }) as StaffSanction)
+        .filter((r) => r.kind !== 'block' || (r.ends_at ?? '') > now);
+    },
+  });
+}
+
+export type StaffAppeal = {
+  id: number;
+  body: string;
+  status: 'open';
+  created_at: string;
+  person: { id: string; name: string } | null;
+  sanction: StaffSanction;
+};
+
+export function useOpenAppeals(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'appeals'],
+    enabled,
+    queryFn: async () =>
+      unwrap<StaffAppeal[]>(
+        await supabase
+          .from('appeals')
+          .select('*, person:profiles!user_id(id, name), sanction:sanctions(*, strike:strikes(*, event:events(id, title)))')
+          .eq('status', 'open')
+          .order('created_at'),
+      ),
+  });
+}
+
+/** Find someone by name, for a ban or a Medical Info release. */
+export function usePeopleSearch(q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'people', q],
+    enabled: enabled && q.trim().length >= 2,
+    queryFn: async () =>
+      unwrap<Profile[]>(await supabase.from('profiles').select('*').ilike('name', `%${q.trim().replace(/[%_]/g, '')}%`).order('name').limit(10)),
+  });
+}
+
+export function useReleaseMedical() {
+  return useMutation({
+    mutationFn: async (v: { userId: string; requestedBy: string; note: string }) =>
+      unwrap<string>(await supabase.rpc('staff_release_medical', { p_user: v.userId, p_requested_by: v.requestedBy, p_note: v.note })),
+  });
+}
+
+export type IdReview = {
+  id: number;
+  user_id: string;
+  image_path: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+  reviewed_at: string | null;
+  id_partial: string | null;
+  note: string;
+  person?: Profile | null;
+  /** A short-lived link to the photo, for Staff. */
+  image?: string | null;
+};
+
+/** Cards waiting for a check, and decided ones whose photo still has to be deleted. */
+export function useIdQueue(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'id-cards'],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<IdReview[]>(
+        await supabase
+          .from('id_reviews')
+          .select('*, person:profiles!user_id(*)')
+          .or('status.eq.pending,image_path.not.is.null')
+          .order('created_at'),
+      );
+      const paths = rows.map((r) => r.image_path).filter((p): p is string => !!p);
+      const signed = new Map<string, string>();
+      if (paths.length) {
+        const { data } = await supabase.storage.from('id-cards').createSignedUrls(paths, 600);
+        for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+      }
+      return rows.map((r) => ({ ...r, image: r.image_path ? (signed.get(r.image_path) ?? null) : null }));
+    },
+  });
+}
+
+/** Decide, then delete the photo straight away. Retrying with approve=null only deletes. */
+export function useReviewId() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { review: IdReview; approve: boolean | null; partial: string; note: string }) => {
+      let path = v.review.image_path;
+      if (v.approve != null) {
+        path = unwrap<string | null>(
+          await supabase.rpc('staff_review_id', { p_review: v.review.id, p_approve: v.approve, p_partial: v.partial, p_note: v.note }),
+        );
+      }
+      if (path) {
+        const { error } = await supabase.storage.from('id-cards').remove([path]);
+        if (error) throw new Error(`Decision saved, but the photo was not deleted: ${error.message}. Press "Delete photo" to try again.`);
+      }
+      unwrap(await supabase.rpc('staff_id_image_deleted', { p_review: v.review.id }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  });
+}
+
+export type StaffAction = {
+  id: number;
+  action: string;
+  target_type: string;
+  target_id: string;
+  note: string;
+  created_at: string;
+  staff: { id: string; name: string } | null;
+};
+
+export function useStaffLog(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'log'],
+    enabled,
+    queryFn: async () =>
+      unwrap<StaffAction[]>(
+        await supabase.from('staff_actions').select('*, staff:profiles!staff_id(id, name)').order('created_at', { ascending: false }).limit(100),
+      ),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// citizenship card (Locals)
+// ---------------------------------------------------------------------------
+
+export function useMyIdReview(userId: string | null) {
+  return useQuery({
+    queryKey: ['id-review', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<IdReview | null>(
+        await supabase.from('id_reviews').select('*').eq('user_id', userId!).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      ),
+  });
+}
+
+/** Upload the photo to the restricted bucket, then ask for a check. */
+export function useSubmitIdCard(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { uri: string; mime: string }) => {
+      const bytes = await (await fetch(v.uri)).arrayBuffer();
+      const ext = v.mime.includes('png') ? 'png' : v.mime.includes('webp') ? 'webp' : 'jpg';
+      const path = `${userId}/${Date.now()}.${ext}`;
+      const up = await supabase.storage.from('id-cards').upload(path, bytes, { contentType: v.mime });
+      if (up.error) throw new Error(up.error.message);
+      unwrap(await supabase.rpc('submit_id_card', { p_path: path }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['id-review', userId] }),
+  });
+}

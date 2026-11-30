@@ -157,9 +157,9 @@ export function StaffCard() {
     <Card style={{ padding: space[5], gap: space[3] }}>
       <T v="h3">Staff</T>
       <T v="small" tone="text2">
-        Licences waiting to be checked.
+        Reports, guide licences, citizenship cards, appeals, strikes and bans, medical info releases and the log.
       </T>
-      <Button label="Check guide licences" size="sm" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/staff')} />
+      <Button label="Open the staff area" size="sm" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/staff')} />
     </Card>
   );
 }
