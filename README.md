@@ -1,56 +1,42 @@
-# Welcome to your Expo app 👋
+# Vailo
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Vailo (a working name) is a place to find people to hike and trek with, starting in Nepal: join a group that is already going, or post your own dates and let others ask to join.
 
-## Get started
+One codebase (Expo + React Native) runs as a website now and builds to iOS and Android later. The backend is Supabase (Postgres, auth, realtime, storage).
 
-1. Install dependencies
+## Run it locally
 
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+You need Node, Docker Desktop (running) and the Supabase CLI.
 
 ```bash
-npm run reset-project
+npm install
+npm run db:start      # starts Supabase in Docker, applies the schema, loads demo treks
+cp .env.example .env.local   # then paste the Project URL and Publishable key that db:start printed
+npm run web           # http://localhost:8081
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Sign in with any email. Locally no email is really sent. Read the 6-digit code with:
 
-### Other setup steps
+```bash
+npm run dev:code -- you@example.com     # or open Mailpit at http://127.0.0.1:54324
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+`npm run db:reset` wipes the local database and reloads the demo data.
 
-## Learn more
+## Where things are
 
-To learn more about developing your project with Expo, look at the following resources:
+| Path | What |
+| --- | --- |
+| `src/app` | Screens. File names are routes (`t/[id]` is a trek page, `chat/[kind]/[id]` a chat). |
+| `src/components` | Shared UI: buttons, poster card, cover art, calendar, chat, side rail. |
+| `src/lib/api.ts` | Every read and write to the backend, as React Query hooks. |
+| `src/lib/auth.tsx` | Session, profile, and the sign-in gate. |
+| `src/theme.ts` | Colours, type scale, spacing. |
+| `assets/photos` | Openly licensed photos and their `credits.json`. |
+| `supabase/migrations` | Tables, row level security, and the join/approve functions. |
+| `supabase/seed.sql` | Demo people and treks for local development only. |
+| `HANDOFF.md` | Start here: design rules, what is built, what was tested, what is missing. |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Going to the app stores
 
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Nothing in the app is web-only. To build native apps: create an Expo account, run `npx eas-cli build --platform ios` (or `android`), and point `.env` at a hosted Supabase project. See HANDOFF.md for the remaining steps.

@@ -1,0 +1,400 @@
+import { Image } from 'expo-image';
+import type { ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextProps,
+  type ViewStyle,
+} from 'react-native';
+
+import { hash, initials } from '@/lib/format';
+import type { Profile } from '@/lib/types';
+import { font, pstyle, radius, sans, space, useTheme, web } from '@/theme';
+
+// ---------------------------------------------------------------------------
+// Text
+// ---------------------------------------------------------------------------
+
+type Tone = 'text' | 'text2' | 'text3' | 'accent' | 'green' | 'amber' | 'red' | 'blue' | 'onPrimary';
+
+export function T({
+  v = 'body',
+  tone = 'text',
+  style,
+  ...props
+}: TextProps & { v?: keyof typeof font; tone?: Tone }) {
+  const t = useTheme();
+  return <Text {...props} style={[font[v], { color: t[tone] }, style]} />;
+}
+
+// ---------------------------------------------------------------------------
+// Button
+// ---------------------------------------------------------------------------
+
+type ButtonProps = {
+  label: string;
+  onPress?: () => void;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  size?: 'lg' | 'md' | 'sm';
+  icon?: ReactNode;
+  loading?: boolean;
+  disabled?: boolean;
+  full?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+
+/** Pill button. Ink for the main action, outlined paper for the rest. */
+export function Button({
+  label,
+  onPress,
+  variant = 'primary',
+  size = 'md',
+  icon,
+  loading,
+  disabled,
+  full,
+  style,
+}: ButtonProps) {
+  const t = useTheme();
+  const off = disabled || loading;
+  const fg =
+    variant === 'primary' ? t.onPrimary : variant === 'danger' ? t.red : variant === 'ghost' ? t.text2 : t.text;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: !!off, busy: !!loading }}
+      disabled={off}
+      onPress={onPress}
+      style={pstyle(({ pressed, hovered }) => [
+        styles.button,
+        styles[`button_${size}`],
+        {
+          backgroundColor:
+            variant === 'primary'
+              ? hovered
+                ? '#3A342E'
+                : t.primary
+              : variant === 'ghost'
+                ? hovered
+                  ? t.pill
+                  : 'transparent'
+                : variant === 'danger'
+                  ? t.redBg
+                  : hovered
+                    ? t.pill
+                    : t.card,
+          borderColor: variant === 'secondary' ? t.text : 'transparent',
+          opacity: off ? 0.4 : 1,
+          transform: [{ scale: pressed ? 0.97 : 1 }],
+        },
+        full && { alignSelf: 'stretch' },
+        web({ transitionProperty: 'opacity, background-color, transform', transitionDuration: '120ms' }),
+        style,
+      ])}>
+      {loading ? <ActivityIndicator size="small" color={fg} /> : icon}
+      <Text
+        style={{ color: fg, fontFamily: sans.semibold, fontSize: size === 'lg' ? 16 : size === 'md' ? 14 : 13 }}
+        numberOfLines={1}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Card, Badge, Divider, SectionTitle
+// ---------------------------------------------------------------------------
+
+export function Card({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.card, { backgroundColor: t.card, borderColor: t.border }, style]}>{children}</View>
+  );
+}
+
+export function Badge({
+  label,
+  tone,
+}: {
+  label: string;
+  tone: 'green' | 'amber' | 'red' | 'blue' | 'accent' | 'neutral' | 'paper';
+}) {
+  const t = useTheme();
+  const bg = tone === 'neutral' ? t.pill : tone === 'paper' ? '#FFFFFF' : t[`${tone}Bg`];
+  const fg = tone === 'neutral' || tone === 'paper' ? t.text : t[tone];
+  return (
+    <View style={[styles.badge, { backgroundColor: bg }]}>
+      <Text style={[font.micro, { color: fg, fontFamily: sans.semibold }]}>{label}</Text>
+    </View>
+  );
+}
+
+export function Divider({ style }: { style?: StyleProp<ViewStyle> }) {
+  const t = useTheme();
+  return <View style={[{ height: 1, backgroundColor: t.border }, style]} />;
+}
+
+export function SectionTitle({ children, sub, right }: { children: string; sub?: string; right?: ReactNode }) {
+  return (
+    <View style={styles.sectionTitle}>
+      <View style={{ flex: 1 }}>
+        <T v="h2" accessibilityRole="header">
+          {children}
+        </T>
+        {sub ? <T tone="text2">{sub}</T> : null}
+      </View>
+      {right}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Avatar
+// ---------------------------------------------------------------------------
+
+// Pastel chalk colours with a darker ink of the same hue for the initials.
+const AVATARS: [bg: string, fg: string][] = [
+  ['#FFD9C7', '#8A3A1C'],
+  ['#C9DDF0', '#254E7E'],
+  ['#D5E3B8', '#3F5A1E'],
+  ['#E6D0E6', '#6A3A72'],
+  ['#F3DF9F', '#6E5200'],
+  ['#C6E3DA', '#1F5A4C'],
+  ['#F2C6CF', '#8A2E45'],
+  ['#D8D5EE', '#3F3A85'],
+];
+
+export function Avatar({
+  person,
+  size = 32,
+  ring,
+}: {
+  person: Pick<Profile, 'id' | 'name' | 'avatar_url'>;
+  size?: number;
+  ring?: string;
+}) {
+  const base: ViewStyle = {
+    width: size,
+    height: size,
+    borderRadius: size / 2,
+    borderWidth: ring ? 2 : 0,
+    borderColor: ring,
+    overflow: 'hidden',
+  };
+  if (person.avatar_url) {
+    return <Image source={person.avatar_url} style={base as never} contentFit="cover" accessibilityLabel={person.name} />;
+  }
+  const [bg, fg] = AVATARS[hash(person.id) % AVATARS.length];
+  return (
+    <View accessibilityLabel={person.name} style={[base, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }]}>
+      <Text style={{ color: fg, fontSize: size * 0.36, fontFamily: sans.semibold }}>{initials(person.name || '?')}</Text>
+    </View>
+  );
+}
+
+export function AvatarStack({
+  people,
+  size = 24,
+  max = 4,
+  ring,
+}: {
+  people: Pick<Profile, 'id' | 'name' | 'avatar_url'>[];
+  size?: number;
+  max?: number;
+  ring: string;
+}) {
+  return (
+    <View style={{ flexDirection: 'row' }}>
+      {people.slice(0, max).map((p, i) => (
+        <View key={p.id} style={{ marginLeft: i === 0 ? 0 : -size * 0.28 }}>
+          <Avatar person={p} size={size} ring={ring} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Inputs
+// ---------------------------------------------------------------------------
+
+export function Input({ style, ...props }: TextInputProps) {
+  const t = useTheme();
+  return (
+    <TextInput
+      placeholderTextColor={t.text3}
+      {...props}
+      style={[
+        styles.input,
+        { backgroundColor: t.soft, borderColor: t.soft, color: t.text },
+        props.multiline && { minHeight: 104, paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' },
+        web({ outlineStyle: 'none', transitionProperty: 'border-color', transitionDuration: '140ms' }),
+        style,
+      ]}
+    />
+  );
+}
+
+export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: 6 }}>
+      <T v="label">{label}</T>
+      {children}
+      {hint ? (
+        <T v="micro" tone="text3">
+          {hint}
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
+export function Chip({
+  label,
+  selected,
+  onPress,
+  dot,
+}: {
+  label: string;
+  selected?: boolean;
+  onPress?: () => void;
+  dot?: string;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: !!selected }}
+      onPress={onPress}
+      style={pstyle(({ hovered }) => [
+        styles.chip,
+        {
+          backgroundColor: selected ? t.primary : hovered ? t.pill : t.card,
+          borderColor: selected ? t.primary : t.borderStrong,
+        },
+        web({ transitionProperty: 'background-color', transitionDuration: '140ms' }),
+      ])}>
+      {dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}
+      <Text style={[font.label, { fontFamily: sans.medium, color: selected ? t.onPrimary : t.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Segmented<V extends string>({
+  options,
+  value,
+  onChange,
+}: {
+  options: { value: V; label: string }[];
+  value: V;
+  onChange: (v: V) => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.segmented, { backgroundColor: t.pill }]}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <Pressable
+            key={o.value}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o.value)}
+            style={[styles.segment, on && { backgroundColor: t.card }, on && web({ boxShadow: '0 1px 3px rgba(60,45,20,0.16)' })]}>
+            <Text style={[font.label, { fontFamily: on ? sans.semibold : sans.medium, color: on ? t.text : t.text2 }]} numberOfLines={1}>
+              {o.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// States
+// ---------------------------------------------------------------------------
+
+export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.empty, { backgroundColor: t.soft, borderColor: t.soft }]}>
+      <T v="h2" style={{ textAlign: 'center' }}>
+        {title}
+      </T>
+      <T tone="text2" style={{ textAlign: 'center', maxWidth: 380 }}>
+        {body}
+      </T>
+      {action ? <View style={{ marginTop: space[3] }}>{action}</View> : null}
+    </View>
+  );
+}
+
+export function Loading() {
+  const t = useTheme();
+  return (
+    <View style={{ padding: space[10], alignItems: 'center' }}>
+      <ActivityIndicator color={t.text3} />
+    </View>
+  );
+}
+
+export function ErrorNote({ message }: { message?: string | null }) {
+  if (!message) return null;
+  return (
+    <T v="small" tone="red" accessibilityRole="alert">
+      {message}
+    </T>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+  },
+  button_lg: { height: 48, paddingHorizontal: 24 },
+  button_md: { height: 40, paddingHorizontal: 18 },
+  button_sm: { height: 32, paddingHorizontal: 14, alignSelf: 'flex-start' },
+  card: { borderRadius: radius.lg, borderWidth: 1, overflow: 'hidden' },
+  badge: { paddingHorizontal: 8, paddingVertical: 4, borderRadius: radius.pill, alignSelf: 'flex-start' },
+  sectionTitle: { flexDirection: 'row', alignItems: 'flex-end', gap: space[3], marginBottom: space[3] },
+  input: {
+    minHeight: 42,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    fontSize: 15,
+    fontFamily: sans.regular,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 34,
+    paddingHorizontal: 14,
+    borderRadius: 17,
+    borderWidth: 1.5,
+  },
+  segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4, gap: 2 },
+  segment: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 6 },
+  empty: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: space[12],
+    paddingHorizontal: space[6],
+    borderRadius: radius.lg,
+    borderWidth: 1,
+  },
+});

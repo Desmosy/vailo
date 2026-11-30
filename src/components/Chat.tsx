@@ -1,0 +1,143 @@
+import { ArrowUp } from '@/components/Icon';
+import { useRef, useState, type ComponentRef } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { clock, parseDay, shortDate, toDay, today } from '@/lib/format';
+import type { Message } from '@/lib/types';
+import { radius, space, useTheme, web } from '@/theme';
+
+import { Avatar, ErrorNote, Input, Loading, T } from './ui';
+
+function dayLabel(iso: string) {
+  const day = toDay(new Date(iso));
+  if (day === today()) return 'Today';
+  const diff = Math.round((parseDay(today()).getTime() - parseDay(day).getTime()) / 86400000);
+  return diff === 1 ? 'Yesterday' : shortDate(day);
+}
+
+/**
+ * Message list and composer, shared by trek group chats and direct messages.
+ * Messages from the same person within a few minutes are grouped.
+ */
+export function Chat({
+  messages,
+  loading,
+  me,
+  showNames,
+  onSend,
+  sending,
+  error,
+  emptyText,
+}: {
+  messages: Message[] | undefined;
+  loading: boolean;
+  me: string;
+  showNames: boolean;
+  onSend: (body: string) => void;
+  sending: boolean;
+  error?: string | null;
+  emptyText: string;
+}) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [text, setText] = useState('');
+
+  function submit() {
+    const body = text.trim();
+    if (!body || sending) return;
+    onSend(body);
+    setText('');
+  }
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        ref={scroll}
+        style={{ flex: 1 }}
+        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: false })}
+        contentContainerStyle={{ padding: space[4], alignItems: 'center', flexGrow: 1, justifyContent: 'flex-end' }}>
+        <View style={{ width: '100%', maxWidth: 720 }}>
+          {loading ? <Loading /> : null}
+          {!loading && messages?.length === 0 ? (
+            <T v="small" tone="text2" style={{ textAlign: 'center', padding: space[8] }}>
+              {emptyText}
+            </T>
+          ) : null}
+          {(messages ?? []).map((m, i) => {
+            const prev = messages![i - 1];
+            const newDay = !prev || toDay(new Date(prev.created_at)) !== toDay(new Date(m.created_at));
+            const grouped =
+              !newDay &&
+              prev.user_id === m.user_id &&
+              new Date(m.created_at).getTime() - new Date(prev.created_at).getTime() < 5 * 60000;
+            const mine = m.user_id === me;
+
+            return (
+              <View key={m.id}>
+                {newDay ? (
+                  <T v="micro" tone="text3" style={{ textAlign: 'center', marginVertical: space[4] }}>
+                    {dayLabel(m.created_at)}
+                  </T>
+                ) : null}
+                <View style={[styles.line, { justifyContent: mine ? 'flex-end' : 'flex-start', marginTop: grouped ? 3 : space[3] }]}>
+                  {!mine && showNames ? (
+                    <View style={{ width: 28 }}>{!grouped && m.profile ? <Avatar person={m.profile} size={28} /> : null}</View>
+                  ) : null}
+                  <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                    {!mine && showNames && !grouped ? (
+                      <T v="micro" tone="text3" style={{ marginBottom: 3, marginLeft: 4 }}>
+                        {m.profile?.name} · {clock(m.created_at)}
+                      </T>
+                    ) : null}
+                    <View style={[styles.bubble, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : t.border }]}>
+                      <T tone={mine ? 'onPrimary' : 'text'}>{m.body}</T>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
+
+      <View style={[styles.composer, { borderTopColor: t.border, backgroundColor: t.bg, paddingBottom: space[3] + insets.bottom }]}>
+        <View style={{ width: '100%', maxWidth: 720, gap: 6 }}>
+          <ErrorNote message={error} />
+          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end' }}>
+            <Input
+              accessibilityLabel="Message"
+              placeholder="Message"
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={submit}
+              submitBehavior="submit"
+              maxLength={2000}
+              style={{ flex: 1, borderRadius: 24, paddingHorizontal: 20 }}
+            />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Send"
+              disabled={!text.trim()}
+              onPress={submit}
+              style={[
+                styles.send,
+                { backgroundColor: t.primary, opacity: text.trim() ? 1 : 0.35 },
+                web({ transitionProperty: 'opacity', transitionDuration: '120ms' }),
+              ]}>
+              <ArrowUp size={20} color={t.onPrimary} strokeWidth={2.4} />
+            </Pressable>
+          </View>
+        </View>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  line: { flexDirection: 'row', alignItems: 'flex-end', gap: space[2] },
+  bubble: { paddingHorizontal: 13, paddingVertical: 8, borderRadius: radius.lg + 4 },
+  composer: { borderTopWidth: 1, paddingTop: space[3], paddingHorizontal: space[4], alignItems: 'center' },
+  send: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+});

@@ -1,0 +1,256 @@
+import { Image as ExpoImage } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
+import { router } from 'expo-router';
+import { useMemo, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+
+import { regionPicture } from '@/components/Cover';
+import { Grain } from '@/components/Grain';
+import { Icon } from '@/components/Icon';
+import { BadgeCheck, CalendarDays, DoorOpen, Gauge, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
+import { FilterPill, Menu } from '@/components/Menu';
+import { Page } from '@/components/Page';
+import { Heading, Shelf } from '@/components/Shelf';
+import { SearchPill, TopBar } from '@/components/TopBar';
+import { TrekCard } from '@/components/TrekCard';
+import { TrekGrid } from '@/components/TrekGrid';
+import { Button, Empty, ErrorNote, Loading, T } from '@/components/ui';
+import { useTreks } from '@/lib/api';
+import { useAuth, useRequireAuth } from '@/lib/auth';
+import { DIFFICULTY, REGIONS, region as regionOf } from '@/lib/catalog';
+import { LENGTH, WHEN, clearFilters, isFiltering, matches, setFilters, useFilters } from '@/lib/filters';
+import { trekState } from '@/lib/trek';
+import type { Difficulty, Region, Trek } from '@/lib/types';
+import { font, pstyle, radius, space, useTheme, useWide } from '@/theme';
+
+type Tag = 'all' | 'guide' | 'booked' | 'open' | 'high' | 'flex';
+
+const TAGS: { id: Tag; label: string; icon: typeof Users; test: (t: Trek) => boolean }[] = [
+  { id: 'all', label: 'All', icon: Sparkles, test: () => true },
+  { id: 'guide', label: 'Split a guide', icon: Users, test: (t) => t.guide === 'sharing' },
+  { id: 'booked', label: 'Guide booked', icon: BadgeCheck, test: (t) => t.guide === 'arranged' },
+  { id: 'open', label: 'Open group', icon: DoorOpen, test: (t) => !t.approval_required },
+  { id: 'high', label: '4,000 m+', icon: Mountain, test: (t) => (t.max_altitude_m ?? 0) >= 4000 },
+  { id: 'flex', label: 'Flexible', icon: Shuffle, test: (t) => t.flexible_dates },
+];
+
+const LEVELS: { value: Difficulty | 'any'; label: string }[] = [
+  { value: 'any', label: 'Any level' },
+  ...(Object.keys(DIFFICULTY) as Difficulty[]).map((d) => ({ value: d, label: DIFFICULTY[d].label })),
+];
+
+const CARD = 196;
+
+export default function Explore() {
+  const t = useTheme();
+  const wide = useWide();
+  const treks = useTreks();
+  const { userId } = useAuth();
+  const requireAuth = useRequireAuth();
+  const f = useFilters();
+  const [tag, setTag] = useState<Tag>('all');
+
+  const all = useMemo(() => treks.data ?? [], [treks.data]);
+  const filtering = isFiltering(f) || tag !== 'all';
+  const host = () => requireAuth(() => router.push('/create'));
+
+  const shown = useMemo(() => {
+    const test = TAGS.find((k) => k.id === tag)!.test;
+    return all.filter((trek) => test(trek) && matches(trek, f, regionOf(trek.region).name));
+  }, [all, tag, f]);
+
+  const filling = all
+    .map((trek) => ({ trek, left: trekState(trek, userId).spotsLeft }))
+    .filter((x) => x.left != null && x.left > 0 && x.left <= 4)
+    .sort((a, b) => a.left! - b.left!)
+    .map((x) => x.trek);
+  const byRegion = REGIONS.map((r) => ({ r, n: all.filter((trek) => trek.region === r.id).length }))
+    .filter((x) => x.n > 0)
+    .sort((a, b) => b.n - a.n);
+
+  const reset = () => {
+    clearFilters();
+    setTag('all');
+  };
+
+  return (
+    <View style={{ flex: 1 }}>
+      <TopBar />
+      {/* Changing any filter takes you back to the top, where the results start. */}
+      <Page resetKey={`${f.q}|${f.region}|${f.when}|${f.length}|${f.level}|${tag}`}>
+        {wide ? null : (
+          <View style={{ marginBottom: space[3] }}>
+            <SearchPill />
+          </View>
+        )}
+
+        {filtering ? null : <Banner onHost={host} />}
+
+        {/* One line on desktop: if space runs out the tags scroll sideways and the dropdowns stay put. */}
+        <View style={[styles.filterRow, { marginTop: filtering ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+            {TAGS.map((k) => (
+              <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
+            ))}
+          </ScrollView>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+            <Menu label="When" options={WHEN} value={f.when} onChange={(when) => setFilters({ when })}>
+              {(open) => <FilterPill icon={<CalendarDays size={16} />} label={WHEN.find((w) => w.value === f.when)!.label} active={f.when !== 'any'} open={open} />}
+            </Menu>
+            <Menu label="Length" options={LENGTH} value={f.length} onChange={(length) => setFilters({ length })}>
+              {(open) => <FilterPill icon={<Timer size={16} />} label={LENGTH.find((w) => w.value === f.length)!.label} active={f.length !== 'any'} open={open} />}
+            </Menu>
+            <Menu label="Difficulty" options={LEVELS} value={f.level} onChange={(level) => setFilters({ level })}>
+              {(open) => <FilterPill icon={<Gauge size={16} />} label={LEVELS.find((w) => w.value === f.level)!.label} active={f.level !== 'any'} open={open} />}
+            </Menu>
+          </ScrollView>
+        </View>
+
+        <View style={{ marginTop: space[5] }}>
+          {treks.isLoading ? (
+            <Loading />
+          ) : treks.error ? (
+            <ErrorNote message={`Could not load treks. ${treks.error.message}`} />
+          ) : filtering ? (
+            <View style={{ gap: space[4] }}>
+              <Heading
+                sub={f.q.trim() ? `matching “${f.q.trim()}”` : undefined}
+                right={
+                  <Pressable accessibilityRole="button" onPress={reset} style={pstyle(({ hovered }) => [styles.clear, { backgroundColor: hovered ? t.pillHover : t.pill }])}>
+                    <X size={14} />
+                    <T v="label">Clear</T>
+                  </Pressable>
+                }>
+                {`${shown.length} ${shown.length === 1 ? 'trek' : 'treks'}${f.region !== 'all' ? ` in ${regionOf(f.region).short}` : ''}`}
+              </Heading>
+              {shown.length === 0 ? (
+                <Empty
+                  title="Nothing like that yet"
+                  body="Nobody has posted a trek that matches. Loosen a filter, or post yours and others can ask to join."
+                  action={
+                    <View style={{ flexDirection: 'row', gap: space[2] }}>
+                      <Button label="Clear filters" variant="secondary" onPress={reset} />
+                      <Button label="Host a trek" onPress={host} />
+                    </View>
+                  }
+                />
+              ) : (
+                <TrekGrid treks={shown} />
+              )}
+            </View>
+          ) : (
+            <View style={{ gap: space[10] }}>
+              <Shelf title="Leaving soon" adorn={<Icon name="stars" size={30} />}>
+                {all.slice(0, 10).map((trek) => (
+                  <TrekCard key={trek.id} trek={trek} width={CARD} />
+                ))}
+              </Shelf>
+
+              {filling.length > 0 ? (
+                <Shelf title="A few spots left">
+                  {filling.map((trek) => (
+                    <TrekCard key={trek.id} trek={trek} width={CARD} />
+                  ))}
+                </Shelf>
+              ) : null}
+
+              <View style={{ gap: space[3] }}>
+                <Heading>Pick a region</Heading>
+                <Regions regions={byRegion} />
+              </View>
+
+              <View style={{ gap: space[3] }}>
+                <Heading>Everything coming up</Heading>
+                <TrekGrid treks={all} />
+              </View>
+            </View>
+          )}
+        </View>
+      </Page>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function Tab({ label, icon, on, onPress }: { label: string; icon: ReactNode; on: boolean; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={pstyle(({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primary : t.borderStrong }])}>
+      {icon}
+      <T v="label" tone={on ? 'onPrimary' : 'text'}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+// Soft blobs of warm colour that melt into each other, instead of one hard left-to-right ramp.
+const MESH = [
+  'radial-gradient(60% 120% at 0% 0%, #FFD98A 0%, rgba(255,217,138,0) 70%)',
+  'radial-gradient(55% 130% at 38% 100%, #FFB199 0%, rgba(255,177,153,0) 70%)',
+  'radial-gradient(50% 120% at 72% 0%, #FFC2D4 0%, rgba(255,194,212,0) 70%)',
+  'radial-gradient(45% 130% at 100% 100%, #F7A8C8 0%, rgba(247,168,200,0) 70%)',
+  'linear-gradient(#FFE9C9, #FFE9C9)',
+].join(', ');
+
+/** A short band of soft warm colour with fine grain, carrying the one line that says what this is. */
+function Banner({ onHost }: { onHost: () => void }) {
+  const wide = useWide();
+  return (
+    <View style={[styles.banner, { paddingVertical: wide ? space[8] : space[5], paddingHorizontal: wide ? space[8] : space[4] }]}>
+      {Platform.OS === 'web' ? (
+        <View style={[StyleSheet.absoluteFill, { backgroundImage: MESH } as object]} />
+      ) : (
+        <LinearGradient colors={['#FFD98A', '#FFB199', '#F7A8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+      )}
+      <Grain strength={0.45} />
+      <View style={{ flex: 1, gap: 8, minWidth: 240 }}>
+        <T accessibilityRole="header" style={[font.display, wide ? null : { fontSize: 28, lineHeight: 33 }]}>
+          Find people to hike with
+        </T>
+        <T v="small" style={{ color: '#4A3F36' }}>
+          Join a group that is already going, or post your own dates and let others join you.
+        </T>
+      </View>
+      <Button label="Host a trek" size={wide ? 'lg' : 'md'} onPress={onHost} />
+    </View>
+  );
+}
+
+/** One small tile per region with treks in it. */
+function Regions({ regions }: { regions: { r: (typeof REGIONS)[number]; n: number }[] }) {
+  const wide = useWide();
+  const open = (id: Region) => setFilters({ region: id });
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3] }}>
+      {regions.map(({ r, n }) => (
+        <Pressable
+          key={r.id}
+          accessibilityRole="link"
+          accessibilityLabel={`${r.name}, ${n} treks`}
+          onPress={() => open(r.id)}
+          style={pstyle(({ hovered }) => [styles.tile, { width: wide ? 210 : 160, opacity: hovered ? 0.9 : 1 }])}>
+          <ExpoImage source={regionPicture(r.id)} style={StyleSheet.absoluteFill} contentFit="cover" />
+          <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />
+          <T style={[font.h2, { color: '#FFFFFF' }]}>{r.short}</T>
+          <T v="small" style={{ color: '#FFFFFF', opacity: 0.9 }}>
+            {n === 1 ? '1 trek' : `${n} treks`}
+          </T>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
+
+const styles = StyleSheet.create({
+  filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
+  tab: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1.5 },
+  clear: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 32, paddingHorizontal: 12, borderRadius: 16 },
+  banner: { borderRadius: radius.lg, overflow: 'hidden', flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[4] },
+  tile: { height: 120, borderRadius: radius.md, overflow: 'hidden', justifyContent: 'flex-end', padding: space[3] },
+});

@@ -1,0 +1,231 @@
+import { router } from 'expo-router';
+import { Image } from 'expo-image';
+import { X } from '@/components/Icon';
+import { useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { CountryPicker } from '@/components/CountryPicker';
+import { Button, ErrorNote, Field, Input, Segmented, T } from '@/components/ui';
+import { useUpdateProfile } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
+import { EXPERIENCE } from '@/lib/catalog';
+import { supabase } from '@/lib/supabase';
+import type { Experience } from '@/lib/types';
+import { HERO } from '@/components/Cover';
+import { radius, sans, shadow, space, useTheme } from '@/theme';
+
+function close() {
+  if (router.canGoBack()) router.back();
+  else router.replace('/');
+}
+
+export default function SignIn() {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const { userId, needsProfile, ready } = useAuth();
+
+  // Three steps in one screen: email, code, then a short profile for new people.
+  const step = !userId ? 'email' : needsProfile ? 'profile' : 'done';
+
+  if (ready && step === 'done') {
+    // Already signed in with a finished profile. Nothing to do here.
+    setTimeout(close, 0);
+  }
+
+  return (
+    <KeyboardAvoidingView
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      style={{ flex: 1, backgroundColor: t.bg }}>
+      <Image source={HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{
+          flexGrow: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: space[4],
+          paddingTop: insets.top + space[4],
+        }}>
+        <View style={[styles.card, { backgroundColor: t.card }, shadow]}>
+          <View style={styles.head}>
+            <T v="h1">vailo</T>
+            {step !== 'profile' ? (
+              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={12}>
+                <X size={20} color={t.text3} />
+              </Pressable>
+            ) : null}
+          </View>
+          {step === 'profile' ? <ProfileStep /> : <EmailStep />}
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+function EmailStep() {
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const address = email.trim().toLowerCase();
+  const validEmail = /^\S+@\S+\.\S+$/.test(address);
+
+  async function send() {
+    if (!validEmail) return setError('Enter a valid email address.');
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
+    setBusy(false);
+    if (error) setError(error.message);
+    else setSent(true);
+  }
+
+  async function verify(value: string) {
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.auth.verifyOtp({ email: address, token: value, type: 'email' });
+    setBusy(false);
+    if (error) {
+      setError('That code did not work. Check it and try again.');
+      setCode('');
+    }
+    // On success the auth listener moves this screen to the next step.
+  }
+
+  if (!sent) {
+    return (
+      <View style={{ gap: space[4] }}>
+        <View style={{ gap: 4 }}>
+          <T v="h2" accessibilityRole="header">
+            Sign in or join
+          </T>
+          <T v="small" tone="text2">
+            We email you a 6-digit code. No password to remember.
+          </T>
+        </View>
+        <Field label="Email">
+          <Input
+            autoFocus
+            accessibilityLabel="Email"
+            placeholder="you@email.com"
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoComplete="email"
+            autoCorrect={false}
+            value={email}
+            onChangeText={setEmail}
+            onSubmitEditing={send}
+            returnKeyType="go"
+          />
+        </Field>
+        <ErrorNote message={error} />
+        <Button label="Continue with Email" onPress={send} loading={busy} full />
+      </View>
+    );
+  }
+
+  return (
+    <View style={{ gap: space[4] }}>
+      <View style={{ gap: 4 }}>
+        <T v="h2" accessibilityRole="header">
+          Enter your code
+        </T>
+        <T v="small" tone="text2">
+          We sent a 6-digit code to {address}.
+        </T>
+      </View>
+      <Input
+        autoFocus
+        accessibilityLabel="6-digit code"
+        placeholder="000000"
+        keyboardType="number-pad"
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        maxLength={6}
+        value={code}
+        onChangeText={(v) => {
+          const digits = v.replace(/\D/g, '');
+          setCode(digits);
+          if (digits.length === 6) verify(digits);
+        }}
+        style={{ fontSize: 26, letterSpacing: 8, height: 58, textAlign: 'center', fontFamily: sans.semibold }}
+      />
+      <ErrorNote message={error} />
+      <Button label="Verify" onPress={() => verify(code)} loading={busy} disabled={code.length !== 6} full />
+      <Button
+        label="Use a different email"
+        variant="ghost"
+        size="sm"
+        style={{ alignSelf: 'center' }}
+        onPress={() => {
+          setSent(false);
+          setCode('');
+          setError(null);
+        }}
+      />
+    </View>
+  );
+}
+
+function ProfileStep() {
+  const { userId } = useAuth();
+  const update = useUpdateProfile(userId);
+  const [name, setName] = useState('');
+  const [country, setCountry] = useState<string | null>(null);
+  const [experience, setExperience] = useState<Experience>('some');
+  const [error, setError] = useState<string | null>(null);
+
+  function save() {
+    if (name.trim().length < 2) return setError('Add the name you go by.');
+    if (!country) return setError('Pick your country from the list.');
+    setError(null);
+    update.mutate(
+      { name: name.trim(), country, experience },
+      { onError: (e) => setError(e.message) },
+    );
+  }
+
+  return (
+    <View style={{ gap: space[4] }}>
+      <View style={{ gap: 4 }}>
+        <T v="h2" accessibilityRole="header">
+          Tell the group who you are
+        </T>
+        <T v="small" tone="text2">
+          Hosts see this when you ask to join their trek.
+        </T>
+      </View>
+      <Field label="Name">
+        <Input
+          autoFocus
+          accessibilityLabel="Name"
+          placeholder="First and last name"
+          autoComplete="name"
+          value={name}
+          onChangeText={setName}
+          maxLength={60}
+        />
+      </Field>
+      <Field label="Where are you from?">
+        <CountryPicker value={country} onChange={setCountry} />
+      </Field>
+      <Field label="Trekking experience">
+        <Segmented
+          value={experience}
+          onChange={setExperience}
+          options={(Object.keys(EXPERIENCE) as Experience[]).map((k) => ({ value: k, label: EXPERIENCE[k] }))}
+        />
+      </Field>
+      <ErrorNote message={error} />
+      <Button label="Finish" onPress={save} loading={update.isPending} full />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  card: { width: '100%', maxWidth: 420, borderRadius: radius.sheet, padding: space[8], gap: space[5] },
+  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+});
