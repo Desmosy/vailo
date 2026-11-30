@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Check, ChevronLeft, Link2, MapPin, MessageCircle, Users } from '@/components/Icon';
+import { CalendarDays, Check, Link2, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
 import { useState, type ReactNode } from 'react';
 import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
@@ -9,41 +9,44 @@ import { Image } from 'expo-image';
 import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { Shelf } from '@/components/Shelf';
-import { TrekCard } from '@/components/TrekCard';
-import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/TrekDetails';
+import { EventCard } from '@/components/EventCard';
+import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
+import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
-import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, T } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T } from '@/components/ui';
 import {
   fileReport,
-  useCancelTrek,
-  useJoinTrek,
-  useLeaveTrek,
+  useCancelEvent,
+  useJoinEvent,
+  useLeaveEvent,
   useRespond,
-  useSendTrekMessage,
-  useTrek,
-  useTreks,
-  useTrekLive,
-  useTrekMessages,
+  useSendEventMessage,
+  useUpdateGroup,
+  useWithdrawRequest,
+  useEvent,
+  useEvents,
+  useEventLive,
+  useEventMessages,
 } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
-import { DIFFICULTY, EXPERIENCE, GUIDE, region as regionOf, routeOf } from '@/lib/catalog';
+import { DIFFICULTY, EXPERIENCE, region as regionOf, routeOf } from '@/lib/catalog';
 import { clearFilters, setFilters } from '@/lib/filters';
 import { countryName, flag } from '@/lib/countries';
 import { durationLabel, metres, rangeLabel, timeAgo } from '@/lib/format';
-import { spotsLabel, trekState } from '@/lib/trek';
-import type { Membership, Trek } from '@/lib/types';
+import { hoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
+import type { JoinRequest, Membership, Event } from '@/lib/types';
 import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
 
-export default function TrekPage() {
+export default function EventPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const wide = useWide();
   const { userId } = useAuth();
-  const trek = useTrek(id);
-  const others = useTreks();
-  useTrekLive(id);
+  const event = useEvent(id);
+  const others = useEvents();
+  useEventLive(id);
 
-  if (trek.isLoading) {
+  if (event.isLoading) {
     return (
       <View style={{ flex: 1 }}>
         <TopBar back />
@@ -52,7 +55,7 @@ export default function TrekPage() {
     );
   }
 
-  if (!trek.data) {
+  if (!event.data) {
     return (
       <View style={{ flex: 1 }}>
         <TopBar back />
@@ -67,8 +70,8 @@ export default function TrekPage() {
     );
   }
 
-  const t = trek.data;
-  const s = trekState(t, userId);
+  const t = event.data;
+  const s = eventState(t, userId);
   const r = regionOf(t.region);
   const route = routeOf(t.route_key);
   const nearby = (others.data ?? []).filter((o) => o.region === t.region && o.id !== t.id);
@@ -78,8 +81,9 @@ export default function TrekPage() {
 
   const story = (
     <>
-      <Stats trek={t} going={s.going.length} />
-      <HostCard trek={t} />
+      <Stats event={t} going={s.going.length} />
+      <HostCard event={t} />
+      <GuideSection event={t} />
       {t.description ? (
         <View>
           <SectionTitle>The plan</SectionTitle>
@@ -89,17 +93,17 @@ export default function TrekPage() {
       {route && route.stops.length > 1 ? (
         <View>
           <SectionTitle sub={`From ${metres(route.stops[0][1])} up to ${metres(route.max_altitude_m)}`}>Altitude along the way</SectionTitle>
-          <AltitudeProfile route={route} trek={t} />
+          <AltitudeProfile route={route} event={t} />
         </View>
       ) : null}
-      <Facts trek={t} />
+      <Facts event={t} />
       <View>
         <SectionTitle>Before you go</SectionTitle>
-        <BeforeYouGo trek={t} route={route} />
+        <BeforeYouGo event={t} route={route} />
       </View>
       <Going members={s.going} spotsLeft={s.spotsLeft} />
-      <Questions trek={t} />
-      <TrekActions trek={t} isHost={s.isHost} />
+      <Questions event={t} />
+      <EventActions event={t} isHost={s.isHost} />
     </>
   );
 
@@ -109,9 +113,9 @@ export default function TrekPage() {
       <Page maxWidth={1120}>
         {wide ? (
           <View style={{ gap: space[5] }}>
-            <Header trek={t} />
+            <Header event={t} />
             <View style={{ flexDirection: 'row', gap: space[2], height: 340 }}>
-              <Poster trek={t} style={{ height: 340, width: 272 }} />
+              <Poster event={t} style={{ height: 340, width: 272 }} />
               {photos[0] ? (
                 <View style={{ flex: 1.3 }}>
                   <Image source={photos[0].source} style={{ flex: 1, borderRadius: 3 }} contentFit="cover" />
@@ -126,17 +130,17 @@ export default function TrekPage() {
             <View style={{ flexDirection: 'row', gap: 48 }}>
               <View style={{ flex: 1, gap: space[8] }}>{story}</View>
               <View style={[{ width: 360, alignSelf: 'flex-start' }, web({ position: 'sticky', top: 76 })]}>
-                <Ticket trek={t} />
+                <Ticket event={t} />
               </View>
             </View>
           </View>
         ) : (
           <View style={{ gap: space[6] }}>
             <View style={{ width: '70%', alignSelf: 'center' }}>
-              <Poster trek={t} />
+              <Poster event={t} />
             </View>
-            <Header trek={t} />
-            <Ticket trek={t} />
+            <Header event={t} />
+            <Ticket event={t} />
             {story}
           </View>
         )}
@@ -144,7 +148,7 @@ export default function TrekPage() {
           <View style={{ marginTop: space[16] }}>
             <Shelf title={`More in ${r.short}`}>
               {nearby.map((o) => (
-                <TrekCard key={o.id} trek={o} width={196} />
+                <EventCard key={o.id} event={o} width={196} />
               ))}
             </Shelf>
           </View>
@@ -156,10 +160,10 @@ export default function TrekPage() {
 
 // ---------------------------------------------------------------------------
 
-function Header({ trek }: { trek: Trek }) {
+function Header({ event }: { event: Event }) {
   const t = useTheme();
   const wide = useWide();
-  const r = regionOf(trek.region);
+  const r = regionOf(event.region);
 
   return (
     <View style={{ gap: space[4] }}>
@@ -172,21 +176,21 @@ function Header({ trek }: { trek: Trek }) {
         <T v="small" tone="text3">
           /
         </T>
-        <Pressable accessibilityRole="link" onPress={() => { clearFilters(); setFilters({ region: trek.region }); router.navigate('/'); }}>
+        <Pressable accessibilityRole="link" onPress={() => { clearFilters(); setFilters({ region: event.region }); router.navigate('/'); }}>
           <T v="small" tone="text2" style={{ textDecorationLine: 'underline' }}>
             {r.name}
           </T>
         </Pressable>
       </View>
       <T v={wide ? 'display' : 'h1'} accessibilityRole="header">
-        {trek.title}
+        {event.title}
       </T>
-      {trek.status === 'cancelled' ? <Badge label="Cancelled by the host" tone="red" /> : null}
+      {event.status === 'cancelled' ? <Badge label="Cancelled by the host" tone="red" /> : null}
     </View>
   );
 }
 
-function ShareButton({ trek }: { trek: Trek }) {
+function ShareButton({ event }: { event: Event }) {
   const t = useTheme();
   const [copied, setCopied] = useState(false);
 
@@ -196,7 +200,7 @@ function ShareButton({ trek }: { trek: Trek }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     } else {
-      await Share.share({ message: `${trek.title} on Vailo: https://vailo.app/t/${trek.id}` });
+      await Share.share({ message: `${event.title} on Vailo: https://vailo.app/t/${event.id}` });
     }
   }
 
@@ -216,25 +220,60 @@ function ShareButton({ trek }: { trek: Trek }) {
 // Ticket: the paper card that holds when, where, how many, and the one action.
 // ---------------------------------------------------------------------------
 
-function Ticket({ trek }: { trek: Trek }) {
+function Ticket({ event }: { event: Event }) {
   const t = useTheme();
   const { userId, profile } = useAuth();
   const requireAuth = useRequireAuth();
-  const s = trekState(trek, userId);
-  const join = useJoinTrek(trek.id);
-  const leave = useLeaveTrek(trek.id);
+  const s = eventState(event, userId);
+  const join = useJoinEvent(event.id);
+  const leave = useLeaveEvent(event.id);
+  const withdraw = useWithdrawRequest(event.id);
   const [note, setNote] = useState('');
   const spots = spotsLabel(s.spotsLeft);
-  const error = join.error?.message ?? leave.error?.message;
+  const error = join.error?.message ?? leave.error?.message ?? withdraw.error?.message;
+  const hostName = event.host.name.split(' ')[0];
 
   const chatButton = (
     <Button
       label="Open group chat"
       size="lg"
       icon={<MessageCircle size={18} color={t.onPrimary} />}
-      onPress={() => router.push(`/chat/trek/${trek.id}`)}
+      onPress={() => router.push(`/chat/trek/${event.id}`)}
       full
     />
+  );
+
+  const withdrawButton = (
+    <Button label="Withdraw request" variant="secondary" onPress={() => withdraw.mutate()} loading={withdraw.isPending} full />
+  );
+
+  // The ask form, shown when there is no open request. On a full group it puts
+  // people on the waitlist instead.
+  const askForm = (lead?: ReactNode) => (
+    <>
+      {lead}
+      <Input
+        multiline
+        accessibilityLabel="Note to the host"
+        placeholder={`Say hi to ${hostName}. Your pace, past treks, why this one.`}
+        value={note}
+        onChangeText={setNote}
+        maxLength={500}
+        style={{ minHeight: 84, backgroundColor: t.bg }}
+      />
+      <Button
+        label={s.isFull ? 'Join the waitlist' : 'Request to join'}
+        size="lg"
+        onPress={() => requireAuth(() => join.mutate(note.trim()))}
+        loading={join.isPending}
+        full
+      />
+      <T v="small" tone="text3" style={{ textAlign: 'center' }}>
+        {s.isFull
+          ? `The group is full. If a place opens up, ${hostName} can let you in.`
+          : 'The host approves each person and has 3 days to answer.'}
+      </T>
+    </>
   );
 
   let action: ReactNode;
@@ -245,9 +284,23 @@ function Ticket({ trek }: { trek: Trek }) {
   } else if (s.isHost) {
     action = (
       <>
-        <Requests trek={trek} pending={s.pending} />
+        <Requests event={event} pending={s.pending} waitlist={s.waitlist} isFull={s.isFull} />
+        <GroupSettings event={event} going={s.going.length} />
         {chatButton}
       </>
+    );
+  } else if (s.isGuide) {
+    action = s.guideInChat ? (
+      <>
+        <Note tone="green" title="You are guiding this trek" body="Sort out the details with the group in the chat." />
+        {chatButton}
+      </>
+    ) : (
+      <Note
+        tone="amber"
+        title="You are guiding this trek"
+        body="We are still checking your licence. The group chat opens once it is confirmed."
+      />
     );
   } else if (s.isGoing) {
     action = (
@@ -257,72 +310,69 @@ function Ticket({ trek }: { trek: Trek }) {
         <Button label="Leave the group" variant="ghost" size="sm" style={{ alignSelf: 'center' }} onPress={() => leave.mutate()} loading={leave.isPending} />
       </>
     );
-  } else if (s.isPending) {
+  } else if (s.hasStarted) {
+    action = <Note title="This trek has started" body="It is too late to join. Have a look at what else is coming up." />;
+  } else if (s.isPending && s.myRequest) {
+    const hours = hoursLeft(s.myRequest);
     action = (
       <>
-        <Note tone="amber" title="Request sent" body={`${trek.host.name.split(' ')[0]} will look at it. The group chat opens once you are in.`} />
-        <Button label="Withdraw request" variant="secondary" onPress={() => leave.mutate()} loading={leave.isPending} full />
+        <Note
+          tone="amber"
+          title="Request sent"
+          body={`${hostName} has ${hours == null ? '3 days' : timeLeftLabel(hours)} to answer. The group chat opens once you are in.`}
+        />
+        {withdrawButton}
+      </>
+    );
+  } else if (s.isWaitlisted) {
+    action = (
+      <>
+        <Note
+          tone="amber"
+          title="You are on the waitlist"
+          body={`The group is full. If a place opens up, ${hostName} can let you in. Your place on the list ends when the trek starts.`}
+        />
+        {withdrawButton}
       </>
     );
   } else if (s.isDeclined) {
     action = <Note title="The host declined your request" body="Other groups are heading out. Have a look around." />;
-  } else if (s.isFull) {
-    action = <Note title="This group is full" body="Ask a question below, or message the host in case a spot opens up." />;
-  } else if (trek.approval_required) {
-    action = (
-      <>
-        <Input
-          multiline
-          accessibilityLabel="Note to the host"
-          placeholder={`Say hi to ${trek.host.name.split(' ')[0]}. Your pace, past treks, why this one.`}
-          value={note}
-          onChangeText={setNote}
-          maxLength={500}
-          style={{ minHeight: 84, backgroundColor: t.bg }}
-        />
-        <Button label="Request to join" size="lg" onPress={() => requireAuth(() => join.mutate(note.trim()))} loading={join.isPending} full />
-        <T v="small" tone="text3" style={{ textAlign: 'center' }}>
-          The host approves each person.
-        </T>
-      </>
-    );
+  } else if (s.myRequest?.status === 'expired') {
+    action = askForm(<Note title="Your request ran out of time" body={`${hostName} did not answer within 3 days. You can ask again.`} />);
   } else {
-    action = (
-      <>
-        <Button label="Join the group" size="lg" onPress={() => requireAuth(() => join.mutate(''))} loading={join.isPending} full />
-        <T v="small" tone="text3" style={{ textAlign: 'center' }}>
-          Open to anyone. You get the group chat straight away.
-        </T>
-      </>
-    );
+    action = askForm();
   }
 
   return (
     <Card style={shadow}>
       <View style={{ padding: space[5], gap: space[4] }}>
-        <Line icon={<CalendarDays size={20} color={t.text} />} title={rangeLabel(trek.start_date, trek.end_date)}>
-          {durationLabel(trek.start_date, trek.end_date)}
-          {trek.flexible_dates ? ', dates can move a little' : ''}
+        <Line icon={<CalendarDays size={20} color={t.text} />} title={rangeLabel(event.start_date, event.end_date)}>
+          {durationLabel(event.start_date, event.end_date)}
+          {event.flexible_dates ? ', dates can move a little' : ''}
         </Line>
-        <Line icon={<MapPin size={20} color={t.text} />} title={`Starts at ${trek.start_point}`}>
-          {regionOf(trek.region).name}, Nepal
+        <Line icon={<MapPin size={20} color={t.text} />} title={`Starts at ${event.start_point}`}>
+          {regionOf(event.region).name}, Nepal
         </Line>
         <Line icon={<Users size={20} color={t.text} />} title={`${s.going.length} going`}>
-          {spots ? (s.isFull ? 'The group is full' : `${spots} of ${trek.capacity}`) : 'No limit on group size'}
+          {event.capacity == null
+            ? 'No limit on group size'
+            : `${s.isFull ? 'The group is full' : spots}. Group of ${event.capacity}${
+                event.guide_slot === 'open' ? ', one place kept for a guide' : s.guideHeld ? ', counting the guide' : ''
+              }.`}
         </Line>
         <Divider />
         {action}
         <ErrorNote message={error} />
         <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-          <SaveButton trekId={trek.id} />
-          <ShareButton trek={trek} />
+          <SaveButton eventId={event.id} />
+          <ShareButton event={event} />
           {s.isHost ? null : (
             <Button
               label="Message"
               variant="secondary"
               size="sm"
               style={{ flex: 1, alignSelf: 'auto' }}
-              onPress={() => requireAuth(() => router.push(`/chat/dm/${trek.host_id}`))}
+              onPress={() => requireAuth(() => router.push(`/chat/dm/${event.host_id}`))}
             />
           )}
         </View>
@@ -359,58 +409,139 @@ function Note({ title, body, tone }: { title: string; body: string; tone?: 'gree
   );
 }
 
-function Requests({ trek, pending }: { trek: Trek; pending: Membership[] }) {
-  const t = useTheme();
-  const respond = useRespond(trek.id);
+function Requests({ event, pending, waitlist, isFull }: { event: Event; pending: JoinRequest[]; waitlist: JoinRequest[]; isFull: boolean }) {
+  const respond = useRespond(event.id);
 
-  if (pending.length === 0) {
+  if (pending.length === 0 && waitlist.length === 0) {
     return <Note title="You are hosting this trek" body="No requests waiting. Share the link to find people." />;
   }
 
   return (
     <View style={{ gap: space[3] }}>
-      <T v="label">{pending.length === 1 ? '1 person wants to join' : `${pending.length} people want to join`}</T>
-      {pending.map((m) => (
-        <View key={m.user_id} style={{ backgroundColor: t.bg, borderRadius: radius.md, padding: space[4], gap: space[3] }}>
-          <Link href={`/u/${m.user_id}`}>
-            <View style={styles.row}>
-              <Avatar person={m.profile} size={40} />
-              <View>
-                <T v="strong">
-                  {m.profile.name} {flag(m.profile.country)}
-                </T>
-                <T v="small" tone="text2">
-                  {EXPERIENCE[m.profile.experience]}
-                </T>
-              </View>
-            </View>
-          </Link>
-          {m.note ? (
-            <T v="h3" style={{ fontSize: 19, lineHeight: 25 }}>
-              “{m.note}”
+      {pending.length > 0 ? (
+        <>
+          <T v="label">{pending.length === 1 ? '1 person wants to join' : `${pending.length} people want to join`}</T>
+          {pending.map((r) => (
+            <RequestCard key={r.id} request={r} respond={respond} isFull={isFull} />
+          ))}
+        </>
+      ) : null}
+      {waitlist.length > 0 ? (
+        <>
+          <T v="label">{`Waitlist, ${waitlist.length}`}</T>
+          <T v="small" tone="text2">
+            {isFull
+              ? 'In the order they asked. To let someone in, make the group bigger or wait for someone to leave.'
+              : 'In the order they asked. There is room now, so you can let someone in.'}
+          </T>
+          {waitlist.map((r) => (
+            <RequestCard key={r.id} request={r} respond={respond} isFull={isFull} />
+          ))}
+        </>
+      ) : null}
+      <ErrorNote message={respond.error?.message} />
+    </View>
+  );
+}
+
+function RequestCard({ request: r, respond, isFull }: { request: JoinRequest; respond: ReturnType<typeof useRespond>; isFull: boolean }) {
+  const t = useTheme();
+  const hours = r.status === 'pending' ? hoursLeft(r) : null;
+  return (
+    <View style={{ backgroundColor: t.bg, borderRadius: radius.md, padding: space[4], gap: space[3] }}>
+      <Link href={`/u/${r.user_id}`}>
+        <View style={styles.row}>
+          <Avatar person={r.profile} size={40} />
+          <View>
+            <T v="strong">
+              {r.profile.name} {flag(r.profile.country)}
             </T>
-          ) : null}
-          <View style={{ flexDirection: 'row', gap: space[2] }}>
-            <Button label="Approve" size="sm" onPress={() => respond.mutate({ userId: m.user_id, approve: true })} disabled={respond.isPending} />
-            <Button
-              label="Decline"
-              size="sm"
-              variant="secondary"
-              onPress={() => respond.mutate({ userId: m.user_id, approve: false })}
-              disabled={respond.isPending}
-            />
+            <T v="small" tone="text2">
+              {EXPERIENCE[r.profile.experience]}
+              {hours != null ? ` · answer within ${timeLeftLabel(hours)}` : ''}
+            </T>
           </View>
         </View>
-      ))}
-      <ErrorNote message={respond.error?.message} />
+      </Link>
+      {r.note ? (
+        <T v="h3" style={{ fontSize: 19, lineHeight: 25 }}>
+          “{r.note}”
+        </T>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Button
+          label="Approve"
+          size="sm"
+          onPress={() => respond.mutate({ requestId: r.id, approve: true })}
+          disabled={respond.isPending || isFull}
+        />
+        <Button
+          label="Decline"
+          size="sm"
+          variant="secondary"
+          onPress={() => respond.mutate({ requestId: r.id, approve: false })}
+          disabled={respond.isPending}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** Host controls for the group: its size, and whether a place is kept for a guide. */
+function GroupSettings({ event, going }: { event: Event; going: number }) {
+  const t = useTheme();
+  const update = useUpdateGroup(event.id);
+  if (event.capacity == null) return null;
+  const held = eventState(event, event.host_id).guidePlace;
+  const minSize = Math.max(2, going + held);
+  const capacity = event.capacity;
+
+  return (
+    <View style={{ gap: space[3] }}>
+      <View style={[styles.row, { justifyContent: 'space-between' }]}>
+        <View style={{ flex: 1 }}>
+          <T v="strong">Group size</T>
+          <T v="small" tone="text2">
+            Counting you{held ? ' and the guide' : ''}
+          </T>
+        </View>
+        <View style={styles.row}>
+          <Stepper
+            label="Make the group smaller"
+            disabled={capacity <= minSize || update.isPending}
+            onPress={() => update.mutate({ capacity: capacity - 1 })}>
+            <Minus size={16} color={t.text} />
+          </Stepper>
+          <T v="h2" style={{ minWidth: 30, textAlign: 'center' }}>
+            {capacity}
+          </T>
+          <Stepper
+            label="Make the group bigger"
+            disabled={capacity >= 30 || update.isPending}
+            onPress={() => update.mutate({ capacity: capacity + 1 })}>
+            <Plus size={16} color={t.text} />
+          </Stepper>
+        </View>
+      </View>
+      {event.guide_slot === 'filled' ? null : (
+        <Button
+          label={event.guide_slot === 'open' ? 'No guide on this trek' : 'Keep a place for a guide'}
+          size="sm"
+          variant="ghost"
+          style={{ alignSelf: 'flex-start' }}
+          disabled={update.isPending}
+          onPress={() => update.mutate({ guide_slot: event.guide_slot === 'open' ? 'none' : 'open' })}
+        />
+      )}
+      <ErrorNote message={update.error?.message} />
     </View>
   );
 }
 
 // ---------------------------------------------------------------------------
 
-function HostCard({ trek }: { trek: Trek }) {
-  const host = trek.host;
+function HostCard({ event }: { event: Event }) {
+  const host = event.host;
   return (
     <Link href={`/u/${host.id}`}>
       <View style={[styles.row, { alignItems: 'flex-start', gap: space[4] }]}>
@@ -435,15 +566,15 @@ function HostCard({ trek }: { trek: Trek }) {
 }
 
 /** The four or five things people ask first, each as its own small card. */
-function Facts({ trek }: { trek: Trek }) {
+function Facts({ event }: { event: Event }) {
   const facts: { label: string; value: string; hint?: string }[] = [
-    { label: 'How hard', value: DIFFICULTY[trek.difficulty].label, hint: DIFFICULTY[trek.difficulty].hint },
+    { label: 'How hard', value: DIFFICULTY[event.difficulty].label, hint: DIFFICULTY[event.difficulty].hint },
   ];
-  facts.push({ label: 'Guide', value: GUIDE[trek.guide].label, hint: GUIDE[trek.guide].detail });
-  if (trek.max_altitude_m && trek.max_altitude_m >= 3000) {
+  facts.push(guideFact(event));
+  if (event.max_altitude_m && event.max_altitude_m >= 3000) {
     facts.push({ label: 'Altitude', value: 'Above 3,000 m', hint: 'Plan rest days and go down if you feel unwell.' });
   }
-  facts.push({ label: 'Joining', value: trek.approval_required ? 'By request' : 'Open to anyone', hint: trek.approval_required ? 'The host approves each person.' : 'You are in as soon as you join.' });
+  facts.push({ label: 'Joining', value: 'By request', hint: 'The host approves each person.' });
 
   return (
     <View style={styles.facts}>
@@ -462,6 +593,14 @@ function Facts({ trek }: { trek: Trek }) {
       ))}
     </View>
   );
+}
+
+function guideFact(event: Event): { label: string; value: string; hint?: string } {
+  const guide = event.guide_assignment?.guide;
+  if (guide?.licence_status === 'verified') return { label: 'Guide', value: 'Licensed guide', hint: guide.name };
+  if (guide) return { label: 'Guide', value: 'Licence being checked', hint: guide.name };
+  if (event.guide_slot === 'open') return { label: 'Guide', value: 'Looking for a guide', hint: 'One place is held for a guide.' };
+  return { label: 'Guide', value: 'No guide', hint: 'The host chose not to take a guide.' };
 }
 
 function Going({ members, spotsLeft }: { members: Membership[]; spotsLeft: number | null }) {
@@ -492,11 +631,11 @@ function Going({ members, spotsLeft }: { members: Membership[]; spotsLeft: numbe
 // Public questions. Anyone signed in can ask, everyone can read.
 // ---------------------------------------------------------------------------
 
-function Questions({ trek }: { trek: Trek }) {
+function Questions({ event }: { event: Event }) {
   const { userId } = useAuth();
   const requireAuth = useRequireAuth();
-  const messages = useTrekMessages(trek.id, 'public');
-  const send = useSendTrekMessage(trek.id, 'public', userId);
+  const messages = useEventMessages(event.id, 'public');
+  const send = useSendEventMessage(event.id, 'public', userId);
   const [text, setText] = useState('');
 
   function submit() {
@@ -516,7 +655,7 @@ function Questions({ trek }: { trek: Trek }) {
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <T v="strong">{m.profile.name}</T>
-                  {m.user_id === trek.host_id ? <Badge label="Host" tone="accent" /> : null}
+                  {m.user_id === event.host_id ? <Badge label="Host" tone="accent" /> : null}
                   <T v="small" tone="text3">
                     {timeAgo(m.created_at)}
                   </T>
@@ -547,16 +686,16 @@ function Questions({ trek }: { trek: Trek }) {
 
 // ---------------------------------------------------------------------------
 
-function TrekActions({ trek, isHost }: { trek: Trek; isHost: boolean }) {
+function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
   const { userId } = useAuth();
   const requireAuth = useRequireAuth();
-  const cancel = useCancelTrek(trek.id);
+  const cancel = useCancelEvent(event.id);
   const [mode, setMode] = useState<'idle' | 'report' | 'confirmCancel' | 'reported'>('idle');
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
   if (isHost) {
-    if (trek.status === 'cancelled') return null;
+    if (event.status === 'cancelled') return null;
     return mode === 'confirmCancel' ? (
       <View style={{ gap: space[2] }}>
         <T tone="text2">Cancel this trek? Everyone in the group will see it as cancelled.</T>
@@ -594,7 +733,7 @@ function TrekActions({ trek, isHost }: { trek: Trek; isHost: boolean }) {
             disabled={reason.trim().length < 3}
             onPress={async () => {
               try {
-                await fileReport(userId!, 'trek', trek.id, reason.trim());
+                await fileReport(userId!, 'event', event.id, reason.trim());
                 setMode('reported');
               } catch (e) {
                 setError((e as Error).message);

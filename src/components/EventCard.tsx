@@ -4,22 +4,22 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { region } from '@/lib/catalog';
-import { spotsLabel, trekState } from '@/lib/trek';
-import type { Trek } from '@/lib/types';
+import { spotsLabel, eventState } from '@/lib/event';
+import type { Event } from '@/lib/types';
 import { lift, useTheme, web } from '@/theme';
 
 import { Poster } from './Poster';
-import { SaveButton } from './TrekDetails';
+import { SaveButton } from './EventDetails';
 import { AvatarStack, Badge, T } from './ui';
 
 /**
- * The one trek card used everywhere: poster, then name, where, and who is
+ * The one event card used everywhere: poster, then name, where, and who is
  * going. `width` fixes it for shelves; without it the card fills its column.
  */
-export function TrekCard({ trek, width }: { trek: Trek; width?: number }) {
+export function EventCard({ event, width }: { event: Event; width?: number }) {
   const t = useTheme();
   const { userId } = useAuth();
-  const s = trekState(trek, userId);
+  const s = eventState(event, userId);
   const spots = spotsLabel(s.spotsLeft);
   const [hovered, setHovered] = useState(false);
 
@@ -29,13 +29,15 @@ export function TrekCard({ trek, width }: { trek: Trek; width?: number }) {
     <Badge label="Going" tone="green" />
   ) : s.isPending ? (
     <Badge label="Requested" tone="amber" />
+  ) : s.isWaitlisted ? (
+    <Badge label="Waitlist" tone="amber" />
   ) : null;
 
   return (
-    <Link href={`/t/${trek.id}`} asChild>
+    <Link href={`/t/${event.id}`} asChild>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={trek.title}
+        accessibilityLabel={event.title}
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}
         style={StyleSheet.flatten([styles.card, width ? { width } : null])}>
@@ -45,17 +47,17 @@ export function TrekCard({ trek, width }: { trek: Trek; width?: number }) {
             hovered ? lift : null,
             web({ transitionProperty: 'transform, box-shadow', transitionDuration: '160ms' }),
           ]}>
-          <Poster trek={trek} />
+          <Poster event={event} />
         </View>
         <View style={{ gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
             <T v="h3" numberOfLines={2} style={{ flex: 1 }}>
-              {trek.title}
+              {event.title}
             </T>
-            <SaveButton trekId={trek.id} bare />
+            <SaveButton eventId={event.id} bare />
           </View>
           <T v="small" tone="text2" numberOfLines={1}>
-            From {trek.start_point} · {region(trek.region).short}
+            From {event.start_point} · {region(event.region).short}
           </T>
           <View style={styles.meta}>
             <AvatarStack people={s.going.map((m) => m.profile)} ring={t.bg} max={3} size={20} />

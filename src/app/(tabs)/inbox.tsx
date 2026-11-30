@@ -17,17 +17,20 @@ function Row({ row }: { row: InboxRow }) {
   const t = useTheme();
   const [hovered, setHovered] = useState(false);
   const preview = row.last_body
-    ? `${row.last_sender && (row.kind === 'trek' || row.last_sender === 'You') ? `${row.last_sender.split(' ')[0]}: ` : ''}${row.last_body}`
+    ? `${row.last_sender && (row.kind === 'event' || row.last_sender === 'You') ? `${row.last_sender.split(' ')[0]}: ` : ''}${row.last_body}`
     : 'No messages yet. Say hi.';
 
+  // Group chat URLs keep saying "trek" because people see them.
+  const href = `/chat/${row.kind === 'event' ? 'trek' : 'dm'}/${row.id}` as const;
+
   return (
-    <Link href={`/chat/${row.kind}/${row.id}`} asChild>
+    <Link href={href} asChild>
       <Pressable
         accessibilityRole="link"
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}
         style={StyleSheet.flatten([styles.row, { backgroundColor: hovered ? t.pill : 'transparent' }])}>
-        {row.kind === 'trek' ? (
+        {row.kind === 'event' ? (
           <Cover region={row.region ?? 'other'} seed={row.cover_seed ?? 0} url={row.cover_url} radius={12} aspect={1} style={{ width: 52 }} />
         ) : (
           <Avatar person={{ id: row.id, name: row.title, avatar_url: row.avatar_url }} size={52} />

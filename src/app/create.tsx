@@ -10,27 +10,27 @@ import { LIBRARY } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Button, Card, Chip, Divider, ErrorNote, Input, Loading, Segmented, T } from '@/components/ui';
-import { uploadImage, useCreateTrek } from '@/lib/api';
+import { Button, Card, Chip, Divider, ErrorNote, Input, Loading, Segmented, Stepper, T } from '@/components/ui';
+import { uploadImage, useCreateEvent } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { DIFFICULTY, GUIDE, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
+import { DIFFICULTY, GUIDE_CHOICE, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { addDays, durationLabel, rangeLabel } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
-import type { Difficulty, Guide, Region } from '@/lib/types';
+import type { Difficulty, Region } from '@/lib/types';
 import { font, space, useTheme, useWide, web } from '@/theme';
 
-const GUIDE_SHORT: Record<Guide, string> = {
-  arranged: 'Booked',
-  sharing: 'Splitting',
+type GuideChoice = keyof typeof GUIDE_CHOICE;
+
+const GUIDE_SHORT: Record<GuideChoice, string> = {
+  open: 'Keep a place',
   none: 'No guide',
-  undecided: 'Not decided',
 };
 
 export default function Create() {
   const t = useTheme();
   const wide = useWide();
   const { userId, needsProfile, ready } = useAuth();
-  const create = useCreateTrek();
+  const create = useCreateEvent();
 
   const [title, setTitle] = useState('');
   const [region, setRegion] = useState<Region>('annapurna');
@@ -43,8 +43,7 @@ export default function Create() {
   const [altitude, setAltitude] = useState('');
   const [budget, setBudget] = useState('');
   const [capacity, setCapacity] = useState(6);
-  const [approval, setApproval] = useState(true);
-  const [guide, setGuide] = useState<Guide>('undecided');
+  const [guide, setGuide] = useState<GuideChoice>('open');
   const [description, setDescription] = useState('');
   const [seed] = useState(() => Math.floor(Math.random() * 100000));
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
@@ -93,6 +92,7 @@ export default function Create() {
       return setError('Pick the dates.');
     }
     if (startPoint.trim().length < 2) return setError('Add where the trek starts.');
+    if (guide !== 'none' && capacity < 3) return setError('With a guide, the group needs at least 3 places: you, the guide and one more.');
     if (alt != null && (!Number.isFinite(alt) || alt < 0 || alt > 8849)) return setError('Highest point should be in metres, up to 8,849.');
     if (cost != null && (!Number.isFinite(cost) || cost < 0 || cost > 20000)) return setError('Cost should be a number in US dollars.');
     setError(null);
@@ -109,8 +109,8 @@ export default function Create() {
         difficulty,
         max_altitude_m: alt,
         capacity,
-        approval_required: approval,
-        guide,
+        // "Keep a place" holds one place in the group for the guide.
+        guide_slot: guide,
         budget_usd: cost,
         description: description.trim(),
         cover_url: shownUrl,
@@ -130,7 +130,7 @@ export default function Create() {
 
   const cover = (
     <View style={{ gap: space[4] }}>
-      <Poster trek={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl }} />
+      <Poster event={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl }} />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
         <T v="label">Pick the picture</T>
         <Button
@@ -297,11 +297,11 @@ export default function Create() {
           <View>
             <T v="strong">Group size</T>
             <T v="small" tone="text2">
-              Including you
+              {guide === 'none' ? 'Including you' : 'Including you and a guide'}
             </T>
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-            <Stepper label="Fewer people" disabled={capacity <= 2} onPress={() => setCapacity((c) => c - 1)}>
+            <Stepper label="Fewer people" disabled={capacity <= (guide === 'none' ? 2 : 3)} onPress={() => setCapacity((c) => c - 1)}>
               <Minus size={16} color={t.text} />
             </Stepper>
             <T v="h2" style={{ minWidth: 30, textAlign: 'center' }}>
@@ -314,22 +314,15 @@ export default function Create() {
         </View>
         <View style={{ marginHorizontal: -space[4] }}>
           <Divider />
-          <ToggleLine
-            label="Approve each person"
-            hint="People send a request and you decide who joins"
-            value={approval}
-            onChange={setApproval}
-          />
-          <Divider />
         </View>
         <T v="label">Guide</T>
         <Segmented
           value={guide}
           onChange={setGuide}
-          options={(Object.keys(GUIDE) as Guide[]).map((g) => ({ value: g, label: GUIDE_SHORT[g] }))}
+          options={(Object.keys(GUIDE_CHOICE) as GuideChoice[]).map((g) => ({ value: g, label: GUIDE_SHORT[g] }))}
         />
         <T v="small" tone="text2">
-          {GUIDE[guide].detail}
+          {GUIDE_CHOICE[guide].detail}
         </T>
       </Section>
 
@@ -411,34 +404,9 @@ function ToggleLine({
   );
 }
 
-function Stepper({
-  label,
-  disabled,
-  onPress,
-  children,
-}: {
-  label: string;
-  disabled: boolean;
-  onPress: () => void;
-  children: ReactNode;
-}) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      disabled={disabled}
-      onPress={onPress}
-      hitSlop={6}
-      style={[styles.stepper, { backgroundColor: t.pill, opacity: disabled ? 0.35 : 1 }]}>
-      {children}
-    </Pressable>
-  );
-}
 
 const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },
-  stepper: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
 });

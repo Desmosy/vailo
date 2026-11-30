@@ -1,4 +1,4 @@
-import type { Difficulty, Experience, Guide, Region } from './types';
+import type { Difficulty, Experience, Region } from './types';
 
 export const REGIONS: {
   id: Region;
@@ -25,12 +25,17 @@ export const DIFFICULTY: Record<Difficulty, { label: string; hint: string }> = {
   strenuous: { label: 'Strenuous', hint: 'High passes, remote, 7+ hour days' },
 };
 
-export const GUIDE: Record<Guide, { label: string; detail: string }> = {
-  arranged: { label: 'Guide booked', detail: 'The host has already arranged a guide.' },
-  sharing: { label: 'Splitting a guide', detail: 'The group will hire a guide and split the cost.' },
-  none: { label: 'No guide', detail: 'Self-guided. Check that the route allows it.' },
-  undecided: { label: 'Not decided', detail: 'To be agreed in the group chat.' },
+/** The two choices a host makes about the guide slot when posting a trek. */
+export const GUIDE_CHOICE: Record<'open' | 'none', { label: string; detail: string }> = {
+  open: {
+    label: 'Keep a place for a guide',
+    detail: 'One place in the group is held for a guide. Invite one after you post, or let guides offer.',
+  },
+  none: { label: 'No guide', detail: 'No place is held. We still recommend a licensed guide.' },
 };
+
+export const GUIDE_REMINDER =
+  'Take a licensed guide. Many routes require one and the rules change, so check the current ones with the Nepal Tourism Board.';
 
 export const EXPERIENCE: Record<Experience, string> = {
   first: 'First trek',

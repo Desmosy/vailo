@@ -73,7 +73,7 @@ export const ink = (size: number) =>
 // Dela Gothic One in lowercase is the heading voice (chosen by the owner as
 // the stand-in for Partiful's proprietary heading face). It is always lowercase. Instrument Sans does
 // all the reading and all the controls. Sizes are modest so that a screen
-// shows treks, not headings.
+// shows events, not headings.
 const low = (size: number, line: number) => ({
   fontFamily: poster,
   textTransform: 'lowercase' as const,

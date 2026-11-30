@@ -8,22 +8,22 @@ import { useSaved, useToggleSave } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { DIFFICULTY, SEASON, type Route } from '@/lib/catalog';
 import { durationLabel, metres } from '@/lib/format';
-import type { Trek } from '@/lib/types';
+import type { Event } from '@/lib/types';
 import { font, radius, sans, space, useTheme, useWide } from '@/theme';
 
 import { posterInk } from './Poster';
 import { T } from './ui';
 
 /** The numbers people look for first, in one row. */
-export function Stats({ trek, going }: { trek: Trek; going: number }) {
+export function Stats({ event, going }: { event: Event; going: number }) {
   const t = useTheme();
   const wide = useWide();
   const stats: [string, string][] = [
-    [durationLabel(trek.start_date, trek.end_date), 'Length'],
-    ...(trek.max_altitude_m ? [[metres(trek.max_altitude_m), 'Highest point'] as [string, string]] : []),
-    [DIFFICULTY[trek.difficulty].label, 'Difficulty'],
-    [trek.capacity ? `${going} of ${trek.capacity}` : `${going}`, 'Going'],
-    ...(trek.budget_usd != null ? [[`$${trek.budget_usd.toLocaleString('en-US')}`, 'Rough cost each'] as [string, string]] : []),
+    [durationLabel(event.start_date, event.end_date), 'Length'],
+    ...(event.max_altitude_m ? [[metres(event.max_altitude_m), 'Highest point'] as [string, string]] : []),
+    [DIFFICULTY[event.difficulty].label, 'Difficulty'],
+    [event.capacity ? `${going} of ${event.capacity}` : `${going}`, 'Going'],
+    ...(event.budget_usd != null ? [[`$${event.budget_usd.toLocaleString('en-US')}`, 'Rough cost each'] as [string, string]] : []),
   ];
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: wide ? space[10] : space[6], rowGap: space[4], paddingVertical: space[5], borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.border }}>
@@ -40,9 +40,9 @@ export function Stats({ trek, going }: { trek: Trek; going: number }) {
 }
 
 /** Height of each usual stop along the route, as a filled line chart. */
-export function AltitudeProfile({ route, trek }: { route: Route; trek: Trek }) {
+export function AltitudeProfile({ route, event }: { route: Route; event: Event }) {
   const t = useTheme();
-  const ink = posterInk(trek.region);
+  const ink = posterInk(event.region);
   const [w, setW] = useState(0);
   const H = 220;
   const pad = { l: 8, r: 8, t: 30, b: 8 };
@@ -103,9 +103,9 @@ export function AltitudeProfile({ route, trek }: { route: Route; trek: Trek }) {
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
 /** Season strip and the permits the route normally needs. */
-export function BeforeYouGo({ trek, route }: { trek: Trek; route?: Route }) {
+export function BeforeYouGo({ event, route }: { event: Event; route?: Route }) {
   const t = useTheme();
-  const month = Number(trek.start_date.slice(5, 7)) - 1;
+  const month = Number(event.start_date.slice(5, 7)) - 1;
   return (
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
@@ -151,13 +151,13 @@ export function BeforeYouGo({ trek, route }: { trek: Trek; route?: Route }) {
   );
 }
 
-/** Heart button. Saves the trek to "My treks" for later. */
-export function SaveButton({ trekId, bare }: { trekId: string; bare?: boolean }) {
+/** Heart button. Saves the event to "My treks" for later. */
+export function SaveButton({ eventId, bare }: { eventId: string; bare?: boolean }) {
   const t = useTheme();
   const { userId } = useAuth();
   const saved = useSaved(userId);
   const toggle = useToggleSave(userId);
-  const on = saved.data?.has(trekId) ?? false;
+  const on = saved.data?.has(eventId) ?? false;
 
   return (
     <Pressable
@@ -168,7 +168,7 @@ export function SaveButton({ trekId, bare }: { trekId: string; bare?: boolean })
         e.preventDefault?.();
         e.stopPropagation?.();
         if (!userId) router.push('/sign-in');
-        else toggle.mutate({ trekId, saved: on });
+        else toggle.mutate({ eventId, saved: on });
       }}
       style={
         bare

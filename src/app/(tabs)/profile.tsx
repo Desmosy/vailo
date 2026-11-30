@@ -5,11 +5,12 @@ import { Pressable, View } from 'react-native';
 import { CountryPicker } from '@/components/CountryPicker';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { SignedOut } from '@/components/SignedOut';
-import { TrekGrid } from '@/components/TrekGrid';
+import { EventGrid } from '@/components/EventGrid';
+import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
 import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, Segmented, T } from '@/components/ui';
-import { uploadImage, useHostedTreks, useUpdateProfile } from '@/lib/api';
+import { uploadImage, useHostedEvents, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { EXPERIENCE } from '@/lib/catalog';
 import { pickSquareImage } from '@/lib/pick';
@@ -51,6 +52,8 @@ export default function MyProfile() {
                 <Button label="Write bio" size="sm" variant="secondary" onPress={() => setEditing(true)} />
               </Card>
             ) : null}
+            <MyGuideCard profile={profile} />
+            {profile.is_staff ? <StaffCard /> : null}
             <Hosted userId={userId} />
             <T v="small" tone="text3">
               Signed in as {email}
@@ -160,13 +163,13 @@ function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void
 }
 
 export function Hosted({ userId }: { userId: string }) {
-  const hosted = useHostedTreks(userId);
+  const hosted = useHostedEvents(userId);
   const open = (hosted.data ?? []).filter((t) => t.status === 'open').reverse();
   if (open.length === 0) return null;
   return (
     <View>
       <SectionTitle>Treks hosted</SectionTitle>
-      <TrekGrid treks={open} max={2} />
+      <EventGrid events={open} max={2} />
     </View>
   );
 }

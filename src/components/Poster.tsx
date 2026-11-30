@@ -23,7 +23,7 @@ const INK: Record<Region, { bg: string; fg: string }> = {
 
 export const posterInk = (region: Region) => INK[region] ?? INK.other;
 
-export type PosterTrek = {
+export type PosterEvent = {
   title: string;
   region: Region;
   start_date: string | null;
@@ -33,21 +33,21 @@ export type PosterTrek = {
 };
 
 /**
- * Every trek gets a poster made from its own details, set the way trail and
+ * Every event gets a poster made from its own details, set the way trail and
  * gig posters are: a photograph, the name big in lowercase, the
- * dates in small type. Three layouts, picked by the trek's seed. All sizes
+ * dates in small type. Three layouts, picked by the event's seed. All sizes
  * are fractions of the poster's width so it holds together at any size.
  */
-export function Poster({ trek, style, layout }: { trek: PosterTrek; style?: StyleProp<ViewStyle>; layout?: 0 | 1 | 2 }) {
+export function Poster({ event, style, layout }: { event: PosterEvent; style?: StyleProp<ViewStyle>; layout?: 0 | 1 | 2 }) {
   const [w, setW] = useState(0);
-  const ink = posterInk(trek.region);
-  const kind = layout ?? ((Math.abs(trek.cover_seed) % 3) as 0 | 1 | 2);
-  const src = coverSource(trek.region, trek.cover_seed, trek.cover_url);
-  const name = trek.title || 'Your trek';
+  const ink = posterInk(event.region);
+  const kind = layout ?? ((Math.abs(event.cover_seed) % 3) as 0 | 1 | 2);
+  const src = coverSource(event.region, event.cover_seed, event.cover_url);
+  const name = event.title || 'Your trek';
   const size = w * (name.length <= 14 ? 0.125 : name.length <= 24 ? 0.1 : name.length <= 38 ? 0.085 : 0.074);
-  const when = trek.start_date && trek.end_date ? compactRange(trek.start_date, trek.end_date) : 'Dates to come';
-  const long = trek.start_date && trek.end_date ? durationLabel(trek.start_date, trek.end_date) : '';
-  const place = regionOf(trek.region).short;
+  const when = event.start_date && event.end_date ? compactRange(event.start_date, event.end_date) : 'Dates to come';
+  const long = event.start_date && event.end_date ? durationLabel(event.start_date, event.end_date) : '';
+  const place = regionOf(event.region).short;
   const pad = w * 0.06;
 
   const title = (color: string, lines: number) => (

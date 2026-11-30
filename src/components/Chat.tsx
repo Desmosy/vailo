@@ -17,7 +17,7 @@ function dayLabel(iso: string) {
 }
 
 /**
- * Message list and composer, shared by trek group chats and direct messages.
+ * Message list and composer, shared by event group chats and direct messages.
  * Messages from the same person within a few minutes are grouped.
  */
 export function Chat({

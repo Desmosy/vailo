@@ -10,7 +10,7 @@ import { Page } from '@/components/Page';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { Avatar, Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
-import { useAddComment, useCreatePost, useDeletePost, useFeed, useMyTreks, useToggleLike, useTreks, type Post } from '@/lib/api';
+import { useAddComment, useCreatePost, useDeletePost, useFeed, useMyEvents, useToggleLike, useEvents, type Post } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { compactRange, timeAgo } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
@@ -59,7 +59,7 @@ export default function Feed() {
       <TopBar />
       <Page maxWidth={wide ? 980 : 560} footer={false}>
         {wide ? (
-          // Desktop: the feed on the left, treks to join on the right, so the page is not half empty.
+          // Desktop: the feed on the left, events to join on the right, so the page is not half empty.
           <View style={{ flexDirection: 'row', gap: space[10], paddingTop: space[3] }}>
             <View style={{ flex: 1, maxWidth: 560 }}>{column}</View>
             <View style={[{ width: 320, alignSelf: 'flex-start' }, web({ position: 'sticky', top: 76 })]}>
@@ -74,25 +74,25 @@ export default function Feed() {
   );
 }
 
-/** Right-hand column on desktop: a few treks that leave soon, and the site links. */
+/** Right-hand column on desktop: a few events that leave soon, and the site links. */
 function Aside() {
   const t = useTheme();
-  const treks = useTreks();
-  const soon = (treks.data ?? []).slice(0, 5);
+  const events = useEvents();
+  const soon = (events.data ?? []).slice(0, 5);
   return (
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[3] }}>
         <T v="h2">Leaving soon</T>
-        {soon.map((trek) => (
-          <Link key={trek.id} href={`/t/${trek.id}`} asChild>
+        {soon.map((event) => (
+          <Link key={event.id} href={`/t/${event.id}`} asChild>
             <Pressable accessibilityRole="link" style={styles.soon}>
-              <Cover region={trek.region} seed={trek.cover_seed} url={trek.cover_url} radius={radius.sm} aspect={1} style={{ width: 52 }} />
+              <Cover region={event.region} seed={event.cover_seed} url={event.cover_url} radius={radius.sm} aspect={1} style={{ width: 52 }} />
               <View style={{ flex: 1 }}>
                 <T v="strong" numberOfLines={1}>
-                  {trek.title}
+                  {event.title}
                 </T>
                 <T v="small" tone="text2" numberOfLines={1}>
-                  {compactRange(trek.start_date, trek.end_date)} · {trek.memberships.filter((m) => m.status === 'going').length} going
+                  {compactRange(event.start_date, event.end_date)} · {event.memberships.filter((m) => m.status === 'going').length} going
                 </T>
               </View>
             </Pressable>
@@ -122,18 +122,18 @@ function Aside() {
 
 // ---------------------------------------------------------------------------
 
-/** Pick a photo, add a line, optionally say which trek it is from, and post. */
+/** Pick a photo, add a line, optionally say which event it is from, and post. */
 function Composer() {
   const t = useTheme();
   const { userId, profile } = useAuth();
   const create = useCreatePost(userId);
-  const mine = useMyTreks(userId);
+  const mine = useMyEvents(userId);
   const [photo, setPhoto] = useState<{ uri: string; mime: string } | null>(null);
   const [caption, setCaption] = useState('');
-  const [trekId, setTrekId] = useState<string>('none');
+  const [eventId, setEventId] = useState<string>('none');
   const [error, setError] = useState<string | null>(null);
 
-  const treks = [{ value: 'none', label: 'No trek' }, ...(mine.data ?? []).map((tr) => ({ value: tr.id, label: tr.title }))];
+  const events = [{ value: 'none', label: 'No trek' }, ...(mine.data ?? []).map((tr) => ({ value: tr.id, label: tr.title }))];
 
   async function choose() {
     setError(null);
@@ -148,12 +148,12 @@ function Composer() {
   function post() {
     if (!photo) return;
     create.mutate(
-      { uri: photo.uri, mime: photo.mime, caption: caption.trim(), trekId: trekId === 'none' ? null : trekId },
+      { uri: photo.uri, mime: photo.mime, caption: caption.trim(), eventId: eventId === 'none' ? null : eventId },
       {
         onSuccess: () => {
           setPhoto(null);
           setCaption('');
-          setTrekId('none');
+          setEventId('none');
         },
         onError: (e) => setError(`Could not post. ${e.message}`),
       },
@@ -194,12 +194,12 @@ function Composer() {
         style={{ minHeight: 64 }}
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
-        {treks.length > 1 ? (
-          <Menu label="Which trek" options={treks} value={trekId} onChange={setTrekId} width={280}>
+        {events.length > 1 ? (
+          <Menu label="Which trek" options={events} value={eventId} onChange={setEventId} width={280}>
             {() => (
               <View style={[styles.pick, { borderColor: t.borderStrong }]}>
                 <T v="label" numberOfLines={1} style={{ flexShrink: 1 }}>
-                  {treks.find((x) => x.value === trekId)?.label}
+                  {events.find((x) => x.value === eventId)?.label}
                 </T>
                 <ChevronDown size={15} />
               </View>
@@ -245,7 +245,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
               </T>
               <T v="small" tone="text2" numberOfLines={1}>
                 {timeAgo(post.created_at)}
-                {post.trek ? ` · ${post.trek.title}` : ''}
+                {post.event ? ` · ${post.event.title}` : ''}
               </T>
             </View>
           </View>
@@ -264,7 +264,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
         ) : null}
       </View>
 
-      <Pressable accessibilityLabel="Photo. Double tap the heart below to like." onPress={post.trek ? () => router.push(`/t/${post.trek!.id}`) : undefined}>
+      <Pressable accessibilityLabel="Photo. Double tap the heart below to like." onPress={post.event ? () => router.push(`/t/${post.event!.id}`) : undefined}>
         <Image source={artSource(post.image)} style={{ width: '100%', aspectRatio: 1, backgroundColor: t.pill }} contentFit="cover" transition={150} />
       </Pressable>
 
