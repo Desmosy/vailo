@@ -15,6 +15,7 @@ import {
   useEvent,
   useEventMessages,
 } from '@/lib/api';
+import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
 import { eventState } from '@/lib/event';
@@ -103,6 +104,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
 
 function DirectChat({ me, other }: { me: string; other: string }) {
   const t = useTheme();
+  const { verified } = useAuth();
   const wide = useWide();
   const person = useProfile(other);
   const messages = useDirectMessages(me, other);
@@ -154,6 +156,7 @@ function DirectChat({ me, other }: { me: string; other: string }) {
         sending={send.isPending}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}
+        blocked={verified ? undefined : <VerifyNote what="send direct messages" />}
       />
     </View>
   );

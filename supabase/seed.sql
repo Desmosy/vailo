@@ -1,5 +1,9 @@
 -- Demo data for local development only. Never run this against production.
 
+-- LOCAL DEVELOPMENT ONLY: mark every new account as verified, because no phone
+-- or ID provider is set up yet. See supabase/migrations/20261130030000_who_can_join.sql.
+insert into public.dev_settings (key, value) values ('auto_verify', 'on');
+
 insert into auth.users
   (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -21,30 +25,48 @@ from (values
   ('a0000000-0000-4000-8000-000000000009', 'team@sathi.test', 'Vailo Team', 'NP')
 ) as u(id, email, name, country);
 
-update public.profiles set experience = 'seasoned',
+update public.profiles set multiday_treks = 40, max_altitude_m = 5550, fitness = 5,
   bio = 'Grew up in Khumjung. I have walked to base camp more times than I can count and still like it.'
   where id = 'a0000000-0000-4000-8000-000000000001';
-update public.profiles set experience = 'some',
+update public.profiles set multiday_treks = 2, max_altitude_m = 4200, fitness = 4,
   bio = 'Three months in Asia. Did the Alps hut to hut last summer, first time above 4,000 m.'
   where id = 'a0000000-0000-4000-8000-000000000002';
-update public.profiles set experience = 'seasoned',
+update public.profiles set multiday_treks = 6, max_altitude_m = 5416, fitness = 3,
   bio = 'Slow walker, early riser. I carry too much camera gear.'
   where id = 'a0000000-0000-4000-8000-000000000003';
-update public.profiles set experience = 'first',
+update public.profiles set multiday_treks = 0, fitness = 3,
   bio = 'First trek ever. Working remotely from Kathmandu until spring.'
   where id = 'a0000000-0000-4000-8000-000000000004';
-update public.profiles set experience = 'some',
+update public.profiles set multiday_treks = 1, max_altitude_m = 3500, fitness = 5,
   bio = 'Trail runner from Granada. Happy to go at any pace if the tea is good.'
   where id = 'a0000000-0000-4000-8000-000000000005';
-update public.profiles set experience = 'seasoned',
+update public.profiles set multiday_treks = 10, max_altitude_m = 5416, fitness = 4,
   bio = 'Pokhara local. I organise weekend hikes around the valley.'
   where id = 'a0000000-0000-4000-8000-000000000006';
-update public.profiles set experience = 'some',
+update public.profiles set multiday_treks = 3, max_altitude_m = 5200, fitness = 4,
   bio = 'Nurse on a career break. I always have blister plasters.'
   where id = 'a0000000-0000-4000-8000-000000000007';
-update public.profiles set experience = 'first',
+update public.profiles set multiday_treks = 1, max_altitude_m = 3210, fitness = 3,
   bio = 'Travelling overland from Paris. Looking for people to split a guide with.'
   where id = 'a0000000-0000-4000-8000-000000000008';
+
+-- Private details: gender, Local or Visitor, emergency contact. Tom has no
+-- emergency contact yet, so he can't ask to join anything.
+update public.profile_private p set
+  gender = v.gender, is_local = v.is_local,
+  emergency_name = v.ec_name, emergency_relationship = v.ec_rel, emergency_phone = v.ec_phone, emergency_email = v.ec_email
+from (values
+  ('a0000000-0000-4000-8000-000000000001', 'man', true, 'Dawa Sherpa', 'Brother', '+977 980 100 0001', ''),
+  ('a0000000-0000-4000-8000-000000000002', 'woman', false, 'Petra Vogel', 'Mother', '+49 151 0000 0002', 'petra@example.com'),
+  ('a0000000-0000-4000-8000-000000000003', 'man', false, '', '', '', ''),
+  ('a0000000-0000-4000-8000-000000000004', 'woman', false, 'Kenji Mori', 'Father', '+81 90 0000 0004', ''),
+  ('a0000000-0000-4000-8000-000000000005', 'woman', false, 'Lucia Reyes', 'Sister', '', 'lucia@example.com'),
+  ('a0000000-0000-4000-8000-000000000006', 'man', true, 'Sita Gurung', 'Wife', '+977 980 100 0006', ''),
+  ('a0000000-0000-4000-8000-000000000007', 'woman', false, 'Dan Cohen', 'Partner', '+1 555 000 0007', 'dan@example.com'),
+  ('a0000000-0000-4000-8000-000000000008', 'non_binary', false, 'Claire Martin', 'Friend', '+33 6 00 00 00 08', ''),
+  ('a0000000-0000-4000-8000-000000000009', 'prefer_not_to_say', true, 'Office', 'Work', '+977 1 000 0009', '')
+) as v(id, gender, is_local, ec_name, ec_rel, ec_phone, ec_email)
+where p.id = v.id::uuid;
 
 insert into public.events
   (id, host_id, title, region, start_point, start_date, end_date, flexible_dates, difficulty,
@@ -100,7 +122,7 @@ insert into public.memberships (event_id, user_id, status) values
   ('champadevi', 'a0000000-0000-4000-8000-000000000004', 'going'),
   ('manaslu', 'a0000000-0000-4000-8000-000000000005', 'going'),
   ('abc-share', 'a0000000-0000-4000-8000-000000000007', 'going'),
-  ('gokyo', 'a0000000-0000-4000-8000-000000000001', 'going');
+  ('gokyo', 'a0000000-0000-4000-8000-000000000005', 'going');
 
 -- Join requests: two waiting for an answer, and one on the waitlist of a full group.
 -- abc-share holds 4: Jules (host), Aiko, Maya and the place held for a guide.
@@ -139,6 +161,11 @@ update public.events set route_key = 'mardi' where id = 'mardi';
 update public.events set route_key = 'manaslu' where id = 'manaslu';
 update public.events set route_key = 'gokyo' where id = 'gokyo';
 
+-- Mardi asks for some experience. Aiko's request was sent before the host
+-- raised it, so it stays. Gokyo is women-only and asks for a female guide.
+update public.events set min_level = 'some' where id = 'mardi';
+update public.events set women_only = true, female_guide_only = true where id = 'gokyo';
+
 -- Feed demo posts
 insert into public.posts (user_id, image_url, caption, event_id, created_at) values
   ('a0000000-0000-4000-8000-000000000001', 'art:everest-3', 'Base camp this morning. Clear sky, no wind, tea was still warm when we got there.', 'ebc12day', now() - interval '3 hours'),
@@ -154,7 +181,7 @@ insert into public.post_comments (post_id, user_id, body, created_at)
 select p.id, 'a0000000-0000-4000-8000-000000000001', 'About -12 C in Gorak Shep. Bring the good sleeping bag.', p.created_at + interval '70 minutes' from public.posts p where p.image_url = 'art:everest-3';
 
 -- Staff: one demo team member who checks licences.
-update public.profiles set is_staff = true, experience = 'seasoned',
+update public.profiles set is_staff = true, multiday_treks = 8,
   bio = 'Checks guide licences and reads reports.'
   where id = 'a0000000-0000-4000-8000-000000000009';
 

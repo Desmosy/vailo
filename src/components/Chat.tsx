@@ -1,5 +1,5 @@
 import { ArrowUp } from '@/components/Icon';
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -29,6 +29,7 @@ export function Chat({
   sending,
   error,
   emptyText,
+  blocked,
 }: {
   messages: Message[] | undefined;
   loading: boolean;
@@ -38,6 +39,8 @@ export function Chat({
   sending: boolean;
   error?: string | null;
   emptyText: string;
+  /** Shown instead of the message box, for people who can't send here. */
+  blocked?: ReactNode;
 }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -105,6 +108,7 @@ export function Chat({
       <View style={[styles.composer, { borderTopColor: t.border, backgroundColor: t.bg, paddingBottom: space[3] + insets.bottom }]}>
         <View style={{ width: '100%', maxWidth: 720, gap: 6 }}>
           <ErrorNote message={error} />
+          {blocked ?? (
           <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end' }}>
             <Input
               accessibilityLabel="Message"
@@ -129,6 +133,7 @@ export function Chat({
               <ArrowUp size={20} color={t.onPrimary} strokeWidth={2.4} />
             </Pressable>
           </View>
+          )}
         </View>
       </View>
     </KeyboardAvoidingView>

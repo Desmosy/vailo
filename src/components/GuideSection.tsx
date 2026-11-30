@@ -191,6 +191,7 @@ function InviteGuide({ event }: { event: Event }) {
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [rate, setRate] = useState('');
+  const [gender, setGender] = useState<Guide['gender']>(null);
   const [done, setDone] = useState<string | null>(null);
 
   if (!open) {
@@ -199,12 +200,14 @@ function InviteGuide({ event }: { event: Event }) {
     );
   }
 
-  const picks = (verified.data ?? []).filter((g) => g.profile_id !== event.host_id).slice(0, 12);
+  const picks = (verified.data ?? [])
+    .filter((g) => g.profile_id !== event.host_id && (!event.female_guide_only || g.gender === 'woman'))
+    .slice(0, 12);
 
   function send() {
     setDone(null);
     invite.mutate(
-      { licence, name, phone, rate: parseRate(rate) },
+      { licence, name, phone, rate: parseRate(rate), gender },
       {
         onSuccess: (result) => {
           setDone(result === 'assigned' ? 'Guide added. We will check the licence.' : 'Invite sent. The guide needs to accept it.');
@@ -212,6 +215,7 @@ function InviteGuide({ event }: { event: Event }) {
           setName('');
           setPhone('');
           setRate('');
+          setGender(null);
         },
       },
     );
@@ -249,6 +253,15 @@ function InviteGuide({ event }: { event: Event }) {
       </Field>
       <Field label="Phone" hint="Only you and our team see it">
         <Input accessibilityLabel="Guide's phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
+      </Field>
+      <Field
+        label="Guide's gender"
+        hint={event.female_guide_only ? 'This trek asks for a female guide.' : 'Only needed for a guide we don\'t know yet'}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {(['woman', 'man', 'other'] as const).map((g) => (
+            <Chip key={g} label={g === 'woman' ? 'Woman' : g === 'man' ? 'Man' : 'Other'} selected={gender === g} onPress={() => setGender(g)} />
+          ))}
+        </View>
       </Field>
       <RateInput value={rate} onChange={setRate} />
       <ErrorNote message={invite.error?.message} />

@@ -6,6 +6,7 @@ import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
 
+import { EmergencyContactPrompt, VerifyNote } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { Shelf } from '@/components/Shelf';
@@ -17,7 +18,11 @@ import { TopBar } from '@/components/TopBar';
 import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T } from '@/components/ui';
 import {
   fileReport,
+  hasEmergencyContact,
   useCancelEvent,
+  useInviteToken,
+  useMyPrivate,
+  useResetInvite,
   useJoinEvent,
   useLeaveEvent,
   useRespond,
@@ -30,7 +35,7 @@ import {
   useEventMessages,
 } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
-import { DIFFICULTY, EXPERIENCE, region as regionOf, routeOf } from '@/lib/catalog';
+import { DIFFICULTY, EXPERIENCE, MIN_LEVEL, region as regionOf, routeOf } from '@/lib/catalog';
 import { clearFilters, setFilters } from '@/lib/filters';
 import { countryName, flag } from '@/lib/countries';
 import { durationLabel, metres, rangeLabel, timeAgo } from '@/lib/format';
@@ -220,9 +225,13 @@ function ShareButton({ event }: { event: Event }) {
 // Ticket: the paper card that holds when, where, how many, and the one action.
 // ---------------------------------------------------------------------------
 
+const LEVEL_RANK = { new: 0, some: 1, seasoned: 2 } as const;
+
 function Ticket({ event }: { event: Event }) {
   const t = useTheme();
-  const { userId, profile } = useAuth();
+  const { invite } = useLocalSearchParams<{ invite?: string }>();
+  const { userId, profile, verified } = useAuth();
+  const mine = useMyPrivate(userId);
   const requireAuth = useRequireAuth();
   const s = eventState(event, userId);
   const join = useJoinEvent(event.id);
@@ -247,11 +256,45 @@ function Ticket({ event }: { event: Event }) {
     <Button label="Withdraw request" variant="secondary" onPress={() => withdraw.mutate()} loading={withdraw.isPending} full />
   );
 
+  // What stops a signed-in person asking, worked out the same way as the
+  // database does, so they see why before pressing the button.
+  let blocked: ReactNode = null;
+  if (userId && profile) {
+    const gender = mine.data?.gender ?? null;
+    if (!verified) {
+      blocked = <VerifyNote what="ask to join" />;
+    } else if (LEVEL_RANK[profile.experience] < LEVEL_RANK[event.min_level]) {
+      blocked = (
+        <Note
+          title={`${hostName} asks for ${MIN_LEVEL[event.min_level].label.toLowerCase()}`}
+          body={`${MIN_LEVEL[event.min_level].detail} Your profile says ${EXPERIENCE[profile.experience].toLowerCase()}. If that is out of date, update it on your profile.`}
+        />
+      );
+    } else if (event.women_only && gender !== 'woman' && !(gender === 'non_binary' && invite)) {
+      blocked = (
+        <Note
+          title="This trek is for women only"
+          body={
+            gender == null
+              ? 'Add your gender to your profile to ask to join.'
+              : gender === 'non_binary'
+                ? `Ask ${hostName} for an invite link.`
+                : 'Have a look at the other treks coming up.'
+          }
+        />
+      );
+    }
+  }
+  const needsContact = !!userId && !mine.isLoading && !hasEmergencyContact(mine.data);
+
   // The ask form, shown when there is no open request. On a full group it puts
   // people on the waitlist instead.
   const askForm = (lead?: ReactNode) => (
     <>
       {lead}
+      {blocked ?? (
+        <>
+          {needsContact ? <EmergencyContactPrompt /> : null}
       <Input
         multiline
         accessibilityLabel="Note to the host"
@@ -264,8 +307,9 @@ function Ticket({ event }: { event: Event }) {
       <Button
         label={s.isFull ? 'Join the waitlist' : 'Request to join'}
         size="lg"
-        onPress={() => requireAuth(() => join.mutate(note.trim()))}
+        onPress={() => requireAuth(() => join.mutate({ note: note.trim(), invite: invite ?? null }))}
         loading={join.isPending}
+        disabled={needsContact}
         full
       />
       <T v="small" tone="text3" style={{ textAlign: 'center' }}>
@@ -273,6 +317,8 @@ function Ticket({ event }: { event: Event }) {
           ? `The group is full. If a place opens up, ${hostName} can let you in.`
           : 'The host approves each person and has 3 days to answer.'}
       </T>
+        </>
+      )}
     </>
   );
 
@@ -285,6 +331,7 @@ function Ticket({ event }: { event: Event }) {
     action = (
       <>
         <Requests event={event} pending={s.pending} waitlist={s.waitlist} isFull={s.isFull} />
+        {event.women_only ? <InviteLink event={event} /> : null}
         <GroupSettings event={event} going={s.going.length} />
         {chatButton}
       </>
@@ -360,6 +407,12 @@ function Ticket({ event }: { event: Event }) {
                 event.guide_slot === 'open' ? ', one place kept for a guide' : s.guideHeld ? ', counting the guide' : ''
               }.`}
         </Line>
+        {event.women_only || event.min_level !== 'new' ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+            {event.women_only ? <Badge label={event.female_guide_only ? 'Women only, female guide' : 'Women only'} tone="accent" /> : null}
+            {event.min_level !== 'new' ? <Badge label={`Needs ${MIN_LEVEL[event.min_level].label.toLowerCase()}`} tone="neutral" /> : null}
+          </View>
+        ) : null}
         <Divider />
         {action}
         <ErrorNote message={error} />
@@ -378,6 +431,46 @@ function Ticket({ event }: { event: Event }) {
         </View>
       </View>
     </Card>
+  );
+}
+
+/** The host's invite link for a women-only trek: a non-binary friend can ask to join with it. */
+function InviteLink({ event }: { event: Event }) {
+  const t = useTheme();
+  const token = useInviteToken(event.id, true);
+  const reset = useResetInvite(event.id);
+  const [copied, setCopied] = useState(false);
+  const link =
+    token.data == null
+      ? null
+      : `${Platform.OS === 'web' ? window.location.origin : 'https://vailo.app'}/t/${event.id}?invite=${token.data}`;
+
+  async function copy() {
+    if (!link) return;
+    await Clipboard.setStringAsync(link);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  }
+
+  return (
+    <View style={{ gap: space[2] }}>
+      <T v="strong">Invite link</T>
+      <T v="small" tone="text2">
+        This trek is for women only. Send this link to a non-binary friend so they can ask to join.
+      </T>
+      <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+        <Button
+          label={copied ? 'Copied' : 'Copy invite link'}
+          size="sm"
+          variant="secondary"
+          icon={copied ? <Check size={16} color={t.green} /> : <Link2 size={16} color={t.text} />}
+          onPress={copy}
+          disabled={!link}
+        />
+        <Button label="Make a new link" size="sm" variant="ghost" onPress={() => reset.mutate()} loading={reset.isPending} />
+      </View>
+      <ErrorNote message={token.error?.message ?? reset.error?.message} />
+    </View>
   );
 }
 

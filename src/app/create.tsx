@@ -6,17 +6,18 @@ import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'reac
 import { Calendar } from '@/components/Calendar';
 import { Image } from 'expo-image';
 
+import { VerifyNote } from '@/components/AboutYou';
 import { LIBRARY } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
 import { Button, Card, Chip, Divider, ErrorNote, Input, Loading, Segmented, Stepper, T } from '@/components/ui';
-import { uploadImage, useCreateEvent } from '@/lib/api';
+import { uploadImage, useCreateEvent, useMyPrivate } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { DIFFICULTY, GUIDE_CHOICE, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
+import { DIFFICULTY, GUIDE_CHOICE, MIN_LEVEL, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { addDays, durationLabel, rangeLabel } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
-import type { Difficulty, Region } from '@/lib/types';
+import type { Difficulty, Experience, Region } from '@/lib/types';
 import { font, space, useTheme, useWide, web } from '@/theme';
 
 type GuideChoice = keyof typeof GUIDE_CHOICE;
@@ -29,8 +30,10 @@ const GUIDE_SHORT: Record<GuideChoice, string> = {
 export default function Create() {
   const t = useTheme();
   const wide = useWide();
-  const { userId, needsProfile, ready } = useAuth();
+  const { userId, needsProfile, ready, verified } = useAuth();
   const create = useCreateEvent();
+  const mine = useMyPrivate(userId);
+  const isWoman = mine.data?.gender === 'woman';
 
   const [title, setTitle] = useState('');
   const [region, setRegion] = useState<Region>('annapurna');
@@ -44,6 +47,9 @@ export default function Create() {
   const [budget, setBudget] = useState('');
   const [capacity, setCapacity] = useState(6);
   const [guide, setGuide] = useState<GuideChoice>('open');
+  const [minLevel, setMinLevel] = useState<Experience>('new');
+  const [womenOnly, setWomenOnly] = useState(false);
+  const [femaleGuide, setFemaleGuide] = useState(false);
   const [description, setDescription] = useState('');
   const [seed] = useState(() => Math.floor(Math.random() * 100000));
   const [coverUrl, setCoverUrl] = useState<string | null>(null);
@@ -111,6 +117,10 @@ export default function Create() {
         capacity,
         // "Keep a place" holds one place in the group for the guide.
         guide_slot: guide,
+        min_level: minLevel,
+        women_only: isWoman && womenOnly,
+        // Only meaningful while a place is held for a guide.
+        female_guide_only: isWoman && womenOnly && guide !== 'none' && femaleGuide,
         budget_usd: cost,
         description: description.trim(),
         cover_url: shownUrl,
@@ -130,7 +140,9 @@ export default function Create() {
 
   const cover = (
     <View style={{ gap: space[4] }}>
-      <Poster event={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl }} />
+      <Poster
+        event={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl, women_only: isWoman && womenOnly }}
+      />
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
         <T v="label">Pick the picture</T>
         <Button
@@ -326,6 +338,41 @@ export default function Create() {
         </T>
       </Section>
 
+      <Section title="Who can join">
+        <T v="label">Experience</T>
+        <Segmented
+          value={minLevel}
+          onChange={setMinLevel}
+          options={(Object.keys(MIN_LEVEL) as Experience[]).map((k) => ({ value: k, label: MIN_LEVEL[k].label }))}
+        />
+        <T v="small" tone="text2">
+          {MIN_LEVEL[minLevel].detail}
+        </T>
+        {isWoman ? (
+          <View style={{ marginHorizontal: -space[4] }}>
+            <Divider />
+            <ToggleLine
+              label="Women only"
+              hint="Only women can ask to join. You can send an invite link to a non-binary friend."
+              value={womenOnly}
+              onChange={setWomenOnly}
+            />
+            {womenOnly && guide !== 'none' ? (
+              <ToggleLine
+                label="Female guide only"
+                hint="Only women guides can offer or be invited."
+                value={femaleGuide}
+                onChange={setFemaleGuide}
+              />
+            ) : null}
+          </View>
+        ) : mine.data && !mine.data.gender ? (
+          <T v="small" tone="text3">
+            Women can host women-only treks. Add your gender to your profile to see the option.
+          </T>
+        ) : null}
+      </Section>
+
       <Input
         multiline
         accessibilityLabel="Description"
@@ -337,7 +384,8 @@ export default function Create() {
       />
 
       <ErrorNote message={error} />
-      <Button label="Post trek" size="lg" onPress={submit} loading={create.isPending} disabled={uploading} full />
+      {verified ? null : <VerifyNote what="host a trek" />}
+      <Button label="Post trek" size="lg" onPress={submit} loading={create.isPending} disabled={uploading || !verified} full />
     </View>
   );
 

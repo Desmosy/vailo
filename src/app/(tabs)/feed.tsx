@@ -11,13 +11,14 @@ import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { Avatar, Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
 import { useAddComment, useCreatePost, useDeletePost, useFeed, useMyEvents, useToggleLike, useEvents, type Post } from '@/lib/api';
+import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange, timeAgo } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
 import { pstyle, radius, space, useTheme, useWide, web } from '@/theme';
 
 export default function Feed() {
-  const { userId, profile, ready } = useAuth();
+  const { userId, profile, ready, verified } = useAuth();
   const feed = useFeed(userId);
   const wide = useWide();
   const signedIn = ready && !!userId && !!profile;
@@ -39,7 +40,7 @@ export default function Feed() {
         <SignedOut title="The feed is for members" body="Sign in to see what other hikers are sharing, and to post your own photos." />
       ) : (
         <>
-          <Composer />
+          {verified ? <Composer /> : <VerifyNote what="post, comment or like" />}
           {feed.isLoading ? (
             <Loading />
           ) : feed.error ? (
@@ -47,7 +48,7 @@ export default function Feed() {
           ) : (feed.data ?? []).length === 0 ? (
             <Empty title="Nothing here yet" body="Be the first to share a photo from a hike." />
           ) : (
-            feed.data!.map((post) => <PostCard key={post.id} post={post} me={userId!} />)
+            feed.data!.map((post) => <PostCard key={post.id} post={post} me={userId!} verified={verified} />)
           )}
         </>
       )}
@@ -215,7 +216,7 @@ function Composer() {
   );
 }
 
-function PostCard({ post, me }: { post: Post; me: string }) {
+function PostCard({ post, me, verified }: { post: Post; me: string; verified: boolean }) {
   const t = useTheme();
   const like = useToggleLike(me);
   const comment = useAddComment(me);
@@ -274,7 +275,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
             accessibilityRole="button"
             accessibilityLabel={liked ? 'Unlike' : 'Like'}
             accessibilityState={{ selected: liked }}
-            onPress={() => like.mutate({ postId: post.id, liked })}
+            onPress={() => (verified ? like.mutate({ postId: post.id, liked }) : router.push('/verify'))}
             style={pstyle(({ pressed }) => [styles.action, liked && { backgroundColor: t.accentBg }, { transform: [{ scale: pressed ? 0.92 : 1 }] }])}>
             <Heart size={20} color={liked ? t.accent : t.text} />
             <T v="label" tone={liked ? 'accent' : 'text'}>
@@ -306,6 +307,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
           </T>
         ))}
 
+        {verified ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: 2 }}>
           <Input
             accessibilityLabel="Add a comment"
@@ -325,6 +327,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
             <Send size={16} color={t.onPrimary} />
           </Pressable>
         </View>
+        ) : null}
         <ErrorNote message={comment.error?.message ?? like.error?.message ?? remove.error?.message} />
       </View>
     </Card>

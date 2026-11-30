@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { EXPERIENCE } from '@/lib/catalog';
+import { EXPERIENCE, FITNESS } from '@/lib/catalog';
 import { countryName, flag } from '@/lib/countries';
 import type { Profile } from '@/lib/types';
 import { space } from '@/theme';
@@ -23,7 +23,19 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
               .filter(Boolean)
               .join(' · ')}
           </T>
-          <Badge label={EXPERIENCE[person.experience]} tone="neutral" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+            <Badge label={EXPERIENCE[person.experience]} tone="neutral" />
+            {person.fitness ? <Badge label={FITNESS[person.fitness]} tone="neutral" /> : null}
+            {person.phone_verified_at && person.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
+          </View>
+          <T v="micro" tone="text3">
+            {[
+              person.multiday_treks === 1 ? '1 multi-day trek' : `${person.multiday_treks} multi-day treks`,
+              person.max_altitude_m ? `highest ${person.max_altitude_m.toLocaleString('en-US')} m` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </T>
         </View>
       </View>
       {person.bio ? <T>{person.bio}</T> : null}

@@ -1,7 +1,18 @@
+import { router } from 'expo-router';
 import { Camera } from '@/components/Icon';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import {
+  EmergencyContactFields,
+  ExperienceFields,
+  GenderField,
+  LocalField,
+  contactProblem,
+  emptyContact,
+  parseAltitude,
+  type ExperienceAnswers,
+} from '@/components/AboutYou';
 import { CountryPicker } from '@/components/CountryPicker';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { SignedOut } from '@/components/SignedOut';
@@ -9,12 +20,11 @@ import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, Segmented, T } from '@/components/ui';
-import { uploadImage, useHostedEvents, useUpdateProfile } from '@/lib/api';
+import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
+import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { EXPERIENCE } from '@/lib/catalog';
 import { pickSquareImage } from '@/lib/pick';
-import type { Experience, Profile } from '@/lib/types';
+import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 
 export default function MyProfile() {
@@ -52,6 +62,7 @@ export default function MyProfile() {
                 <Button label="Write bio" size="sm" variant="secondary" onPress={() => setEditing(true)} />
               </Card>
             ) : null}
+            <AccountChecks userId={userId} onEdit={() => setEditing(true)} />
             <MyGuideCard profile={profile} />
             {profile.is_staff ? <StaffCard /> : null}
             <Hosted userId={userId} />
@@ -107,22 +118,79 @@ function AvatarEditor({ profile }: { profile: Profile }) {
   );
 }
 
+/** Reminders for what someone needs before they can ask to join a trek. */
+function AccountChecks({ userId, onEdit }: { userId: string; onEdit: () => void }) {
+  const { verified } = useAuth();
+  const mine = useMyPrivate(userId);
+  if (mine.isLoading) return null;
+  const needsContact = !hasEmergencyContact(mine.data);
+  if (verified && !needsContact) return null;
+  return (
+    <Card style={{ padding: space[5], gap: space[3] }}>
+      <T v="h3">Before you join a trek</T>
+      {needsContact ? (
+        <T v="small" tone="text2">
+          Add an emergency contact: someone at home we can reach if something goes wrong. Only you and our team can see it.
+        </T>
+      ) : null}
+      {!verified ? (
+        <T v="small" tone="text2">
+          Verify your phone and ID. It is needed to join, host, post and send messages.
+        </T>
+      ) : null}
+      <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+        {needsContact ? <Button label="Add emergency contact" size="sm" variant="secondary" onPress={onEdit} /> : null}
+        {!verified ? <Button label="How verification works" size="sm" variant="secondary" onPress={() => router.push('/verify')} /> : null}
+      </View>
+    </Card>
+  );
+}
+
 function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void }) {
+  const mine = useMyPrivate(profile.id);
+  if (mine.isLoading) return <Loading />;
+  return <EditProfileForm profile={profile} mine={mine.data ?? null} onDone={onDone} />;
+}
+
+function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: ProfilePrivate | null; onDone: () => void }) {
   const update = useUpdateProfile(profile.id);
+  const updatePrivate = useUpdatePrivate(profile.id);
   const [name, setName] = useState(profile.name);
   const [country, setCountry] = useState(profile.country);
-  const [experience, setExperience] = useState<Experience>(profile.experience);
+  const [experience, setExperience] = useState<ExperienceAnswers>({
+    treks: profile.multiday_treks,
+    altitude: profile.max_altitude_m == null ? '' : String(profile.max_altitude_m),
+    fitness: profile.fitness,
+  });
   const [bio, setBio] = useState(profile.bio);
+  const [gender, setGender] = useState<Gender | null>(mine?.gender ?? null);
+  const [local, setLocal] = useState<boolean | null>(mine?.is_local ?? null);
+  const [contact, setContact] = useState(emptyContact(mine));
   const [error, setError] = useState<string | null>(null);
+  const busy = update.isPending || updatePrivate.isPending;
 
-  function save() {
+  async function save() {
     if (name.trim().length < 2) return setError('Add the name you go by.');
     if (!country) return setError('Pick your country from the list.');
+    const altitude = parseAltitude(experience.altitude);
+    if (altitude === 'bad') return setError('Highest altitude should be in metres, up to 8,849.');
+    const problem = contactProblem(contact);
+    if (problem) return setError(problem);
     setError(null);
-    update.mutate(
-      { name: name.trim(), country, experience, bio: bio.trim() },
-      { onSuccess: onDone, onError: (e) => setError(e.message) },
-    );
+    try {
+      await updatePrivate.mutateAsync({ gender, is_local: local, ...contact });
+      await update.mutateAsync({
+        name: name.trim(),
+        country,
+        bio: bio.trim(),
+        multiday_treks: experience.treks,
+        max_altitude_m: altitude,
+        fitness: experience.fitness,
+      });
+      onDone();
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   return (
@@ -136,13 +204,6 @@ function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void
       <Field label="Where are you from?">
         <CountryPicker value={country} onChange={setCountry} />
       </Field>
-      <Field label="Trekking experience">
-        <Segmented
-          value={experience}
-          onChange={setExperience}
-          options={(Object.keys(EXPERIENCE) as Experience[]).map((k) => ({ value: k, label: EXPERIENCE[k] }))}
-        />
-      </Field>
       <Field label="Bio" hint={`${bio.length} of 400`}>
         <Input
           multiline
@@ -153,9 +214,18 @@ function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void
           maxLength={400}
         />
       </Field>
+      <SectionTitle>Trekking experience</SectionTitle>
+      <ExperienceFields value={experience} onChange={setExperience} />
+      <SectionTitle sub="Only you and our team can see these.">Private details</SectionTitle>
+      <GenderField value={gender} onChange={setGender} />
+      <LocalField value={local} onChange={setLocal} />
+      <SectionTitle sub="Someone at home we can reach if something goes wrong. Needed before you ask to join a trek.">
+        Emergency contact
+      </SectionTitle>
+      <EmergencyContactFields value={contact} onChange={setContact} />
       <ErrorNote message={error} />
       <View style={{ flexDirection: 'row', gap: space[2] }}>
-        <Button label="Save" onPress={save} loading={update.isPending} />
+        <Button label="Save" onPress={save} loading={busy} />
         <Button label="Cancel" variant="secondary" onPress={onDone} />
       </View>
     </View>

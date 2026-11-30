@@ -65,7 +65,12 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
               {s.going.length} going{spots ? ` · ${spots.toLowerCase()}` : ''}
             </T>
           </View>
-          {mine ? <View style={{ marginTop: 4 }}>{mine}</View> : null}
+          {mine || event.women_only ? (
+            <View style={{ marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+              {mine}
+              {event.women_only ? <Badge label="Women only" tone="accent" /> : null}
+            </View>
+          ) : null}
         </View>
       </Pressable>
     </Link>

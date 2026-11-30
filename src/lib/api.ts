@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 
 import { today } from './format';
 import { supabase } from './supabase';
-import type { Event, Guide, GuideOffer, InboxRow, Message, NewEvent, Profile } from './types';
+import type { Event, Guide, GuideOffer, InboxRow, Message, NewEvent, Profile, ProfilePrivate } from './types';
 
 const EVENT_SELECT =
   '*, host:profiles!host_id(*), memberships(user_id, status, created_at, profile:profiles(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, guide:guides(*))';
@@ -112,12 +112,31 @@ export function useCancelEvent(id: string) {
   });
 }
 
+/** Ask to join. `invite` is the token from a host's invite link, for women-only treks. */
 export function useJoinEvent(id: string) {
   const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async (note: string) =>
-      unwrap<string>(await supabase.rpc('join_event', { p_event: id, p_note: note })),
+    mutationFn: async (v: { note: string; invite?: string | null }) =>
+      unwrap<string>(await supabase.rpc('join_event', { p_event: id, p_note: v.note, p_invite: v.invite ?? null })),
     onSuccess: invalidate,
+  });
+}
+
+/** The host's invite link token for a women-only trek. Made the first time it is asked for. */
+export function useInviteToken(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['invite-token', eventId],
+    enabled,
+    queryFn: async () => unwrap<string>(await supabase.rpc('event_invite_token', { p_event: eventId })),
+  });
+}
+
+/** Stops the current invite link working and makes a new one. */
+export function useResetInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('revoke_event_invite', { p_event: eventId })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['invite-token', eventId] }),
   });
 }
 
@@ -250,7 +269,7 @@ export function useVerifiedGuides(enabled: boolean) {
 export function useInviteGuide(eventId: string) {
   const invalidate = useInvalidateEvent(eventId);
   return useMutation({
-    mutationFn: async (v: { licence: string; name: string; phone: string; rate: number | null }) =>
+    mutationFn: async (v: { licence: string; name: string; phone: string; rate: number | null; gender?: Guide['gender'] }) =>
       unwrap<'assigned' | 'invited'>(
         await supabase.rpc('invite_guide', {
           p_event: eventId,
@@ -258,6 +277,7 @@ export function useInviteGuide(eventId: string) {
           p_name: v.name,
           p_phone: v.phone,
           p_rate: v.rate,
+          p_gender: v.gender ?? null,
         }),
       ),
     onSuccess: invalidate,
@@ -399,11 +419,35 @@ export function useProfile(id: string) {
 export function useUpdateProfile(id: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Pick<Profile, 'name' | 'country' | 'bio' | 'experience' | 'avatar_url'>>) =>
-      unwrap(await supabase.from('profiles').update(patch).eq('id', id!)),
+    mutationFn: async (
+      patch: Partial<Pick<Profile, 'name' | 'country' | 'bio' | 'avatar_url' | 'multiday_treks' | 'max_altitude_m' | 'fitness'>>,
+    ) => unwrap(await supabase.from('profiles').update(patch).eq('id', id!)),
     onSuccess: () => qc.invalidateQueries(),
   });
 }
+
+/** Gender, Local or Visitor, and the emergency contact. Only the person and staff can read them. */
+export function useMyPrivate(userId: string | null) {
+  return useQuery({
+    queryKey: ['private', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<ProfilePrivate | null>(await supabase.from('profile_private').select('*').eq('id', userId!).maybeSingle()),
+  });
+}
+
+export function useUpdatePrivate(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Omit<ProfilePrivate, 'id'>>) =>
+      unwrap(await supabase.from('profile_private').upsert({ id: userId!, ...patch })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['private', userId] }),
+  });
+}
+
+/** True when the emergency contact has a name and a phone or email. Matches the database check. */
+export const hasEmergencyContact = (p: ProfilePrivate | null | undefined) =>
+  !!p && !!p.emergency_name.trim() && (!!p.emergency_phone.trim() || !!p.emergency_email.trim());
 
 // ---------------------------------------------------------------------------
 // messages

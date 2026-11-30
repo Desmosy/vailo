@@ -30,6 +30,7 @@ export type PosterEvent = {
   end_date: string | null;
   cover_seed: number;
   cover_url?: string | null;
+  women_only?: boolean;
 };
 
 /**
@@ -47,7 +48,7 @@ export function Poster({ event, style, layout }: { event: PosterEvent; style?: S
   const size = w * (name.length <= 14 ? 0.125 : name.length <= 24 ? 0.1 : name.length <= 38 ? 0.085 : 0.074);
   const when = event.start_date && event.end_date ? compactRange(event.start_date, event.end_date) : 'Dates to come';
   const long = event.start_date && event.end_date ? durationLabel(event.start_date, event.end_date) : '';
-  const place = regionOf(event.region).short;
+  const place = regionOf(event.region).short + (event.women_only ? ' · Women only' : '');
   const pad = w * 0.06;
 
   const title = (color: string, lines: number) => (

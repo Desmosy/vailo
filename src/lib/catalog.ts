@@ -1,4 +1,4 @@
-import type { Difficulty, Experience, Region } from './types';
+import type { Difficulty, Experience, Gender, Region } from './types';
 
 export const REGIONS: {
   id: Region;
@@ -38,9 +38,39 @@ export const GUIDE_REMINDER =
   'Take a licensed guide. Many routes require one and the rules change, so check the current ones with the Nepal Tourism Board.';
 
 export const EXPERIENCE: Record<Experience, string> = {
-  first: 'First trek',
-  some: 'A few treks',
+  new: 'New to trekking',
+  some: 'Some experience',
   seasoned: 'Seasoned',
+};
+
+/** What each level means, for hosts choosing a minimum. */
+export const MIN_LEVEL: Record<Experience, { label: string; detail: string }> = {
+  new: { label: 'Anyone', detail: 'Open to people on their first multi-day trek.' },
+  some: { label: 'Some experience', detail: 'At least one multi-day trek, or been above 3,000 m.' },
+  seasoned: { label: 'Seasoned', detail: 'Four or more multi-day treks, or been above 5,000 m.' },
+};
+
+/** Mirrors the database: the level from multi-day treks and highest altitude. */
+export function experienceOf(multidayTreks: number, maxAltitude: number | null): Experience {
+  const alt = maxAltitude ?? 0;
+  if (multidayTreks >= 4 || alt >= 5000) return 'seasoned';
+  if (multidayTreks >= 1 || alt >= 3000) return 'some';
+  return 'new';
+}
+
+export const FITNESS: Record<number, string> = {
+  1: 'Getting started',
+  2: 'Walks often',
+  3: 'Fit',
+  4: 'Very fit',
+  5: 'Trains hard',
+};
+
+export const GENDER: Record<Gender, string> = {
+  woman: 'Woman',
+  man: 'Man',
+  non_binary: 'Non-binary',
+  prefer_not_to_say: 'Prefer not to say',
 };
 
 export type Route = {

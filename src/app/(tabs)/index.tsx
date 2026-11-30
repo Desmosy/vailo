@@ -23,12 +23,14 @@ import { eventState } from '@/lib/event';
 import type { Difficulty, Region, Event } from '@/lib/types';
 import { font, pstyle, radius, space, useTheme, useWide } from '@/theme';
 
-type Tag = 'all' | 'guide' | 'booked' | 'high' | 'flex';
+type Tag = 'all' | 'guide' | 'booked' | 'beginners' | 'women' | 'high' | 'flex';
 
 const TAGS: { id: Tag; label: string; icon: typeof Users; test: (t: Event) => boolean }[] = [
   { id: 'all', label: 'All', icon: Sparkles, test: () => true },
   { id: 'guide', label: 'Looking for a guide', icon: Users, test: (t) => t.guide_slot === 'open' },
   { id: 'booked', label: 'Licensed guide', icon: BadgeCheck, test: (t) => t.guide_assignment?.guide.licence_status === 'verified' },
+  { id: 'beginners', label: 'Open to beginners', icon: Sparkles, test: (t) => t.min_level === 'new' },
+  { id: 'women', label: 'Women only', icon: Users, test: (t) => t.women_only },
   { id: 'high', label: '4,000 m+', icon: Mountain, test: (t) => (t.max_altitude_m ?? 0) >= 4000 },
   { id: 'flex', label: 'Flexible', icon: Shuffle, test: (t) => t.flexible_dates },
 ];

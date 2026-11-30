@@ -14,6 +14,8 @@ type AuthState = {
   profile: Profile | null;
   /** Signed in but has not told us their name yet. */
   needsProfile: boolean;
+  /** Phone and ID checked. Needed to ask to join, host, post and send direct messages. */
+  verified: boolean;
   signOut: () => Promise<void>;
 };
 
@@ -55,6 +57,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: session?.user.email ?? null,
     profile: profile.data ?? null,
     needsProfile: !!userId && !!profile.data && profile.data.name.trim() === '',
+    verified: !!profile.data?.phone_verified_at && !!profile.data?.id_verified_at,
     signOut: async () => {
       await supabase.auth.signOut();
       qc.clear();

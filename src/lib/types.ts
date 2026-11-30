@@ -8,7 +8,9 @@ export type Region =
   | 'other';
 
 export type Difficulty = 'easy' | 'moderate' | 'hard' | 'strenuous';
-export type Experience = 'first' | 'some' | 'seasoned';
+/** Experience level, worked out from multi-day treks and highest altitude. */
+export type Experience = 'new' | 'some' | 'seasoned';
+export type Gender = 'woman' | 'man' | 'non_binary' | 'prefer_not_to_say';
 export type MemberStatus = 'going' | 'needs_reconfirm' | 'left' | 'removed' | 'completed' | 'no_show';
 export type RequestStatus = 'waitlisted' | 'pending' | 'approved' | 'declined' | 'expired' | 'withdrawn';
 /**
@@ -24,10 +26,29 @@ export type Profile = {
   name: string;
   country: string | null;
   bio: string;
+  /** Derived by the database from multiday_treks and max_altitude_m. Read only. */
   experience: Experience;
+  multiday_treks: number;
+  max_altitude_m: number | null;
+  /** Self-rated 1 to 5. Shown, but doesn't count toward the level. */
+  fitness: number | null;
+  phone_verified_at: string | null;
+  id_verified_at: string | null;
   avatar_url: string | null;
   is_staff: boolean;
   created_at: string;
+};
+
+/** Details only the person and staff can see. */
+export type ProfilePrivate = {
+  id: string;
+  gender: Gender | null;
+  /** Local: a Nepali citizen. */
+  is_local: boolean | null;
+  emergency_name: string;
+  emergency_relationship: string;
+  emergency_email: string;
+  emergency_phone: string;
 };
 
 /** A licensed guide, identified by licence number, with or without an account. */
@@ -97,6 +118,11 @@ export type Event = {
   max_altitude_m: number | null;
   capacity: number | null;
   guide_slot: GuideSlot;
+  /** The lowest Experience level the host accepts on new requests. */
+  min_level: Experience;
+  women_only: boolean;
+  /** Only on women-only events: guide offers and assignments only for women. */
+  female_guide_only: boolean;
   budget_usd: number | null;
   description: string;
   cover_url: string | null;
@@ -122,6 +148,9 @@ export type NewEvent = Pick<
   | 'max_altitude_m'
   | 'capacity'
   | 'guide_slot'
+  | 'min_level'
+  | 'women_only'
+  | 'female_guide_only'
   | 'budget_usd'
   | 'description'
   | 'cover_url'
