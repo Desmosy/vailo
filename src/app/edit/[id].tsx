@@ -47,7 +47,8 @@ export default function EditEvent() {
             onSubmit={(values) => {
               const { changes, changed } = describeEdit(e, values);
               if (!changed) return router.back();
-              edit.mutate(changes, { onSuccess: () => router.replace(`/t/${id}`) });
+              // Go back to the trek page underneath rather than stacking a second copy of it.
+              edit.mutate(changes, { onSuccess: () => (router.canGoBack() ? router.back() : router.replace(`/t/${id}`)) });
             }}
           />
         )}

@@ -299,7 +299,7 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
         </Link>
         <Menu label="Post options" options={choices} value="" onChange={(v) => v && setPanel(v)} width={200}>
           {() => (
-            <View accessibilityRole="button" accessibilityLabel="Post options" style={[styles.more, { borderColor: t.border }]}>
+            <View style={[styles.more, { borderColor: t.border }]}>
               <ChevronDown size={16} color={t.text2} />
             </View>
           )}

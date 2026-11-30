@@ -26,6 +26,14 @@ import type {
 const EVENT_SELECT =
   '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
 
+/**
+ * supabase.channel(name) returns the existing channel when the name is already in use, and adding
+ * listeners to a subscribed channel throws. A screen can be mounted twice (the same trek page twice
+ * in the stack), so each hook instance gets its own topic.
+ */
+let channelSeq = 0;
+const uniqueTopic = (name: string) => `${name}:${++channelSeq}`;
+
 function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
   return res.data as T;
@@ -238,7 +246,7 @@ export function useEventLive(id: string) {
   useEffect(() => {
     const refetch = () => qc.invalidateQueries({ queryKey: ['event', id] });
     const ch = supabase
-      .channel(`members:${id}`)
+      .channel(uniqueTopic(`members:${id}`))
       .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `event_id=eq.${id}` }, refetch)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests', filter: `event_id=eq.${id}` }, refetch)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'guide_assignments', filter: `event_id=eq.${id}` }, refetch)
@@ -536,7 +544,7 @@ export function useEventMessages(eventId: string, channel: 'public' | 'group', e
   useEffect(() => {
     if (!enabled) return;
     const ch = supabase
-      .channel(`msg:${eventId}:${channel}`)
+      .channel(uniqueTopic(`msg:${eventId}:${channel}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `event_id=eq.${eventId}` }, () =>
         qc.invalidateQueries({ queryKey: ['messages', eventId] }),
       )
@@ -581,7 +589,7 @@ export function useDirectMessages(me: string | null, other: string) {
   useEffect(() => {
     if (!me) return;
     const ch = supabase
-      .channel(`dm:${me}:${other}`)
+      .channel(uniqueTopic(`dm:${me}:${other}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, () =>
         qc.invalidateQueries({ queryKey: ['dm', other] }),
       )
@@ -720,9 +728,12 @@ export function useMyStanding(userId: string | null) {
     queryKey: ['standing', userId],
     enabled: !!userId,
     queryFn: async () => {
+      // Row level security lets Staff read everyone's rows, so filter to this person (and their guide record).
+      const guide = unwrap<{ id: string } | null>(await supabase.from('guides').select('id').eq('profile_id', userId!).maybeSingle());
+      const mine = guide ? `user_id.eq.${userId},guide_id.eq.${guide.id}` : `user_id.eq.${userId}`;
       const [strikes, sanctions] = await Promise.all([
-        supabase.from('strikes').select('*, event:events(id, title)').order('created_at', { ascending: false }),
-        supabase.from('sanctions').select('*, appeal:appeals(*)').order('created_at', { ascending: false }),
+        supabase.from('strikes').select('*, event:events(id, title)').or(mine).order('created_at', { ascending: false }),
+        supabase.from('sanctions').select('*, appeal:appeals(*)').or(mine).order('created_at', { ascending: false }),
       ]);
       // An appeal is one row per sanction; the join gives back an array.
       const rows = unwrap<(Omit<Sanction, 'appeal'> & { appeal: Sanction['appeal'] | Sanction['appeal'][] })[]>(sanctions);
@@ -753,7 +764,7 @@ export function useCheckIns(eventId: string, enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const ch = supabase
-      .channel(`checkins:${eventId}`)
+      .channel(uniqueTopic(`checkins:${eventId}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'check_ins', filter: `event_id=eq.${eventId}` }, () =>
         qc.invalidateQueries({ queryKey: ['check-ins', eventId] }),
       )
@@ -847,7 +858,7 @@ export function useNotificationsLive(userId: string | null) {
   useEffect(() => {
     if (!userId) return;
     const ch = supabase
-      .channel(`notes:${userId}`)
+      .channel(uniqueTopic(`notes:${userId}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => {
         qc.invalidateQueries({ queryKey: ['notifications', userId] });
         // Whatever the notice is about has probably changed too.
@@ -1182,7 +1193,11 @@ export function useDismissReport() {
   return useMutation({
     mutationFn: async (v: { reportId: number; note: string }) =>
       unwrap(await supabase.rpc('staff_dismiss_report', { p_report: v.reportId, p_note: v.note })),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['content-reports'] }),
+    // Used by both report queues: posts and comments, and treks, people and messages (under 'staff').
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['content-reports'] });
+      qc.invalidateQueries({ queryKey: ['staff'] });
+    },
   });
 }
 
