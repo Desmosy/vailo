@@ -257,3 +257,37 @@ values
    'moderate', 3640, 6, 'none', 250, 115, 'cancelled', now() - interval '3 days',
    E'Six days through Sherpa villages north of Kathmandu.');
 select public.run_reminders();
+
+-- Slice 7: two finished treks.
+-- khopra ended 3 days ago: Lena hosted, Maya, Sofia and Tom went, Anish guided.
+-- Attendance isn't marked yet, and Maya has reviewed Lena (hidden until Lena
+-- reviews her back, or 14 days pass).
+-- sarangkot ended 20 days ago: Anish marked Tom as a no-show, so Tom has one
+-- strike and a warning.
+insert into public.events
+  (id, host_id, title, region, start_point, start_date, end_date, difficulty, max_altitude_m, capacity, guide_slot, budget_usd, cover_seed, description, attendance_prompt_at)
+values
+  ('khopra', 'a0000000-0000-4000-8000-000000000002', 'Khopra Ridge, off the busy trail', 'annapurna', 'Ghorepani',
+   current_date - 8, current_date - 3, 'moderate', 3660, 6, 'open', 300, 121,
+   E'Six days on the community lodge route to Khopra Danda.', null),
+  ('sarangkot', 'a0000000-0000-4000-8000-000000000006', 'Sarangkot sunrise and paragliding day', 'annapurna', 'Lakeside, Pokhara',
+   current_date - 20, current_date - 20, 'easy', 1600, 8, 'none', 20, 127,
+   E'Early walk up for sunrise, then down for the paragliders.', now() - interval '19 days');
+insert into public.memberships (event_id, user_id, status) values
+  ('khopra', 'a0000000-0000-4000-8000-000000000007', 'going'),
+  ('khopra', 'a0000000-0000-4000-8000-000000000005', 'going'),
+  ('khopra', 'a0000000-0000-4000-8000-000000000003', 'going'),
+  ('sarangkot', 'a0000000-0000-4000-8000-000000000003', 'going'),
+  ('sarangkot', 'a0000000-0000-4000-8000-000000000004', 'going');
+insert into public.guide_assignments (event_id, guide_id, rate_usd) values
+  ('khopra', 'b0000000-0000-4000-8000-000000000004', 240);
+update public.memberships set attendance = 'completed', attendance_by = 'a0000000-0000-4000-8000-000000000006', attendance_at = now() - interval '19 days'
+  where event_id = 'sarangkot' and user_id = 'a0000000-0000-4000-8000-000000000004';
+update public.memberships set attendance = 'no_show', attendance_by = 'a0000000-0000-4000-8000-000000000006', attendance_at = now() - interval '19 days'
+  where event_id = 'sarangkot' and user_id = 'a0000000-0000-4000-8000-000000000003';
+insert into public.strikes (user_id, event_id, reason, created_by, created_at) values
+  ('a0000000-0000-4000-8000-000000000003', 'sarangkot', 'no_show', 'a0000000-0000-4000-8000-000000000006', now() - interval '19 days');
+insert into public.reviews (event_id, reviewer_id, subject_user, would_again, tags, body) values
+  ('khopra', 'a0000000-0000-4000-8000-000000000007', 'a0000000-0000-4000-8000-000000000002', true,
+   '{"Good company","Well prepared"}', 'Lena planned every day well and never rushed anyone.');
+select public.run_reminders();

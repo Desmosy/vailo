@@ -49,7 +49,8 @@ export function eventState(event: Event, userId: string | null) {
   const needsReconfirm = isGoing && mine?.reconfirm === 'needed';
   // Reconfirmed: dropping out now counts as a no-show.
   const reconfirmed = isGoing && mine?.reconfirm === 'done';
-  const guideVerified = guide?.licence_status === 'verified';
+  // A suspended guide (3 strikes) loses the badge.
+  const guideVerified = guide?.licence_status === 'verified' && !guide.suspended_at;
   // The signed-in person is the guide on this trek.
   const isGuide = !!userId && !!guide && guide.profile_id === userId;
   // People who split the guide's fee: everyone going except a host who guides.

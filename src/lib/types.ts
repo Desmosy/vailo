@@ -61,6 +61,8 @@ export type Guide = {
   gender: 'woman' | 'man' | 'other' | null;
   profile_id: string | null;
   licence_status: LicenceStatus;
+  /** Set after 3 Strikes in a year: no badge and no new treks. */
+  suspended_at: string | null;
   created_at: string;
 };
 
@@ -102,6 +104,8 @@ export type Membership = {
   /** Why they were asked: a big change, or the trek starts in 3 days. */
   reconfirm_reason: 'big_change' | 'starting_soon' | null;
   reconfirmed_at: string | null;
+  /** Marked by the host after the start (or the guide after 7 days). Null: not recorded. */
+  attendance: 'completed' | 'no_show' | null;
   profile: Profile;
 };
 
@@ -244,3 +248,54 @@ export type EventEdit = Partial<
     | 'female_guide_only'
   >
 >;
+
+/** A reliability failure: a no-show, leaving after reconfirming, or a late cancellation by the host. */
+export type Strike = {
+  id: number;
+  event_id: string | null;
+  reason: 'no_show' | 'late_drop_out' | 'late_cancel';
+  created_at: string;
+  voided_at: string | null;
+  event?: { id: string; title: string } | null;
+};
+
+/** What a Strike (or Staff) decided. Each can be appealed once. */
+export type Sanction = {
+  id: number;
+  user_id: string | null;
+  guide_id: string | null;
+  kind: 'warning' | 'block' | 'ban' | 'guide_suspended';
+  cause: 'reliability' | 'safety' | 'fraud';
+  note: string;
+  starts_at: string;
+  ends_at: string | null;
+  created_at: string;
+  lifted_at: string | null;
+  appeal: Appeal | null;
+};
+
+export type Appeal = {
+  id: number;
+  sanction_id: number;
+  body: string;
+  status: 'open' | 'upheld' | 'overturned';
+  decision_note: string | null;
+  created_at: string;
+};
+
+export type Review = {
+  id: number;
+  event_id: string;
+  reviewer_id: string;
+  subject_user: string | null;
+  subject_guide: string | null;
+  would_again: boolean;
+  tags: string[];
+  body: string;
+  created_at: string;
+  reviewer?: Profile;
+  event?: { id: string; title: string; end_date: string } | null;
+};
+
+/** Public numbers on a profile or guide record. */
+export type TrekRecord = { treks: number; no_shows: number; reviews: number; yes: number };

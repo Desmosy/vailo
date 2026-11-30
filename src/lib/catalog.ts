@@ -143,3 +143,9 @@ export const routeOf = (key?: string | null) => ROUTES.find((r) => r.key === key
 
 /** Months (0 = January) usually considered trekking season in most of Nepal. */
 export const SEASON: Record<'good' | 'fair', number[]> = { good: [2, 3, 4, 9, 10], fair: [1, 8, 11] };
+
+/** Review tags, the same list as review_tags() in the database. Pick up to 3. */
+export const REVIEW_TAGS = {
+  good: ['Reliable', 'Good company', 'Good pace', 'Well prepared', 'Helpful', 'Calm when it got hard', 'Knows the route'],
+  bad: ['Often late', 'Unprepared', 'Hard to reach', 'Did not pull their weight'],
+} as const;

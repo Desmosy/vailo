@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
+import { ReviewsAbout } from '@/components/Record';
 import { ReportBox } from '@/components/ReportBox';
 import { Button, Empty, ErrorNote, Loading, T } from '@/components/ui';
 import { useBlocked, useProfile, useToggleBlock } from '@/lib/api';
@@ -87,6 +88,7 @@ export default function UserPage() {
                 <ErrorNote message={toggleBlock.error?.message} />
               </View>
             ) : null}
+            <ReviewsAbout userId={id} />
             <Hosted userId={id} />
           </View>
         )}

@@ -74,6 +74,14 @@ _Avoid_: Guide request, guide application, booking
 A recorded reliability failure against a person or a Guide: a no-show, or leaving after reconfirming. Three lead to a ban.
 _Avoid_: Warning, penalty point, demerit
 
+**Penalty**:
+What Strikes lead to: a warning, then a 30-day block on joining and hosting, then a ban. Staff can ban straight away for safety or fraud. Each penalty can be appealed once. Stored as `sanctions`.
+_Avoid_: Punishment, suspension (except a Guide's suspended badge)
+
+**Attendance**:
+Whether each member and the Guide made it on an Event: completed or no-show, marked by the Host, or by the Guide once the Host's 7 days run out. Unmarked means unrecorded.
+_Avoid_: Check-in (that is a safety record), turnout
+
 ## People
 
 **Local**:

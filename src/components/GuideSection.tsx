@@ -18,6 +18,7 @@ import {
 } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { GUIDE_REMINDER } from '@/lib/catalog';
+import { useRecordLine } from '@/components/Record';
 import { eventState } from '@/lib/event';
 import type { Event, Guide, GuideOffer } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
@@ -33,6 +34,7 @@ function parseRate(v: string) {
 }
 
 export function LicenceBadge({ guide }: { guide: Guide }) {
+  if (guide.suspended_at) return <Badge label="Guide suspended" tone="red" />;
   if (guide.licence_status === 'verified') return <Badge label="Licensed guide" tone="green" />;
   if (guide.licence_status === 'pending') return <Badge label="Licence being checked" tone="amber" />;
   return <Badge label="Licence not confirmed" tone="red" />;
@@ -85,6 +87,7 @@ function AssignedGuide({ event }: { event: Event }) {
   const { userId } = useAuth();
   const s = eventState(event, userId);
   const guide = s.guide!;
+  const record = useRecordLine({ guideId: guide.id });
   const name = (
     <View style={{ gap: 4 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
@@ -98,6 +101,11 @@ function AssignedGuide({ event }: { event: Event }) {
             ? `Fee ${dollars(s.guideRate)} for the trek, about ${dollars(s.rateEach!)} each for the others going.`
             : `Fee ${dollars(s.guideRate)} for the trek, about ${dollars(s.rateEach!)} each split between ${Math.max(1, s.going.length)} people. The group pays the guide directly.`}
       </T>
+      {record ? (
+        <T v="small" tone="text3">
+          As a guide: {record}
+        </T>
+      ) : null}
       {guide.licence_status === 'pending' ? (
         <T v="small" tone="text3">
           We are checking this licence. The badge shows once it is confirmed.

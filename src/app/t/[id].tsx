@@ -11,6 +11,7 @@ import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
+import { AfterTrek } from '@/components/AfterTrek';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -116,6 +117,7 @@ export default function EventPage() {
         <BeforeYouGo event={t} route={route} />
       </View>
       <Going event={t} members={s.going} spotsLeft={s.spotsLeft} isHost={s.isHost} />
+      <AfterTrek event={t} />
       <TripPhotos eventId={t.id} />
       <Questions event={t} />
       <EventActions event={t} isHost={s.isHost} />
@@ -933,6 +935,8 @@ function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
   const requireAuth = useRequireAuth();
   const cancel = useCancelEvent(event.id);
   const [mode, setMode] = useState<'idle' | 'report' | 'confirmCancel' | 'reported'>('idle');
+  const lateCancel =
+    daysBetween(today(), event.start_date) <= 7 && event.memberships.some((m) => m.status === 'going' && m.user_id !== event.host_id);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
 
@@ -942,6 +946,7 @@ function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
       <View style={{ gap: space[2] }}>
         <T tone="text2">
           Cancel this trek? Everyone in the group and anyone waiting for an answer is told. Cancelled treks show on your profile.
+          {lateCancel ? ' People have joined and it starts within 7 days, so cancelling now is a strike.' : ''}
         </T>
         <View style={{ flexDirection: 'row', gap: space[2] }}>
           <Button label="Yes, cancel it" size="sm" variant="danger" onPress={() => cancel.mutate()} loading={cancel.isPending} />

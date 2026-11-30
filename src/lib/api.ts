@@ -3,10 +3,25 @@ import { useEffect } from 'react';
 
 import { today } from './format';
 import { supabase } from './supabase';
-import type { Event, EventEdit, Guide, GuideOffer, InboxRow, Message, NewEvent, Notification, Profile, ProfilePrivate } from './types';
+import type {
+  Event,
+  EventEdit,
+  Guide,
+  GuideOffer,
+  InboxRow,
+  Message,
+  NewEvent,
+  Notification,
+  Profile,
+  ProfilePrivate,
+  Review,
+  Sanction,
+  Strike,
+  TrekRecord,
+} from './types';
 
 const EVENT_SELECT =
-  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, profile:profiles(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
+  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, attendance, profile:profiles(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
 
 function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -612,6 +627,116 @@ export function useInbox(userId: string | null) {
     enabled: !!userId,
     refetchInterval: 30000,
     queryFn: async () => unwrap<InboxRow[]>(await supabase.rpc('my_inbox')),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// after the trek: attendance, reviews, strikes, appeals
+// ---------------------------------------------------------------------------
+
+/** 'host' or 'guide' when the signed-in person may mark attendance on this trek today. */
+export function useAttendanceMarker(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['attendance-marker', eventId],
+    enabled,
+    queryFn: async () => unwrap<'host' | 'guide' | null>(await supabase.rpc('attendance_marker', { p_event: eventId })),
+  });
+}
+
+export function useMarkAttendance(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (v: { userId: string | null; attendance: 'completed' | 'no_show' }) =>
+      v.userId
+        ? unwrap(await supabase.rpc('mark_attendance', { p_event: eventId, p_user: v.userId, p_attendance: v.attendance }))
+        : unwrap(await supabase.rpc('mark_guide_attendance', { p_event: eventId, p_attendance: v.attendance })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Reviews the signed-in person wrote for one trek. */
+export function useMyReviews(eventId: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['reviews', 'mine', eventId, userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<Review[]>(await supabase.from('reviews').select('*').eq('event_id', eventId).eq('reviewer_id', userId!)),
+  });
+}
+
+export function useWriteReview(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { subjectUser: string | null; subjectGuide: string | null; wouldAgain: boolean; tags: string[]; body: string }) =>
+      unwrap(
+        await supabase.rpc('write_review', {
+          p_event: eventId,
+          p_subject_user: v.subjectUser,
+          p_subject_guide: v.subjectGuide,
+          p_would_again: v.wouldAgain,
+          p_tags: v.tags,
+          p_body: v.body,
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reviews'] }),
+  });
+}
+
+/** Reviews about a person (or a guide record). Row level security only returns ones no longer blind. */
+export function useReviewsAbout(subject: { userId?: string; guideId?: string }) {
+  return useQuery({
+    queryKey: ['reviews', 'about', subject.userId ?? subject.guideId],
+    queryFn: async () => {
+      let q = supabase
+        .from('reviews')
+        .select('*, reviewer:profiles!reviewer_id(*), event:events(id, title, end_date)')
+        .order('created_at', { ascending: false })
+        .limit(30);
+      q = subject.userId ? q.eq('subject_user', subject.userId) : q.eq('subject_guide', subject.guideId!);
+      return unwrap<Review[]>(await q);
+    },
+  });
+}
+
+/** Treks done, no-shows and reviews for a profile, or for a guide record. */
+export function useTrekRecord(subject: { userId?: string; guideId?: string }) {
+  return useQuery({
+    queryKey: ['record', subject.userId ?? subject.guideId],
+    queryFn: async () =>
+      unwrap<TrekRecord>(
+        subject.userId
+          ? await supabase.rpc('profile_record', { p_user: subject.userId })
+          : await supabase.rpc('guide_record', { p_guide: subject.guideId }),
+      ),
+  });
+}
+
+/** The signed-in person's Strikes and the decisions they led to, with any appeal. */
+export function useMyStanding(userId: string | null) {
+  return useQuery({
+    queryKey: ['standing', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const [strikes, sanctions] = await Promise.all([
+        supabase.from('strikes').select('*, event:events(id, title)').order('created_at', { ascending: false }),
+        supabase.from('sanctions').select('*, appeal:appeals(*)').order('created_at', { ascending: false }),
+      ]);
+      // An appeal is one row per sanction; the join gives back an array.
+      const rows = unwrap<(Omit<Sanction, 'appeal'> & { appeal: Sanction['appeal'] | Sanction['appeal'][] })[]>(sanctions);
+      return {
+        strikes: unwrap<Strike[]>(strikes),
+        sanctions: rows.map((r) => ({ ...r, appeal: Array.isArray(r.appeal) ? (r.appeal[0] ?? null) : r.appeal })) as Sanction[],
+      };
+    },
+  });
+}
+
+export function useFileAppeal(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { sanctionId: number; body: string }) =>
+      unwrap(await supabase.rpc('file_appeal', { p_sanction: v.sanctionId, p_body: v.body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['standing', userId] }),
   });
 }
 
