@@ -24,7 +24,7 @@ import type {
 } from './types';
 
 const EVENT_SELECT =
-  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, attendance, profile:profiles(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
+  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
 
 function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
