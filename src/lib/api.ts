@@ -3,10 +3,10 @@ import { useEffect } from 'react';
 
 import { today } from './format';
 import { supabase } from './supabase';
-import type { Event, Guide, GuideOffer, InboxRow, Message, NewEvent, Profile, ProfilePrivate } from './types';
+import type { Event, EventEdit, Guide, GuideOffer, InboxRow, Message, NewEvent, Notification, Profile, ProfilePrivate } from './types';
 
 const EVENT_SELECT =
-  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, profile:profiles(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, guide:guides(*))';
+  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, profile:profiles(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
 
 function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -104,11 +104,59 @@ export function useUpdateGroup(id: string) {
   });
 }
 
+/** Everyone in the group, and anyone still waiting for an answer, is told. */
 export function useCancelEvent(id: string) {
   const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async () => unwrap(await supabase.from('events').update({ status: 'cancelled' }).eq('id', id)),
+    mutationFn: async () => unwrap(await supabase.rpc('cancel_event', { p_event: id })),
     onSuccess: invalidate,
+  });
+}
+
+export type EditResult = { kind: 'big' | 'small' | 'none'; changes: string[] };
+
+/** The host changes the trek. A big change asks everyone in the group to reconfirm. */
+export function useEditEvent(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async (changes: EventEdit) =>
+      unwrap<EditResult>(await supabase.rpc('edit_event', { p_event: id, p_changes: changes })),
+    onSuccess: invalidate,
+  });
+}
+
+/** A member (or the guide) says they are still coming. */
+export function useReconfirm(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('reconfirm_event', { p_event: id })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host takes someone out of the group before the start. The reason is only for our team. */
+export function useRemoveMember(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async (v: { userId: string; reason: string }) =>
+      unwrap(await supabase.rpc('remove_member', { p_event: id, p_user: v.userId, p_reason: v.reason })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Treks a host has cancelled. Shown on their profile. */
+export function useHostCancellations(userId: string) {
+  return useQuery({
+    queryKey: ['cancellations', userId],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('events')
+        .select('id', { count: 'exact', head: true })
+        .eq('host_id', userId)
+        .eq('status', 'cancelled');
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
   });
 }
 
@@ -148,10 +196,11 @@ export function useWithdrawRequest(id: string) {
   });
 }
 
+/** 'late' when they had reconfirmed, which counts as a no-show. */
 export function useLeaveEvent(id: string) {
   const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async () => unwrap(await supabase.rpc('leave_event', { p_event: id })),
+    mutationFn: async () => unwrap<'free' | 'late' | 'not_in'>(await supabase.rpc('leave_event', { p_event: id })),
     onSuccess: invalidate,
   });
 }
@@ -318,6 +367,15 @@ export function useGuideMyEvent(eventId: string) {
   const invalidate = useInvalidateEvent(eventId);
   return useMutation({
     mutationFn: async (rate: number | null) => unwrap(await supabase.rpc('guide_my_event', { p_event: eventId, p_rate: rate })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host sets the guide's fee. Raising it once people have joined is a big change. */
+export function useSetGuideRate(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (rate: number | null) => unwrap(await supabase.rpc('set_guide_rate', { p_event: eventId, p_rate: rate })),
     onSuccess: invalidate,
   });
 }
@@ -554,6 +612,55 @@ export function useInbox(userId: string | null) {
     enabled: !!userId,
     refetchInterval: 30000,
     queryFn: async () => unwrap<InboxRow[]>(await supabase.rpc('my_inbox')),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// notifications (in-app only for now)
+// ---------------------------------------------------------------------------
+
+/** Keep notifications live. Mounted once, in the root layout, so there is one channel. */
+export function useNotificationsLive(userId: string | null) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!userId) return;
+    const ch = supabase
+      .channel(`notes:${userId}`)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => {
+        qc.invalidateQueries({ queryKey: ['notifications', userId] });
+        // Whatever the notice is about has probably changed too.
+        qc.invalidateQueries({ queryKey: ['event'] });
+        qc.invalidateQueries({ queryKey: ['my-events'] });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [userId, qc]);
+}
+
+export function useNotifications(userId: string | null) {
+  return useQuery({
+    queryKey: ['notifications', userId],
+    enabled: !!userId,
+    refetchInterval: 60000,
+    queryFn: async () =>
+      unwrap<Notification[]>(
+        await supabase.from('notifications').select('*').eq('user_id', userId!).order('created_at', { ascending: false }).limit(50),
+      ),
+  });
+}
+
+export function useUnreadCount(userId: string | null) {
+  const notes = useNotifications(userId);
+  return (notes.data ?? []).filter((n) => !n.read_at).length;
+}
+
+export function useMarkNotificationsRead(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('mark_notifications_read', { p_ids: null })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', userId] }),
   });
 }
 

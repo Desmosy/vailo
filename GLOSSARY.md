@@ -28,6 +28,14 @@ _Avoid_: Rating, feedback, reference
 A Host taking someone out of the group before the Event starts, with a private reason for the team. It is not a Strike.
 _Avoid_: Kick, ban, eject
 
+**Big change**:
+A change to an Event that alters what a member pays, where, when or who with: the dates, the route, attaching or removing the Guide once people have joined, raising the Guide's fee, turning women-only on or off, or raising the rough cost by more than 10%. Everyone in the group must Reconfirm.
+_Avoid_: Major edit, material change
+
+**Reconfirm**:
+A member or the Guide saying they are still coming, asked after a Big change and 3 days before the start. Dropping out before reconfirming has no penalty; after reconfirming it counts as a no-show.
+_Avoid_: RSVP, check in, confirm attendance
+
 **Join Request**:
 A person's ask to join an Event, waiting on the Host. It is waitlisted, approved, declined, expired or withdrawn.
 _Avoid_: Application, pending membership

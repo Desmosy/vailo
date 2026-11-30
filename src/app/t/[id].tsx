@@ -26,6 +26,8 @@ import {
   useResetInvite,
   useJoinEvent,
   useLeaveEvent,
+  useReconfirm,
+  useRemoveMember,
   useRespond,
   useSendEventMessage,
   useUpdateGroup,
@@ -39,7 +41,7 @@ import { useAuth, useRequireAuth } from '@/lib/auth';
 import { DIFFICULTY, EXPERIENCE, MIN_LEVEL, region as regionOf, routeOf } from '@/lib/catalog';
 import { clearFilters, setFilters } from '@/lib/filters';
 import { countryName, flag } from '@/lib/countries';
-import { durationLabel, metres, rangeLabel, timeAgo } from '@/lib/format';
+import { daysBetween, durationLabel, metres, rangeLabel, timeAgo, today } from '@/lib/format';
 import { hoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
 import type { JoinRequest, Membership, Event } from '@/lib/types';
 import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
@@ -81,6 +83,12 @@ export default function EventPage() {
   const r = regionOf(t.region);
   const route = routeOf(t.route_key);
   const nearby = (others.data ?? []).filter((o) => o.region === t.region && o.id !== t.id);
+  // A cancelled trek points people at the closest dates in the same region.
+  const similar = s.isCancelled
+    ? (others.data ?? [])
+        .filter((o) => o.id !== t.id && o.region === t.region && Math.abs(daysBetween(o.start_date, t.start_date)) <= 21)
+        .sort((a, b) => Math.abs(daysBetween(a.start_date, t.start_date)) - Math.abs(daysBetween(b.start_date, t.start_date)))
+    : [];
   // Three more pictures of the region, leaving out the one already on the poster.
   const onPoster = coverSource(t.region, t.cover_seed, t.cover_url);
   const photos = LIBRARY.filter((p) => p.region === t.region && p.source !== onPoster).slice(0, 3);
@@ -107,7 +115,7 @@ export default function EventPage() {
         <SectionTitle>Before you go</SectionTitle>
         <BeforeYouGo event={t} route={route} />
       </View>
-      <Going members={s.going} spotsLeft={s.spotsLeft} />
+      <Going event={t} members={s.going} spotsLeft={s.spotsLeft} isHost={s.isHost} />
       <TripPhotos eventId={t.id} />
       <Questions event={t} />
       <EventActions event={t} isHost={s.isHost} />
@@ -151,7 +159,16 @@ export default function EventPage() {
             {story}
           </View>
         )}
-        {nearby.length > 0 ? (
+        {similar.length > 0 ? (
+          <View style={{ marginTop: space[12] }}>
+            <Shelf title="Similar treks on nearby dates">
+              {similar.map((o) => (
+                <EventCard key={o.id} event={o} width={196} />
+              ))}
+            </Shelf>
+          </View>
+        ) : null}
+        {nearby.length > 0 && similar.length === 0 ? (
           <View style={{ marginTop: space[16] }}>
             <Shelf title={`More in ${r.short}`}>
               {nearby.map((o) => (
@@ -239,9 +256,11 @@ function Ticket({ event }: { event: Event }) {
   const join = useJoinEvent(event.id);
   const leave = useLeaveEvent(event.id);
   const withdraw = useWithdrawRequest(event.id);
+  const reconfirm = useReconfirm(event.id);
   const [note, setNote] = useState('');
+  const [confirmLeave, setConfirmLeave] = useState(false);
   const spots = spotsLabel(s.spotsLeft);
-  const error = join.error?.message ?? leave.error?.message ?? withdraw.error?.message;
+  const error = join.error?.message ?? leave.error?.message ?? withdraw.error?.message ?? reconfirm.error?.message;
   const hostName = event.host.name.split(' ')[0];
 
   const chatButton = (
@@ -332,6 +351,10 @@ function Ticket({ event }: { event: Event }) {
   } else if (s.isHost) {
     action = (
       <>
+        {s.hasStarted ? null : (
+          <Button label="Edit trek" variant="secondary" onPress={() => router.push(`/edit/${event.id}`)} full />
+        )}
+        <GuideSilentNote event={event} />
         <Requests event={event} pending={s.pending} waitlist={s.waitlist} isFull={s.isFull} />
         {event.women_only ? <InviteLink event={event} /> : null}
         <GroupSettings event={event} going={s.going.length} />
@@ -339,7 +362,17 @@ function Ticket({ event }: { event: Event }) {
       </>
     );
   } else if (s.isGuide) {
-    action = s.guideInChat ? (
+    action = s.guideNeedsReconfirm ? (
+      <>
+        <Note
+          tone="amber"
+          title="Are you still guiding this trek?"
+          body={`The group starts on ${rangeLabel(event.start_date, event.end_date)}. Let ${hostName} know you are still coming.`}
+        />
+        <Button label="Yes, I am still guiding" size="lg" onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
+        {s.guideInChat ? chatButton : null}
+      </>
+    ) : s.guideInChat ? (
       <>
         <Note tone="green" title="You are guiding this trek" body="Sort out the details with the group in the chat." />
         {chatButton}
@@ -351,13 +384,56 @@ function Ticket({ event }: { event: Event }) {
         body="We are still checking your licence. The group chat opens once it is confirmed."
       />
     );
+  } else if (s.isGoing && s.needsReconfirm) {
+    const bigChange = s.membership?.reconfirm_reason === 'big_change';
+    action = (
+      <>
+        <Note
+          tone="amber"
+          title={bigChange ? 'The trek changed. Are you still in?' : 'Are you still coming?'}
+          body={
+            bigChange
+              ? `${event.big_change_summary ?? `${hostName} made a big change.`} You can drop out now with no penalty.`
+              : `The trek starts on ${rangeLabel(event.start_date, event.end_date)}. Reconfirm, or drop out now with no penalty. Once you reconfirm, dropping out counts as a no-show.`
+          }
+        />
+        <Button label="I am still in" size="lg" onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
+        <Button label="Drop out, no penalty" variant="secondary" onPress={() => leave.mutate()} loading={leave.isPending} full />
+        {chatButton}
+      </>
+    );
   } else if (s.isGoing) {
     action = (
       <>
-        <Note tone="green" title={`You are in, ${profile?.name.split(' ')[0] ?? ''}`} body="Sort out the details with the others in the group chat." />
+        <Note
+          tone="green"
+          title={`You are in, ${profile?.name.split(' ')[0] ?? ''}`}
+          body={s.reconfirmed ? 'You reconfirmed. See you at the start.' : 'Sort out the details with the others in the group chat.'}
+        />
         {chatButton}
-        <Button label="Leave the group" variant="ghost" size="sm" style={{ alignSelf: 'center' }} onPress={() => leave.mutate()} loading={leave.isPending} />
+        {confirmLeave ? (
+          <View style={{ gap: space[2] }}>
+            <T v="small" tone="text2">
+              {s.reconfirmed
+                ? 'You reconfirmed, so leaving now counts as a no-show on your record. The host is told you left, but not why.'
+                : 'You can leave with no penalty. The host is told you left, but not why.'}
+            </T>
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <Button label="Leave the group" size="sm" variant={s.reconfirmed ? 'danger' : 'secondary'} onPress={() => leave.mutate()} loading={leave.isPending} />
+              <Button label="Stay" size="sm" variant="ghost" onPress={() => setConfirmLeave(false)} />
+            </View>
+          </View>
+        ) : (
+          <Button label="Leave the group" variant="ghost" size="sm" style={{ alignSelf: 'center' }} onPress={() => setConfirmLeave(true)} />
+        )}
       </>
+    );
+  } else if (s.membership?.status === 'removed') {
+    action = (
+      <Note
+        title="The host took you out of this group"
+        body="This is not a strike. If you think it was unfair, report the host from the bottom of this page."
+      />
     );
   } else if (s.hasStarted) {
     action = <Note title="This trek has started" body="It is too late to join. Have a look at what else is coming up." />;
@@ -433,6 +509,23 @@ function Ticket({ event }: { event: Event }) {
         </View>
       </View>
     </Card>
+  );
+}
+
+/** Tells the host to call a guide who hasn't reconfirmed in a day. */
+function GuideSilentNote({ event }: { event: Event }) {
+  const a = event.guide_assignment;
+  if (!a || a.reconfirm !== 'needed') return null;
+  const first = a.guide.name.split(' ')[0];
+  if (!a.host_alerted_at) {
+    return <Note title={`Waiting for ${first} to reconfirm`} body="We asked the guide to confirm they are still coming." />;
+  }
+  return (
+    <Note
+      tone="amber"
+      title={`${first} hasn't reconfirmed`}
+      body={`It has been more than a day. Give ${first} a call to check they are still coming. Not answering is not a strike.`}
+    />
   );
 }
 
@@ -698,27 +791,81 @@ function guideFact(event: Event): { label: string; value: string; hint?: string 
   return { label: 'Guide', value: 'No guide', hint: 'The host chose not to take a guide.' };
 }
 
-function Going({ members, spotsLeft }: { members: Membership[]; spotsLeft: number | null }) {
+function Going({ event, members, spotsLeft, isHost }: { event: Event; members: Membership[]; spotsLeft: number | null; isHost: boolean }) {
   const spots = spotsLabel(spotsLeft);
+  const [removing, setRemoving] = useState<Membership | null>(null);
+  const canRemove = isHost && event.status === 'open' && event.start_date > today();
   return (
     <View>
       <SectionTitle sub={`${members.length} going${spots ? `, ${spots.toLowerCase()}` : ''}`}>Who is going</SectionTitle>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[4] }}>
         {members.map((m) => (
-          <Link key={m.user_id} href={`/u/${m.user_id}`}>
-            <View style={{ width: 84, alignItems: 'center', gap: 6 }}>
-              <Avatar person={m.profile} size={52} />
-              <T v="label" numberOfLines={1}>
-                {m.profile.name.split(' ')[0]} {flag(m.profile.country)}
-              </T>
-              <T v="micro" tone="text2" numberOfLines={1} style={{ marginTop: -4 }}>
-                {EXPERIENCE[m.profile.experience]}
-              </T>
-            </View>
-          </Link>
+          <View key={m.user_id} style={{ width: 84, alignItems: 'center', gap: 6 }}>
+            <Link href={`/u/${m.user_id}`}>
+              <View style={{ width: 84, alignItems: 'center', gap: 6 }}>
+                <Avatar person={m.profile} size={52} />
+                <T v="label" numberOfLines={1}>
+                  {m.profile.name.split(' ')[0]} {flag(m.profile.country)}
+                </T>
+                <T v="micro" tone="text2" numberOfLines={1} style={{ marginTop: -4 }}>
+                  {EXPERIENCE[m.profile.experience]}
+                </T>
+              </View>
+            </Link>
+            {/* Only the host sees who has answered the reconfirm prompt. */}
+            {isHost && m.reconfirm ? (
+              <Badge label={m.reconfirm === 'done' ? 'Reconfirmed' : 'Not yet'} tone={m.reconfirm === 'done' ? 'green' : 'amber'} />
+            ) : null}
+            {canRemove && m.user_id !== event.host_id ? (
+              <Pressable accessibilityRole="button" onPress={() => setRemoving(m)} hitSlop={6}>
+                <T v="micro" tone="text3" style={{ textDecorationLine: 'underline' }}>
+                  Remove
+                </T>
+              </Pressable>
+            ) : null}
+          </View>
         ))}
       </View>
+      {removing ? <RemoveMember event={event} member={removing} onClose={() => setRemoving(null)} /> : null}
     </View>
+  );
+}
+
+/** Before the start only. The reason goes to our team, not to the person. */
+function RemoveMember({ event, member, onClose }: { event: Event; member: Membership; onClose: () => void }) {
+  const remove = useRemoveMember(event.id);
+  const [reason, setReason] = useState('');
+  const first = member.profile.name.split(' ')[0];
+  return (
+    <Card style={{ padding: space[4], gap: space[3], marginTop: space[4] }}>
+      <T v="strong">Remove {first} from the group?</T>
+      <T v="small" tone="text2">
+        {first} is told they were removed, but not why. Your reason is only for our team. It is not a strike for {first}, and they can report you if
+        they think it was unfair.
+      </T>
+      <Input
+        multiline
+        autoFocus
+        accessibilityLabel="Why are you removing them?"
+        placeholder="Why? Only our team sees this."
+        value={reason}
+        onChangeText={setReason}
+        maxLength={1000}
+        style={{ minHeight: 72 }}
+      />
+      <ErrorNote message={remove.error?.message} />
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Button
+          label={`Remove ${first}`}
+          size="sm"
+          variant="danger"
+          disabled={reason.trim().length < 3}
+          loading={remove.isPending}
+          onPress={() => remove.mutate({ userId: member.user_id, reason: reason.trim() }, { onSuccess: onClose })}
+        />
+        <Button label="Never mind" size="sm" variant="ghost" onPress={onClose} />
+      </View>
+    </Card>
   );
 }
 
@@ -793,7 +940,9 @@ function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
     if (event.status === 'cancelled') return null;
     return mode === 'confirmCancel' ? (
       <View style={{ gap: space[2] }}>
-        <T tone="text2">Cancel this trek? Everyone in the group will see it as cancelled.</T>
+        <T tone="text2">
+          Cancel this trek? Everyone in the group and anyone waiting for an answer is told. Cancelled treks show on your profile.
+        </T>
         <View style={{ flexDirection: 'row', gap: space[2] }}>
           <Button label="Yes, cancel it" size="sm" variant="danger" onPress={() => cancel.mutate()} loading={cancel.isPending} />
           <Button label="Keep it" size="sm" variant="secondary" onPress={() => setMode('idle')} />

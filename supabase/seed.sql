@@ -247,3 +247,13 @@ insert into public.guide_offers (event_id, guide_id, direction, rate_usd, create
   ('abc-share', 'b0000000-0000-4000-8000-000000000004', 'offer', 300, 'a0000000-0000-4000-8000-000000000006'),
   -- Lena invites Anish to guide Manaslu.
   ('manaslu', 'b0000000-0000-4000-8000-000000000004', 'invite', 700, 'a0000000-0000-4000-8000-000000000002');
+
+-- Slice 6: a trek Tom cancelled (shows on his profile), and the 3-day
+-- reconfirm prompt for treks starting soon (pg_cron also runs it every 15 min).
+insert into public.events
+  (id, host_id, title, region, start_point, start_date, end_date, difficulty, max_altitude_m, capacity, guide_slot, budget_usd, cover_seed, status, cancelled_at, description)
+values
+  ('helambu', 'a0000000-0000-4000-8000-000000000003', 'Helambu circuit', 'langtang', 'Sundarijal', current_date + 12, current_date + 17,
+   'moderate', 3640, 6, 'none', 250, 115, 'cancelled', now() - interval '3 days',
+   E'Six days through Sherpa villages north of Kathmandu.');
+select public.run_reminders();

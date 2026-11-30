@@ -20,6 +20,8 @@ export type RequestStatus = 'waitlisted' | 'pending' | 'approved' | 'declined' |
 export type GuideSlot = 'open' | 'none' | 'filled';
 export type LicenceStatus = 'pending' | 'verified' | 'rejected';
 export type GuideOfferStatus = 'open' | 'accepted' | 'declined' | 'withdrawn' | 'lapsed';
+/** 'needed' while someone is asked to reconfirm, 'done' once they have. */
+export type Reconfirm = 'needed' | 'done';
 
 export type Profile = {
   id: string;
@@ -69,6 +71,12 @@ export type GuideAssignment = {
   /** The whole guide fee for the trek, in US dollars. */
   rate_usd: number | null;
   attendance: 'completed' | 'no_show' | null;
+  /** 'needed' while the guide is asked to reconfirm (3 days before, or after a big change). */
+  reconfirm: Reconfirm | null;
+  reconfirm_asked_at: string | null;
+  reconfirmed_at: string | null;
+  /** When the host was told the guide hadn't answered in 24 hours. */
+  host_alerted_at: string | null;
   guide: Guide;
 };
 
@@ -90,6 +98,10 @@ export type Membership = {
   user_id: string;
   status: MemberStatus;
   created_at: string;
+  reconfirm: Reconfirm | null;
+  /** Why they were asked: a big change, or the trek starts in 3 days. */
+  reconfirm_reason: 'big_change' | 'starting_soon' | null;
+  reconfirmed_at: string | null;
   profile: Profile;
 };
 
@@ -130,6 +142,12 @@ export type Event = {
   route_key: string | null;
   status: 'open' | 'cancelled';
   created_at: string;
+  cancelled_at: string | null;
+  /** The last big change, which asked everyone to reconfirm. */
+  big_change_at: string | null;
+  big_change_summary: string | null;
+  /** Set while a removed guide may be swapped for another at the same fee (48 hours). */
+  guide_swap_since: string | null;
   host: Profile;
   memberships: Membership[];
   join_requests: JoinRequest[];
@@ -178,3 +196,51 @@ export type InboxRow = {
   last_sender: string | null;
   last_at: string;
 };
+
+export type NotificationKind =
+  | 'big_change'
+  | 'small_change'
+  | 'reconfirm'
+  | 'guide_reconfirm'
+  | 'guide_silent'
+  | 'guide_changed'
+  | 'removed'
+  | 'cancelled'
+  | 'member_left'
+  | 'place_free'
+  | 'request_new'
+  | 'request_approved'
+  | 'request_declined';
+
+/** An in-app notification. Push, email and SMS come later. */
+export type Notification = {
+  id: number;
+  kind: NotificationKind;
+  event_id: string | null;
+  title: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+};
+
+/** Fields a host can change with edit_event(). Group size and the guide are changed on the trek page. */
+export type EventEdit = Partial<
+  Pick<
+    Event,
+    | 'title'
+    | 'region'
+    | 'route_key'
+    | 'start_point'
+    | 'start_date'
+    | 'end_date'
+    | 'flexible_dates'
+    | 'difficulty'
+    | 'max_altitude_m'
+    | 'budget_usd'
+    | 'description'
+    | 'cover_url'
+    | 'min_level'
+    | 'women_only'
+    | 'female_guide_only'
+  >
+>;

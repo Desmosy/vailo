@@ -12,6 +12,7 @@ import {
   useOfferToGuide,
   useRemoveGuide,
   useRespondGuideOffer,
+  useSetGuideRate,
   useVerifiedGuides,
   useWithdrawGuideOffer,
 } from '@/lib/api';
@@ -119,12 +120,55 @@ function AssignedGuide({ event }: { event: Event }) {
 function HostGuideActions({ event, offers, myGuide }: { event: Event; offers: GuideOffer[]; myGuide: Guide | null }) {
   const remove = useRemoveGuide(event.id);
   const self = useGuideMyEvent(event.id);
+  const setFee = useSetGuideRate(event.id);
   const s = eventState(event, event.host_id);
   const [rate, setRate] = useState('');
+  const [editingFee, setEditingFee] = useState(false);
+  const others = s.going.length - 1;
 
   if (event.guide_slot === 'filled') {
+    const current = s.guideRate;
+    const next = parseRate(rate);
+    const raising = next != null && next > (current ?? 0);
     return (
       <View style={{ gap: space[2] }}>
+        {editingFee ? (
+          <Card style={{ padding: space[4], gap: space[3] }}>
+            <T v="strong">Guide fee for the whole trek</T>
+            <RateInput value={rate} onChange={setRate} />
+            {others > 0 && raising ? (
+              <T v="small" tone="amber">
+                Raising the fee is a big change: everyone in the group is asked to reconfirm.
+              </T>
+            ) : null}
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <Button
+                label="Save fee"
+                size="sm"
+                loading={setFee.isPending}
+                onPress={() => setFee.mutate(next, { onSuccess: () => setEditingFee(false) })}
+              />
+              <Button label="Never mind" size="sm" variant="ghost" onPress={() => setEditingFee(false)} />
+            </View>
+            <ErrorNote message={setFee.error?.message} />
+          </Card>
+        ) : (
+          <Button
+            label={current == null ? 'Set the guide fee' : 'Change the guide fee'}
+            size="sm"
+            variant="secondary"
+            style={{ alignSelf: 'flex-start' }}
+            onPress={() => {
+              setRate(current == null ? '' : String(current));
+              setEditingFee(true);
+            }}
+          />
+        )}
+        {others > 0 ? (
+          <T v="small" tone="text3">
+            Removing the guide gives you 2 days to find another at the same fee or less. After that, everyone is asked to reconfirm.
+          </T>
+        ) : null}
         <Button
           label={s.hostIsGuide ? 'Stop guiding this trek' : 'Remove the guide'}
           size="sm"

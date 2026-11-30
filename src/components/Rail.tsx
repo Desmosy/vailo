@@ -2,6 +2,7 @@ import { router, usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { useUnreadCount } from '@/lib/api';
 import type { IconName } from '@/lib/icons';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { RAIL, font, pstyle, useTheme } from '@/theme';
@@ -15,16 +16,20 @@ export function Rail() {
   const path = usePathname();
   const { userId, profile } = useAuth();
   const requireAuth = useRequireAuth();
+  const unread = useUnreadCount(userId);
 
-  const item = (label: string, icon: IconName | ReactNode, active: boolean, onPress: () => void) => (
+  const item = (label: string, icon: IconName | ReactNode, active: boolean, onPress: () => void, badge = 0) => (
     <Pressable
       key={label}
       accessibilityRole="link"
-      accessibilityLabel={label}
+      accessibilityLabel={badge ? `${label}, ${badge} new` : label}
       accessibilityState={{ selected: active }}
       onPress={onPress}
       style={pstyle(({ hovered }) => [styles.item, { backgroundColor: active ? t.pill : hovered ? t.soft : 'transparent' }])}>
-      {typeof icon === 'string' ? <Icon name={icon as IconName} size={26} /> : icon}
+      <View>
+        {typeof icon === 'string' ? <Icon name={icon as IconName} size={26} /> : icon}
+        {badge ? <View style={[styles.dot, { backgroundColor: t.accent, borderColor: t.bg }]} /> : null}
+      </View>
       <T v="micro" tone={active ? 'text' : 'text2'} numberOfLines={1}>
         {label}
       </T>
@@ -41,7 +46,7 @@ export function Rail() {
         {item('Feed', 'camera', path.startsWith('/feed'), () => router.navigate('/feed'))}
         {item('My treks', 'map', path.startsWith('/trips'), () => router.navigate('/trips'))}
         {item('Host', 'flag', path.startsWith('/create'), () => requireAuth(() => router.push('/create')))}
-        {item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), () => router.navigate('/inbox'))}
+        {item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), () => router.navigate('/inbox'), unread)}
       </View>
       <View style={{ flex: 1 }} />
       {item(userId ? 'Profile' : 'Sign in', profile ? <Avatar person={profile} size={28} /> : 'user', path.startsWith('/profile'), () =>
@@ -54,5 +59,6 @@ export function Rail() {
 const styles = StyleSheet.create({
   rail: { width: RAIL, paddingVertical: 10, paddingHorizontal: 6, borderRightWidth: 1 },
   brand: { height: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  dot: { position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   item: { alignItems: 'center', justifyContent: 'center', gap: 3, height: 54, borderRadius: 12 },
 });

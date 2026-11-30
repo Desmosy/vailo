@@ -1,5 +1,5 @@
 import { today } from './format';
-import type { JoinRequest, RequestStatus, Event } from './types';
+import type { Event, EventEdit, JoinRequest, NewEvent, RequestStatus } from './types';
 
 /**
  * A request's status as it stands now. The database marks stale requests as
@@ -45,6 +45,10 @@ export function eventState(event: Event, userId: string | null) {
   const guidePlace = event.guide_slot === 'none' || hostIsGuide ? 0 : 1;
   const spotsLeft = event.capacity == null ? null : Math.max(0, event.capacity - going.length - guidePlace);
   const isGoing = mine?.status === 'going';
+  // Asked to reconfirm (after a big change, or 3 days before the start).
+  const needsReconfirm = isGoing && mine?.reconfirm === 'needed';
+  // Reconfirmed: dropping out now counts as a no-show.
+  const reconfirmed = isGoing && mine?.reconfirm === 'done';
   const guideVerified = guide?.licence_status === 'verified';
   // The signed-in person is the guide on this trek.
   const isGuide = !!userId && !!guide && guide.profile_id === userId;
@@ -72,6 +76,11 @@ export function eventState(event: Event, userId: string | null) {
     needsGuideReminder: !guideVerified,
     isHost: !!userId && event.host_id === userId,
     isGoing,
+    membership: mine,
+    needsReconfirm,
+    reconfirmed,
+    /** The signed-in guide is asked to reconfirm. */
+    guideNeedsReconfirm: isGuide && assignment?.reconfirm === 'needed',
     isPending: !isGoing && myRequest?.status === 'pending',
     isWaitlisted: !isGoing && myRequest?.status === 'waitlisted',
     isDeclined: !isGoing && myRequest?.status === 'declined',
@@ -86,4 +95,40 @@ export function spotsLabel(spotsLeft: number | null) {
   if (spotsLeft == null) return null;
   if (spotsLeft === 0) return 'Full';
   return spotsLeft === 1 ? '1 spot left' : `${spotsLeft} spots left`;
+}
+
+const EDITABLE = [
+  'title',
+  'region',
+  'route_key',
+  'start_point',
+  'start_date',
+  'end_date',
+  'flexible_dates',
+  'difficulty',
+  'max_altitude_m',
+  'budget_usd',
+  'description',
+  'cover_url',
+  'min_level',
+  'women_only',
+  'female_guide_only',
+] as const satisfies readonly (keyof EventEdit)[];
+
+/**
+ * What an edit changes, and whether it is a big change. Mirrors edit_event()
+ * in the database, which has the final say; this is only for the warning the
+ * host sees before saving.
+ */
+export function describeEdit(event: Event, next: NewEvent) {
+  const changes: EventEdit = {};
+  for (const k of EDITABLE) {
+    if (next[k] !== event[k]) (changes as Record<string, unknown>)[k] = next[k];
+  }
+  const big: string[] = [];
+  if (next.start_date !== event.start_date || next.end_date !== event.end_date) big.push('the dates');
+  if (next.region !== event.region || next.route_key !== event.route_key) big.push('the route');
+  if (next.women_only !== event.women_only) big.push(next.women_only ? 'making it women only' : 'opening it to everyone');
+  if (next.budget_usd != null && next.budget_usd > (event.budget_usd ?? 0) * 1.1) big.push('the rough cost going up by more than 10%');
+  return { changes, big, changed: Object.keys(changes).length > 0 };
 }

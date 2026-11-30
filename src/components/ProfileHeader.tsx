@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { useHostCancellations } from '@/lib/api';
 import { EXPERIENCE, FITNESS } from '@/lib/catalog';
 import { countryName, flag } from '@/lib/countries';
 import type { Profile } from '@/lib/types';
@@ -10,6 +11,7 @@ import { Avatar, Badge, T } from './ui';
 
 export function ProfileHeader({ person, avatar, actions }: { person: Profile; avatar?: ReactNode; actions?: ReactNode }) {
   const joined = new Date(person.created_at).getFullYear();
+  const cancelled = useHostCancellations(person.id).data ?? 0;
   return (
     <View style={{ gap: space[4] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
@@ -32,6 +34,7 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
             {[
               person.multiday_treks === 1 ? '1 multi-day trek' : `${person.multiday_treks} multi-day treks`,
               person.max_altitude_m ? `highest ${person.max_altitude_m.toLocaleString('en-US')} m` : null,
+              cancelled ? (cancelled === 1 ? 'cancelled 1 trek as host' : `cancelled ${cancelled} treks as host`) : null,
             ]
               .filter(Boolean)
               .join(' · ')}
