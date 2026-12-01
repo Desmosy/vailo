@@ -15,9 +15,9 @@ export type SavedPlan = {
 };
 
 export const PACE_LABEL: Record<Pace, { label: string; tone: 'green' | 'neutral' | 'red'; blurb: string }> = {
-  relaxed: { label: 'Relaxed pace', tone: 'green', blurb: 'Short days and a gentle climb. Fine for people new to trekking.' },
+  relaxed: { label: 'Relaxed pace', tone: 'green', blurb: 'Short days, gentle climb. Fine for beginners.' },
   steady: { label: 'Steady pace', tone: 'neutral', blurb: 'Full days of walking. Best with some trekking behind you.' },
-  fast: { label: 'Fast pace', tone: 'red', blurb: 'Long days or a fast climb to altitude. For experienced trekkers who know how they handle height.' },
+  fast: { label: 'Fast pace', tone: 'red', blurb: 'Long days or a fast climb. For experienced trekkers only.' },
 };
 
 const RANK: Record<Experience, number> = { new: 0, some: 1, seasoned: 2 };

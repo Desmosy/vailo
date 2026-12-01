@@ -141,7 +141,7 @@ export function planDays(pack: PlanPack, nights: (string | null)[]): PlanResult 
     const ele = b?.ele ?? null;
     if (ele != null && ele > PACE_RULES.altitudeFloor && prevSleep != null) maxJump = Math.max(maxJump, ele - prevSleep);
     if (ele != null && ele > PACE_RULES.altitudeFloor && prevSleep != null && ele - prevSleep > PACE_RULES.maxGain) {
-      entry.warning = `Sleeps ${m(ele - prevSleep)} higher than the night before, at ${m(ele)}. Above ${m(PACE_RULES.altitudeFloor)} the advice is no more than about ${m(PACE_RULES.maxGain)} a night.`;
+      entry.warning = `Sleeps ${m(ele - prevSleep)} higher than the night before (${m(ele)}).`;
     }
     if (i < nights.length) prevSleep = ele ?? head?.ele ?? prevSleep;
     days.push(entry);

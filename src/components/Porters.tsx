@@ -2,6 +2,7 @@ import * as Linking from 'expo-linking';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { GuideLink } from '@/components/GuideLink';
 import { canAskForBeds } from '@/components/Stays';
 import { Button, Card, ErrorNote, Input, SectionTitle, T } from '@/components/ui';
 import { tripDays } from '@/lib/format';
@@ -29,13 +30,16 @@ export function PortersSection({ event, isHost, inGroup }: { event: Event; isHos
 
   return (
     <View style={{ gap: space[3] }}>
-      <SectionTitle sub="Porters carry the group's bags. They aren't in the group chat and don't take a place in the group.">Porters</SectionTitle>
+      <SectionTitle sub="They carry the group's bags. The group pays them directly.">Porters</SectionTitle>
       {latest ? <RequestCard event={event} r={latest} isHost={isHost} /> : null}
       {price ? (
-        <T v="small" tone="text2">
-          Guide price: about ${price.usd_per_day[0]} to ${price.usd_per_day[1]} a day for each porter, so ${price.usd_per_day[0] * days} to $
-          {price.usd_per_day[1] * days} each for {days} days. A porter carries up to about {price.carry_kg} kg. {price.note}
-        </T>
+        <View style={{ gap: 2 }}>
+          <T v="small" tone="text2">
+            About ${price.usd_per_day[0]}–{price.usd_per_day[1]} a day each (${price.usd_per_day[0] * days}–{price.usd_per_day[1] * days} for {days} days). Up to{' '}
+            {price.carry_kg} kg each.
+          </T>
+          <GuideLink to="porters" label="Prices, tips and paying" />
+        </View>
       ) : null}
       {isHost && !live ? (
         canAskForBeds(event) ? (
@@ -46,7 +50,7 @@ export function PortersSection({ event, isHost, inGroup }: { event: Event; isHos
           )
         ) : (
           <T v="small" tone="text2">
-            It is too late to ask through Vailo: the trek starts in under 5 days. Your guide or a teahouse can usually find porters.
+            Too late to ask through Vailo. Your guide or a teahouse can help.
           </T>
         )
       ) : null}
@@ -92,7 +96,7 @@ function RequestCard({ event, r, isHost }: { event: Event; r: PorterRequest; isH
         : null}
       {r.status === 'confirmed' ? (
         <T v="small" tone="text2">
-          Pay each porter directly at the end of the trek. Agree the daily rate with them on the first morning.
+          Agree the rate on day one; pay each porter at the end.
         </T>
       ) : null}
       {isHost && live ? (
@@ -117,7 +121,7 @@ function AskPorters({ event, onDone }: { event: Event; onDone: () => void }) {
   return (
     <View style={{ backgroundColor: t.pill, borderRadius: radius.md, padding: space[3], gap: space[2] }}>
       <T v="small" tone="text2">
-        We find porters for the trek&apos;s dates and send you their names and phone numbers. The group pays them directly; nothing is paid through Vailo.
+        We find them and send you their names and numbers.
       </T>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         <T v="label">Porters</T>

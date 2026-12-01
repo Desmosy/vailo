@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { GuideLink } from '@/components/GuideLink';
 import { ago } from '@/components/SafetySection';
 import { Badge, Button, Card, ErrorNote, Input, T } from '@/components/ui';
 import { useCheckIn, useCheckIns } from '@/lib/api';
@@ -65,7 +66,7 @@ export function TodayPanel({
           </T>
         ) : (
           <T v="small" tone="text2">
-            A day to get used to the height. A short walk up and back down helps.
+            A day to get used to the height.
           </T>
         )}
         {leg.warning ? (
@@ -73,6 +74,7 @@ export function TodayPanel({
             <T v="small" tone="red">
               {leg.warning}
             </T>
+            <GuideLink to="altitude" tone="red" />
           </View>
         ) : null}
       </View>
@@ -84,7 +86,7 @@ export function TodayPanel({
           {where ? (
             <T v="small" tone="text2">
               {where.offM >= 400
-                ? `You are ${where.label}. Head back to the trail before you rely on these numbers.`
+                ? `You are ${where.label}.`
                 : left?.outside
                   ? `You are ${where.label}, outside today's walk.`
                   : left?.arrived
@@ -172,7 +174,7 @@ export function TodayPanel({
             </View>
           ) : (
             <T v="small" tone="text2">
-              No teahouses listed here yet. Ask your guide or the last lodge.
+              No teahouses listed yet.
             </T>
           )}
         </View>
@@ -232,10 +234,10 @@ function TodayCheckIn({
       <T v="strong">Check in</T>
       <T v="small" tone="text2">
         {done
-          ? 'Done. Your group and your emergency contact can see it.'
+          ? 'Done. Your group and emergency contact can see it.'
           : mine
             ? `Your last check-in was ${ago(mine.created_at)}${mine.place ? `, ${mine.place}` : ''}.`
-            : 'Let your group and your emergency contact know you are OK.'}
+            : 'Tell your group and emergency contact you are OK.'}
       </T>
       <Input accessibilityLabel="Short note, optional" placeholder="Short note, optional" value={note} onChangeText={setNote} maxLength={200} />
       <Pressable

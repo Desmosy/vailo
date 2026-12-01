@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { GuideLink } from '@/components/GuideLink';
 import { canAskForBeds, NightStay } from '@/components/Stays';
 import { Badge, Button, Card, ErrorNote, SectionTitle, T } from '@/components/ui';
 import { EXPERIENCE } from '@/lib/catalog';
@@ -65,7 +66,7 @@ export function WhereWeSleep({
     if (!(isHost || isGuide) || !event.route_pack) return null;
     return (
       <View style={{ gap: space[3] }}>
-        <SectionTitle sub="Pick where the group sleeps each night. People can see how hard each day is before they ask to join.">Where we sleep</SectionTitle>
+        <SectionTitle sub="Where the group sleeps each night.">Where we sleep</SectionTitle>
         {isHost ? <Button label="Make the Trek Plan" onPress={() => router.push(`/plan/${event.id}`)} /> : null}
         {extras}
       </View>
@@ -94,10 +95,11 @@ export function WhereWeSleep({
                 {dayLine(d)}
               </T>
               {d.warning ? (
-                <View style={{ backgroundColor: t.redBg, borderRadius: radius.sm, padding: space[2], marginTop: 2 }}>
+                <View style={{ backgroundColor: t.redBg, borderRadius: radius.sm, padding: space[2], marginTop: 2, gap: 2 }}>
                   <T v="small" tone="red">
                     {d.warning}
                   </T>
+                  <GuideLink to="altitude" tone="red" />
                 </View>
               ) : null}
               {inGroup && event.route_pack && d.sleep && d.sleep.ele != null ? (
@@ -171,7 +173,7 @@ function SuggestionCard({ event, suggestion: x }: { event: Event; suggestion: Pl
         </T>
       )}
       <T v="small" tone="text3">
-        Nothing changes unless you accept it. Accepting opens it in the editor, so you can adjust it before saving.
+        Nothing changes unless you accept it.
       </T>
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
         <Button label="Look at it" size="sm" onPress={() => router.push(`/plan/${event.id}?suggestion=${x.id}`)} />
@@ -198,7 +200,7 @@ function GuideSide({ event, latest }: { event: Event; latest?: PlanSuggestion })
     <Card style={{ padding: space[4], gap: space[2] }}>
       <T v="strong">As the guide</T>
       <T v="small" tone="text2">
-        {status ?? `You know this route. Suggest where the group should sleep, and ${host} decides.`}
+        {status ?? `Suggest a plan; ${host} decides.`}
       </T>
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
         <Button
@@ -237,6 +239,7 @@ export function PaceSummary({ pace, reasons }: { pace: Pace; reasons: string[] }
           Why: {reasons.join('; ')}.
         </T>
       ) : null}
+      <GuideLink to="pace" label="How pace works" />
     </View>
   );
 }
@@ -275,10 +278,11 @@ export function PlanCheck({
           {d.warning ?? `${d.hours} h of walking, ${d.from} → ${d.to}.`}
         </T>
       ))}
+      <GuideLink to="altitude" />
       {below ? (
         <View style={{ backgroundColor: t.amberBg, borderRadius: radius.sm, padding: space[2] }}>
           <T v="small" tone="amber">
-            Your profile says {EXPERIENCE[experience!].toLowerCase()}. This pace is meant for {EXPERIENCE[PACE_LEVEL[pace]].toLowerCase()}. The host will see that.
+            Your profile: {EXPERIENCE[experience!].toLowerCase()}. This pace: {EXPERIENCE[PACE_LEVEL[pace]].toLowerCase()}. The host will see this.
           </T>
         </View>
       ) : null}
@@ -302,7 +306,7 @@ export function PlanCheck({
           {checked ? <T style={{ color: t.bg, fontSize: 13, lineHeight: 14 }}>✓</T> : null}
         </View>
         <T v="small" style={{ flex: 1 }}>
-          I have read the days above, I know how I handle long days and height, and I am fit for this pace.
+          I have read these days and I am fit for this pace.
         </T>
       </Pressable>
     </Card>

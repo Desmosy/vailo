@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { ChevronDown } from '@/components/Icon';
+import { GuideLink } from '@/components/GuideLink';
 import { Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
@@ -183,7 +184,7 @@ function Editor({
             r.kind === 'suggested'
               ? `Sent to ${hostName}. Nothing changes unless they accept it.`
               : r.kind === 'big'
-              ? 'Saved. This is a big change, so everyone going has been asked to reconfirm, and can drop out with no penalty.'
+              ? 'Saved. A big change: everyone going is asked to reconfirm.'
               : r.kind === 'small'
                 ? 'Saved. Everyone going has been told.'
                 : 'Saved.',
@@ -199,15 +200,15 @@ function Editor({
         <T v="h1">{guide ? 'suggest a trek plan' : 'trek plan'}</T>
         <T tone="text2">
           {guide
-            ? `Pick where you would have the group sleep each night. ${hostName} sees your plan next to theirs and decides. Nothing changes unless they accept it.`
-            : "Pick where the group sleeps each night. Each day's distance, climb and hours update as you go, and the pace is worked out from them. Everyone can see this plan on the trek page."}
+            ? `Pick where the group should sleep. ${hostName} decides.`
+            : 'Pick where the group sleeps each night. The pace is worked out for you.'}
         </T>
       </View>
       {suggestion ? (
         <View style={{ backgroundColor: t.pill, borderRadius: radius.md, padding: space[4], gap: 2 }}>
           <T v="strong">Starting from the guide&apos;s suggestion</T>
           <T v="small" tone="text2">
-            {suggestion.note ? `"${suggestion.note}" ` : ''}Change anything you like, then save. Saving accepts the suggestion and tells the guide.
+            {suggestion.note ? `"${suggestion.note}" ` : ''}Saving accepts it.
           </T>
         </View>
       ) : null}
@@ -228,9 +229,9 @@ function Editor({
           {wayChanged && !guide ? (
             <View style={{ backgroundColor: t.amberBg, borderRadius: radius.md, padding: space[3] }}>
               <T v="small" tone="amber">
-                A different way in changes where the group starts. Saving it is a big change: everyone going is asked to reconfirm, and can drop out with no
-                penalty. The nights below start from this way&apos;s suggested days.
+                A new way in is a big change. The nights below are this way&apos;s suggested days.
               </T>
+              <GuideLink to="changes" label="What a big change means" tone="amber" />
             </View>
           ) : null}
         </View>
@@ -313,15 +314,15 @@ function Editor({
             This is a {result.pace === 'fast' ? 'fast' : 'demanding'} plan
           </T>
           <T v="small" tone="text2">
-            People who join will see the pace and the risky days, and must confirm they have read them. Be honest about your own experience too: altitude
-            sickness can hit fit, experienced people.
+            Joiners must confirm they have read the risky days. Altitude sickness can hit experienced people too.
           </T>
+          <GuideLink to="altitude" />
           <Tick checked={ack} onChange={setAck} label="I understand this pace, and I have walked and slept at this height before." />
           {result.pace === 'fast' && minLevel === 'new' ? (
             <Tick
               checked={keepOpen}
               onChange={setKeepOpen}
-              label="Keep it open to people new to trekking. (Otherwise new trekkers can't ask to join a Fast plan.)"
+              label="Keep it open to people new to trekking"
             />
           ) : null}
         </Card>
@@ -333,9 +334,9 @@ function Editor({
             The trek gets {nights.length > savedCount ? 'longer' : 'shorter'}
           </T>
           <T v="small" tone="text2">
-            It now ends on {weekday(addDays(start, nights.length))} {shortDate(addDays(start, nights.length))}. Moving the dates is a big change: everyone going
-            is asked to reconfirm, and can drop out with no penalty.
+            Now ends {weekday(addDays(start, nights.length))} {shortDate(addDays(start, nights.length))}. New dates are a big change.
           </T>
+          <GuideLink to="changes" label="What a big change means" />
         </View>
       ) : null}
       {guide ? (

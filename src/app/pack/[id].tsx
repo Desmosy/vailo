@@ -380,8 +380,8 @@ function CheckNote({ pack }: { pack: RoutePack }) {
   const state = checkState(pack);
   const when = pack.checked_on_trail ? longDate(pack.checked_on_trail) : "";
   const by = pack.checked_by_guide
-    ? `reviewed by ${pack.checked_by_guide}, a licensed guide who works this route,`
-    : "reviewed by a licensed guide who works this route";
+    ? `reviewed by ${pack.checked_by_guide}, a licensed guide on this route`
+    : "reviewed by a licensed guide on this route";
   const tone = state === "checked" ? "green" : "amber";
   return (
     <View
@@ -401,10 +401,10 @@ function CheckNote({ pack }: { pack: RoutePack }) {
       </T>
       <T v="small" tone="text2">
         {state === "draft"
-          ? "Written from OpenStreetMap and public sources. Lodges open and close and phone numbers change, so check with your guide and ring ahead."
+          ? "From OpenStreetMap and public sources. Ring ahead."
           : state === "stale"
-            ? `It was ${by} and we rang the teahouses, but that was more than a season ago. Ring ahead before you rely on it.`
-            : `${by.charAt(0).toUpperCase()}${by.slice(1)} and we rang the teahouses. Each teahouse shows when we last spoke to it.`}
+            ? "Checked more than a season ago. Ring ahead."
+            : `${by.charAt(0).toUpperCase()}${by.slice(1)}; we rang the teahouses.`}
       </T>
     </View>
   );
@@ -965,8 +965,8 @@ function SaveOffline({ pack }: { pack: RoutePack }) {
       />
       <T v="small" tone="text2">
         {state === "saved"
-          ? "The map, trail and places work with no signal, and your phone shows where you are."
-          : "Do this before you leave Pokhara, on wifi. It takes a few megabytes."}
+          ? "Works with no signal."
+          : "Do this on wifi before you leave."}
       </T>
       {error ? (
         <T v="small" tone="red">

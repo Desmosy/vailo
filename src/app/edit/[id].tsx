@@ -74,8 +74,8 @@ function ChangeNote({ big, others }: { big: string[]; others: number }) {
       </T>
       <T v="small" tone="text2">
         {big.length
-          ? `Changing ${big.join(', ')} asks ${people} in the group to reconfirm. Anyone who drops out because of it has no penalty.`
-          : `We let ${people} in the group know what changed. Raising the minimum level only applies to new requests.`}
+          ? `Changing ${big.join(', ')} asks ${people} to reconfirm.`
+          : `We let ${people} know what changed.`}
       </T>
     </View>
   );
@@ -95,8 +95,7 @@ function PlanLengthNote({ event, start, end }: { event: Event; start: string; en
         Change the length in the Trek Plan
       </T>
       <T v="small" tone="text2">
-        This trek has a Trek Plan for {was} nights. Moving the start date keeps the plan, but to make the trek longer or shorter, add or drop nights in the
-        Trek Plan so every night has a place to sleep.
+        The plan has {was} nights. Add or drop nights in the Trek Plan instead.
       </T>
       <Button label="Open the Trek Plan" size="sm" variant="secondary" onPress={() => router.push(`/plan/${event.id}`)} />
     </View>

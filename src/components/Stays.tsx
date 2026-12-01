@@ -70,12 +70,12 @@ function StayLine({ request: r }: { request: StayRequest }) {
   const bg = r.status === 'confirmed' ? t.greenBg : r.status === 'declined' ? t.redBg : t.pill;
   const text =
     r.status === 'confirmed'
-      ? `Beds confirmed at ${r.teahouse_name} for ${r.beds}. Each person pays the teahouse.`
+      ? `${r.beds} beds confirmed at ${r.teahouse_name}`
       : r.status === 'asked'
-        ? `Asked ${r.teahouse_name} for ${r.beds} beds. We are ringing them.`
+        ? `Asked ${r.teahouse_name} for ${r.beds} beds`
         : r.status === 'declined'
           ? `${r.teahouse_name} can't take the group${r.reason ? `: ${r.reason}` : '.'}`
-          : `The request to ${r.teahouse_name} was cancelled. ${r.reason ?? ''}`;
+          : `${r.teahouse_name}: cancelled. ${r.reason ?? ''}`;
   return (
     <View style={{ backgroundColor: bg, borderRadius: radius.sm, paddingVertical: 6, paddingHorizontal: space[2], alignSelf: 'flex-start' }}>
       <T v="small" tone={tone}>
@@ -112,7 +112,7 @@ function AskForm({
   return (
     <View style={{ backgroundColor: bg, borderRadius: radius.md, padding: space[3], gap: space[2] }}>
       <T v="small" tone="text2">
-        Pick a teahouse. We ring it and tell you what it says. Each person pays the teahouse when you get there; nothing is paid through Vailo.
+        Pick a teahouse. We ring it; everyone pays there.
       </T>
       <View style={{ gap: space[1] }}>
         {open.map((h) => {
