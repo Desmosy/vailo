@@ -16,6 +16,11 @@ export const SIZES: Record<CardSize, { width: number; height: number }> = {
   og: { width: 1200, height: 630 },
 };
 
+// "8 days · Fast pace": the Pace sits with the length, so nobody joins a
+// fast plan thinking it's a stroll.
+const daysLine = (d: CardData) =>
+  `${d.days === 1 ? 'Day hike' : `${d.days} days`}${d.pace ? ` · ${d.pace[0].toUpperCase()}${d.pace.slice(1)} pace` : ''}`;
+
 export type CardData = {
   id: string;
   title: string;
@@ -30,6 +35,8 @@ export type CardData = {
   member: boolean;
   /** Staff switched on a Route Pack for this trek. */
   routePack: boolean;
+  /** The Trek Plan's Pace, when the Host has made one. */
+  pace: 'relaxed' | 'steady' | 'fast' | null;
   photo: string | null;
   link: string;
 };
@@ -154,7 +161,7 @@ function story(d: CardData): Node {
         'div',
         { flexDirection: 'column', alignItems: 'flex-end', paddingBottom: 10 },
         h('div', { fontSize: 40, fontWeight: 700 }, d.when),
-        h('div', { fontSize: 30, fontWeight: 500, opacity: 0.8, marginTop: 4 }, d.days === 1 ? 'Day hike' : `${d.days} days`),
+        h('div', { fontSize: 30, fontWeight: 500, opacity: 0.8, marginTop: 4 }, daysLine(d)),
       ),
     ),
     // Push the rest to the bottom of the safe area.
@@ -216,7 +223,7 @@ function preview(d: CardData): Node {
           'div',
           { flexDirection: 'column', alignItems: 'flex-end', paddingBottom: 6 },
           h('div', { fontSize: 30, fontWeight: 700 }, d.when),
-          h('div', { fontSize: 22, opacity: 0.8, marginTop: 2 }, `${d.days === 1 ? 'Day hike' : `${d.days} days`}${d.womenOnly ? ' · Women only' : ''}`),
+          h('div', { fontSize: 22, opacity: 0.8, marginTop: 2 }, `${daysLine(d)}${d.womenOnly ? ' · Women only' : ''}`),
         ),
       ),
       h(

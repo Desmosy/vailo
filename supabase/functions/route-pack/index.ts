@@ -8,15 +8,23 @@
 //       What anyone may see: the outline of the days, how many teahouses and
 //       checkpoints, and the warnings. Safety is never behind a paywall.
 //
+//   POST /route-pack  { event, nights, acknowledge?, keep_min_level? }
+//       The Host saves the Trek Plan. The numbers and the Pace are worked out
+//       here from the pack (../_shared/trekPlan.ts), never taken from the app.
+//       A Fast or warned plan needs `acknowledge`; without it the answer is 409
+//       with what needs acknowledging.
+//
 // The packs are files in ./packs, one per Route key.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.86.0';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.86.0';
+
+import { harderThan, planDays, stopsOf, type PlanPack } from '../_shared/trekPlan.ts';
 
 const PACKS = ['abc'];
 const cors = {
   'access-control-allow-origin': '*',
   'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info',
-  'access-control-allow-methods': 'GET, OPTIONS',
+  'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
@@ -32,11 +40,6 @@ async function pack(route: string) {
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
-  if (req.method !== 'GET') return json({ error: 'Use GET' }, 405);
-
-  const url = new URL(req.url);
-  const eventId = url.searchParams.get('event') ?? '';
-  if (!/^[a-z0-9-]{3,40}$/.test(eventId)) return json({ error: 'Unknown trek' }, 404);
 
   // Act as the caller, so the database decides what they may see.
   const auth = req.headers.get('authorization');
@@ -44,6 +47,20 @@ Deno.serve(async (req) => {
     auth: { persistSession: false },
     global: auth ? { headers: { authorization: auth } } : undefined,
   });
+
+  if (req.method === 'POST') {
+    try {
+      return await savePlan(req, db);
+    } catch (e) {
+      console.error(e);
+      return json({ error: (e as { message?: string }).message ?? 'Something went wrong' }, 400);
+    }
+  }
+  if (req.method !== 'GET') return json({ error: 'Use GET or POST' }, 405);
+
+  const url = new URL(req.url);
+  const eventId = url.searchParams.get('event') ?? '';
+  if (!/^[a-z0-9-]{3,40}$/.test(eventId)) return json({ error: 'Unknown trek' }, 404);
 
   try {
     const { data: event } = await db.from('events').select('id, route_key, route_pack').eq('id', eventId).maybeSingle();
@@ -80,3 +97,64 @@ Deno.serve(async (req) => {
     return json({ error: 'Something went wrong' }, 500);
   }
 });
+
+type SaveBody = { event?: string; nights?: (string | null)[]; acknowledge?: boolean; keep_min_level?: boolean };
+
+async function savePlan(req: Request, db: SupabaseClient) {
+  const body = (await req.json().catch(() => ({}))) as SaveBody;
+  // The database checks the caller's token and says who they are.
+  const { data: me } = await db.rpc('whoami');
+  if (!me) return json({ error: 'Sign in first' }, 401);
+  if (!body.event || !/^[a-z0-9-]{3,40}$/.test(body.event)) return json({ error: 'Unknown trek' }, 404);
+
+  const { data: e } = await db
+    .from('events')
+    .select('id, host_id, route_key, route_pack, start_date, end_date, plan_days')
+    .eq('id', body.event)
+    .maybeSingle();
+  if (!e) return json({ error: 'Unknown trek' }, 404);
+  if (e.host_id !== me) return json({ error: 'Only the host can change the Trek Plan' }, 403);
+  if (!e.route_pack || !e.route_key || !PACKS.includes(e.route_key)) {
+    return json({ error: 'A Trek Plan needs a Route Pack on this trek' }, 400);
+  }
+
+  const p = (await pack(e.route_key)) as unknown as PlanPack;
+  const stops = new Map(stopsOf(p).map((s) => [s.id, s]));
+  // The plan may add or drop nights: that moves the end date, which
+  // save_trek_plan() treats as a Big change.
+  const nights = body.nights ?? [];
+  if (!Array.isArray(nights) || nights.length < 1 || nights.length > 30) {
+    return json({ error: 'A Trek Plan has between 1 and 30 nights.' }, 400);
+  }
+  if (nights.some((n) => n !== null && !stops.has(n))) return json({ error: 'Unknown stop in the plan' }, 400);
+
+  const result = planDays(p, nights);
+  if ((result.pace === 'fast' || result.warnings > 0) && !body.acknowledge) {
+    return json(
+      { needs_acknowledgement: true, pace: result.pace, reasons: result.reasons, days: result.days.filter((d) => d.warning || d.hours > 7) },
+      409,
+    );
+  }
+
+  const old = (e.plan_days as { metrics?: Parameters<typeof harderThan>[0] } | null)?.metrics ?? null;
+  const harder = harderThan(old, result);
+  const metrics = { pace: result.pace, warnings: result.warnings, topSleep: result.topSleep, longestHours: result.longestHours, maxJump: result.maxJump };
+
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const { data, error } = await admin.rpc('save_trek_plan', {
+    p_event: e.id,
+    p_host: me,
+    p_nights: nights.map((id, i) => {
+      const s = id ? stops.get(id) : null;
+      return { night: i + 1, stop_id: id, stop_name: s ? s.name : (p.off_trail ?? 'Off the trail'), stop_ele: s?.ele ?? null };
+    }),
+    p_days: { days: result.days, metrics },
+    p_pace: result.pace,
+    p_reasons: result.reasons,
+    p_warnings: result.warnings,
+    p_harder: harder,
+    p_raise_min_level: !body.keep_min_level,
+  });
+  if (error) return json({ error: error.message }, 400);
+  return json({ ...(data as object), pace: result.pace, reasons: result.reasons, harder });
+}

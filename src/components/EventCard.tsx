@@ -1,3 +1,4 @@
+import { PaceBadge } from '@/components/TrekPlan';
 import { Link } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
@@ -65,9 +66,10 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
               {s.going.length} going{spots ? ` · ${spots.toLowerCase()}` : ''}
             </T>
           </View>
-          {mine || event.women_only ? (
+          {mine || event.women_only || event.pace ? (
             <View style={{ marginTop: 4, flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
               {mine}
+              <PaceBadge pace={event.pace} />
               {event.women_only ? <Badge label="Women only" tone="accent" /> : null}
             </View>
           ) : null}

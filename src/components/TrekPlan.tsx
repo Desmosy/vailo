@@ -1,0 +1,175 @@
+import { router } from 'expo-router';
+import { Pressable, View } from 'react-native';
+
+import { Badge, Button, Card, SectionTitle, T } from '@/components/ui';
+import { EXPERIENCE } from '@/lib/catalog';
+import { addDays, weekday } from '@/lib/format';
+import { PACE_LABEL, PACE_LEVEL, type Pace, type PlanDay } from '@/lib/trekPlan';
+import type { Event, Experience } from '@/lib/types';
+import { radius, space, useTheme } from '@/theme';
+
+/** Relaxed (green), Steady (grey), Fast (red). Shown everywhere the trek appears. */
+export function PaceBadge({ pace }: { pace: Pace | null | undefined }) {
+  if (!pace) return null;
+  return <Badge label={PACE_LABEL[pace].label} tone={PACE_LABEL[pace].tone} />;
+}
+
+const fmt = (n: number) => n.toLocaleString('en-US');
+
+/** One day of a plan in a line: "5.9 km · up 930 m · down 280 m · about 4 h". */
+export function dayLine(d: PlanDay) {
+  if (d.kind === 'rest') return `Rest day in ${d.to}, to get used to the height`;
+  if (d.kind === 'travel') return d.from === d.to ? `Spare day in ${d.to}` : `${d.from} → ${d.to}, ${d.via ?? 'by road'}`;
+  const parts = [`${d.km} km`, `up ${fmt(d.up_m)} m`, `down ${fmt(d.down_m)} m`, `about ${d.hours} h`];
+  return `${parts.join(' · ')}${d.via ? ` (${d.via})` : ''}`;
+}
+
+/**
+ * The Trek Plan on the trek page, for everyone: where the group sleeps each
+ * night, how hard each day is, and the Pace with its reasons. The map and the
+ * teahouses stay in the Route Pack.
+ */
+export function WhereWeSleep({ event, isHost }: { event: Event; isHost: boolean }) {
+  const t = useTheme();
+  const plan = event.plan_days;
+  if (!plan) {
+    if (!isHost || !event.route_pack) return null;
+    return (
+      <View>
+        <SectionTitle sub="Pick where the group sleeps each night. People can see how hard each day is before they ask to join.">Where we sleep</SectionTitle>
+        <Button label="Make the Trek Plan" onPress={() => router.push(`/plan/${event.id}`)} />
+      </View>
+    );
+  }
+  const pace = event.pace ?? plan.metrics.pace;
+  return (
+    <View style={{ gap: space[3] }}>
+      <SectionTitle>Where we sleep</SectionTitle>
+      <PaceSummary pace={pace} reasons={event.plan_reasons ?? []} />
+      <View style={{ gap: space[2] }}>
+        {plan.days.map((d) => (
+          <View key={d.day} style={{ flexDirection: 'row', gap: space[3] }}>
+            <View style={{ width: 52 }}>
+              <T v="label">Day {d.day}</T>
+              <T v="micro" tone="text3">
+                {weekday(addDays(event.start_date, d.day - 1))}
+              </T>
+            </View>
+            <View style={{ flex: 1, gap: 2, paddingBottom: space[2], borderBottomWidth: 1, borderBottomColor: t.border }}>
+              <T v="strong">
+                {d.sleep ? `Sleep at ${d.sleep.name}` : `Back to ${d.to}`}
+                {d.sleep?.ele ? <T tone="text2">{` · ${fmt(d.sleep.ele)} m`}</T> : null}
+              </T>
+              <T v="small" tone="text2">
+                {dayLine(d)}
+              </T>
+              {d.warning ? (
+                <View style={{ backgroundColor: t.redBg, borderRadius: radius.sm, padding: space[2], marginTop: 2 }}>
+                  <T v="small" tone="red">
+                    {d.warning}
+                  </T>
+                </View>
+              ) : null}
+            </View>
+          </View>
+        ))}
+      </View>
+      {isHost ? <Button label="Change the Trek Plan" variant="secondary" onPress={() => router.push(`/plan/${event.id}`)} /> : null}
+    </View>
+  );
+}
+
+export function PaceSummary({ pace, reasons }: { pace: Pace; reasons: string[] }) {
+  const t = useTheme();
+  const tone = PACE_LABEL[pace].tone;
+  const bg = tone === 'red' ? t.redBg : tone === 'green' ? t.greenBg : t.pill;
+  return (
+    <View style={{ backgroundColor: bg, borderRadius: radius.md, padding: space[4], gap: space[1] }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+        <PaceBadge pace={pace} />
+        <T v="small" tone="text2">
+          For {EXPERIENCE[PACE_LEVEL[pace]].toLowerCase()}
+          {PACE_LEVEL[pace] === 'new' ? ' and up' : ''}
+        </T>
+      </View>
+      <T v="strong" tone={tone === 'red' ? 'red' : 'text'}>
+        {PACE_LABEL[pace].blurb}
+      </T>
+      {reasons.length ? (
+        <T v="small" tone="text2">
+          Why: {reasons.join('; ')}.
+        </T>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * Before asking to join a Fast or warned plan: the risky days spelled out and
+ * a tick to say you've read them. The server refuses the request without it.
+ */
+export function PlanCheck({
+  event,
+  experience,
+  checked,
+  onChange,
+}: {
+  event: Event;
+  experience: Experience | null | undefined;
+  checked: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const t = useTheme();
+  const pace = event.pace;
+  if (!pace || !event.plan_days || (pace !== 'fast' && event.plan_warnings === 0)) return null;
+  const risky = event.plan_days.days.filter((d) => d.warning || d.hours > 7);
+  const below = experience && PACE_LEVEL[pace] !== 'new' && rank(experience) < rank(PACE_LEVEL[pace]);
+  return (
+    <Card style={{ padding: space[4], gap: space[2], borderColor: t.red, borderWidth: 1.5 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <PaceBadge pace={pace} />
+        <T v="strong">Read this before you ask</T>
+      </View>
+      {risky.map((d) => (
+        <T key={d.day} v="small" tone="text2">
+          <T v="small" tone="text">
+            Day {d.day}:{' '}
+          </T>
+          {d.warning ?? `${d.hours} h of walking, ${d.from} → ${d.to}.`}
+        </T>
+      ))}
+      {below ? (
+        <View style={{ backgroundColor: t.amberBg, borderRadius: radius.sm, padding: space[2] }}>
+          <T v="small" tone="amber">
+            Your profile says {EXPERIENCE[experience!].toLowerCase()}. This pace is meant for {EXPERIENCE[PACE_LEVEL[pace]].toLowerCase()}. The host will see that.
+          </T>
+        </View>
+      ) : null}
+      <Pressable
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked }}
+        onPress={() => onChange(!checked)}
+        style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start', paddingTop: space[1] }}>
+        <View
+          style={{
+            width: 20,
+            height: 20,
+            borderRadius: 5,
+            borderWidth: 1.5,
+            borderColor: t.text,
+            backgroundColor: checked ? t.text : 'transparent',
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginTop: 1,
+          }}>
+          {checked ? <T style={{ color: t.bg, fontSize: 13, lineHeight: 14 }}>✓</T> : null}
+        </View>
+        <T v="small" style={{ flex: 1 }}>
+          I have read the days above, I know how I handle long days and height, and I am fit for this pace.
+        </T>
+      </Pressable>
+    </Card>
+  );
+}
+
+const rank = (e: Experience) => ({ new: 0, some: 1, seasoned: 2 })[e];

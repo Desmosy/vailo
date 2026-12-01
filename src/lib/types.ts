@@ -146,6 +146,12 @@ export type Event = {
   route_key: string | null;
   /** Staff switched on the Route Pack trial for this Event. */
   route_pack: boolean;
+  /** The Trek Plan's Pace and numbers, worked out by the server. Null: no plan. */
+  pace: 'relaxed' | 'steady' | 'fast' | null;
+  plan_days: import('./trekPlan').SavedPlan | null;
+  plan_reasons: string[] | null;
+  plan_warnings: number;
+  plan_updated_at: string | null;
   status: 'open' | 'cancelled';
   created_at: string;
   cancelled_at: string | null;
