@@ -114,6 +114,9 @@ export type RoutePack = {
   checked_on_trail: string | null;
   /** The reviewing Guide, only if they agreed to be named. */
   checked_by_guide?: string | null;
+  /** The way in this copy follows, and the ways the Route offers (Variants). */
+  way?: { id: string | null; name: string; summary?: string };
+  ways?: { id: string | null; name: string; summary?: string }[];
   summary: string;
   getting_there: string;
   /** [west, south, east, north] */
@@ -174,13 +177,19 @@ export function useRoutePackPreview(eventId: string, enabled: boolean) {
  * The whole pack, for people going. Falls back to the copy on the device when
  * there is no signal, and refreshes that copy whenever it loads.
  */
-export function useRoutePack(eventId: string, enabled: boolean) {
+/**
+ * The pack along the Event's way in. `way` asks for another way instead
+ * ('main' or a Variant id), for the Trek Plan editor; that copy isn't saved
+ * for offline use.
+ */
+export function useRoutePack(eventId: string, enabled: boolean, way?: string) {
   return useQuery({
-    queryKey: ['route-pack', eventId],
+    queryKey: ['route-pack', eventId, way ?? null],
     enabled,
     staleTime: 10 * 60_000,
     retry: (n, e) => !REFUSED.includes((e as { status?: number }).status ?? 0) && n < 1,
     queryFn: async () => {
+      if (way) return { pack: await get<RoutePack>(`event=${encodeURIComponent(eventId)}&variant=${encodeURIComponent(way)}`), offline: false };
       try {
         const pack = await get<RoutePack>(`event=${encodeURIComponent(eventId)}`);
         AsyncStorage.setItem(cacheKey(eventId), JSON.stringify(pack)).catch(() => {});
@@ -289,7 +298,7 @@ export function pointAt(pack: RoutePack, km: number): [number, number] | null {
 // Staff: Teahouses, Stops and the Checked review (ADR 0003)
 // ---------------------------------------------------------------------------
 
-export type StaffStop = { route_key: string; id: string; name: string; ele: number | null; km: number };
+export type StaffStop = { route_key: string; id: string; name: string; ele: number | null; km: number; /** Null: the main way. */ variant: string | null };
 export type StaffTeahouse = {
   id: string;
   route_key: string;
@@ -315,7 +324,7 @@ export function useStaffRoute(route: string, enabled: boolean) {
     enabled,
     queryFn: async () => {
       const [stops, teahouses, check] = await Promise.all([
-        supabase.from('route_stops').select('route_key, id, name, ele, km').eq('route_key', route).order('km'),
+        supabase.from('route_stops').select('route_key, id, name, ele, km, variant').eq('route_key', route).order('variant', { nullsFirst: true }).order('km'),
         supabase
           .from('teahouses')
           .select('id, route_key, stop_id, name, km, phone, note, season, shower, charging, wifi, beds, confirmed_at, updated_at')

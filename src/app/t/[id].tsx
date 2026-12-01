@@ -116,7 +116,7 @@ export default function EventPage() {
           <T v="lead">{t.description}</T>
         </View>
       ) : null}
-      <WhereWeSleep event={t} isHost={s.isHost} />
+      <WhereWeSleep event={t} isHost={s.isHost} isGuide={s.guideInChat} />
       {route && route.stops.length > 1 ? (
         <View>
           <SectionTitle sub={`From ${metres(route.stops[0][1])} up to ${metres(route.max_altitude_m)}`}>Altitude along the way</SectionTitle>

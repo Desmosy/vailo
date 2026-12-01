@@ -148,6 +148,7 @@ function StopGroup({ route, stop, teahouses, showAdd }: { route: string; stop: S
   return (
     <View style={{ gap: space[2] }}>
       <T v="eyebrow" tone="text3">
+        {stop.variant ? `Way in through ${stop.variant} · ` : ''}
         {stop.name}
         {stop.ele ? ` · ${stop.ele.toLocaleString('en-US')} m` : ''} · {teahouses.length} teahouse{teahouses.length === 1 ? '' : 's'}
       </T>

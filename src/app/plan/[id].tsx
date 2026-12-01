@@ -7,40 +7,71 @@ import { Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { dayLine, PaceSummary } from '@/components/TrekPlan';
-import { Button, Card, Empty, ErrorNote, Loading, T } from '@/components/ui';
+import { Button, Card, Chip, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
 import { useEvent } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { eventState } from '@/lib/event';
 import { addDays, shortDate, weekday } from '@/lib/format';
 import { useRoutePack } from '@/lib/routePack';
-import { planDays, stopsOf, suggestedNights, useEventNights, useSavePlan, type PlanPack } from '@/lib/trekPlan';
+import { planDays, stopsOf, suggestedNights, useEventNights, usePlanSuggestions, useSavePlan, type PlanPack, type PlanSuggestion } from '@/lib/trekPlan';
 import { radius, space, useTheme } from '@/theme';
 
 const OFF = '__off';
 
-/** The Host's Trek Plan: where the group sleeps each night, with each day's numbers as they choose. */
+/**
+ * The Trek Plan: where the group sleeps each night, with each day's numbers
+ * as they choose. The Host saves it; the trek's Guide sends it to the Host as
+ * a suggestion. `?suggestion=<id>` opens a Guide's suggestion for the Host.
+ */
 export default function PlanEditor() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, suggestion: suggestionId } = useLocalSearchParams<{ id: string; suggestion?: string }>();
   const { userId, ready } = useAuth();
   const event = useEvent(id);
-  const pack = useRoutePack(id, ready && !!userId);
+  const role = event.data && userId ? (event.data.host_id === userId ? 'host' : eventState(event.data, userId).guideInChat ? 'guide' : null) : null;
+  const suggestions = usePlanSuggestions(id, role === 'host' && !!suggestionId);
+  const from = suggestionId ? suggestions.data?.find((x) => String(x.id) === suggestionId && x.status === 'pending') : undefined;
+  // The way in being planned: the trek's own (or the suggestion's) until changed here.
+  const [picked, setPicked] = useState<string | null>(null);
+  const savedWay = event.data?.route_variant ?? 'main';
+  const way = picked ?? (from ? (from.variant ?? 'main') : savedWay);
+  const pack = useRoutePack(id, ready && !!userId && !!event.data, way);
   const nights = useEventNights(id);
 
   let body;
-  if (!ready || event.isLoading || pack.isLoading || nights.isLoading) body = <Loading />;
-  else if (!event.data || event.data.host_id !== userId)
-    body = <Empty title="Only the host can change this" body="The Trek Plan is set by the host of the trek." action={<Button label="Back" onPress={() => router.back()} />} />;
+  if (!ready || event.isLoading || (!!event.data && pack.isLoading) || nights.isLoading || suggestions.isLoading) body = <Loading />;
+  else if (!event.data || !role)
+    body = (
+      <Empty
+        title="Only the host can change this"
+        body="The Trek Plan is set by the host of the trek. The trek's guide can suggest changes."
+        action={<Button label="Back" onPress={() => router.back()} />}
+      />
+    );
   else if (!pack.data)
     body = <Empty title="This trek has no Route Pack" body="A Trek Plan needs the Route Pack, which the Vailo team switches on." action={<Button label="Back" onPress={() => router.back()} />} />;
   else {
     const count = Math.round((Date.parse(event.data.end_date) - Date.parse(event.data.start_date)) / 86400000);
     const saved = (nights.data ?? []).map((n) => n.stop_id);
+    const sameWay = way === savedWay;
+    const fromHere = !!from && way === (from.variant ?? 'main');
     body = (
       <Editor
+        // A different way in has different Stops: start it afresh.
+        key={way}
         eventId={id}
+        role={role}
+        hostName={event.data.host?.name.split(' ')[0] ?? 'the host'}
+        suggestion={fromHere ? from : undefined}
+        way={way}
+        ways={pack.data.pack.ways ?? []}
+        onWay={setPicked}
+        wayChanged={!sameWay && saved.length > 0}
         start={event.data.start_date}
         minLevel={event.data.min_level}
         pack={{ ...(pack.data.pack as unknown as PlanPack) }}
-        initial={saved.length === count ? saved : suggestedNights(pack.data.pack as unknown as PlanPack, count)}
+        initial={
+          fromHere ? from!.nights : sameWay && saved.length === count ? saved : suggestedNights(pack.data.pack as unknown as PlanPack, count)
+        }
         savedCount={count}
         hasPlan={saved.length > 0}
       />
@@ -58,6 +89,13 @@ export default function PlanEditor() {
 
 function Editor({
   eventId,
+  role,
+  hostName,
+  suggestion,
+  way,
+  ways,
+  onWay,
+  wayChanged,
   start,
   minLevel,
   pack,
@@ -66,6 +104,17 @@ function Editor({
   savedCount,
 }: {
   eventId: string;
+  /** The Host saves; the Guide suggests. */
+  role: 'host' | 'guide';
+  hostName: string;
+  /** The Guide suggestion this was opened from. */
+  suggestion?: PlanSuggestion;
+  /** 'main' or a Variant id. */
+  way: string;
+  ways: { id: string | null; name: string; summary?: string }[];
+  onWay: (way: string) => void;
+  /** The Host picked a different way in from the saved plan's. */
+  wayChanged: boolean;
   start: string;
   minLevel: string;
   pack: PlanPack;
@@ -80,7 +129,9 @@ function Editor({
   const [keepOpen, setKeepOpen] = useState(false);
   const [askAck, setAskAck] = useState(false);
   const [done, setDone] = useState<string | null>(null);
+  const [note, setNote] = useState('');
   const save = useSavePlan(eventId);
+  const guide = role === 'guide';
   const result = useMemo(() => planDays(pack, nights), [pack, nights]);
   const offName = pack.off_trail ?? 'Off the trail';
   const options = useMemo(
@@ -119,7 +170,9 @@ function Editor({
   const submit = () => {
     setDone(null);
     save.mutate(
-      { nights, acknowledge: ack, keepMinLevel: keepOpen },
+      guide
+        ? { nights, variant: way === 'main' ? null : way, suggest: true, note: note.trim() }
+        : { nights, acknowledge: ack, keepMinLevel: keepOpen, variant: way === 'main' ? null : way, suggestion: suggestion?.id },
       {
         onSuccess: (r) => {
           if (r.needs_acknowledgement) {
@@ -127,7 +180,9 @@ function Editor({
             return;
           }
           setDone(
-            r.kind === 'big'
+            r.kind === 'suggested'
+              ? `Sent to ${hostName}. Nothing changes unless they accept it.`
+              : r.kind === 'big'
               ? 'Saved. This is a big change, so everyone going has been asked to reconfirm, and can drop out with no penalty.'
               : r.kind === 'small'
                 ? 'Saved. Everyone going has been told.'
@@ -141,12 +196,45 @@ function Editor({
   return (
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[1] }}>
-        <T v="h1">trek plan</T>
+        <T v="h1">{guide ? 'suggest a trek plan' : 'trek plan'}</T>
         <T tone="text2">
-          Pick where the group sleeps each night. Each day&apos;s distance, climb and hours update as you go, and the pace is worked out from them. Everyone
-          can see this plan on the trek page.
+          {guide
+            ? `Pick where you would have the group sleep each night. ${hostName} sees your plan next to theirs and decides. Nothing changes unless they accept it.`
+            : "Pick where the group sleeps each night. Each day's distance, climb and hours update as you go, and the pace is worked out from them. Everyone can see this plan on the trek page."}
         </T>
       </View>
+      {suggestion ? (
+        <View style={{ backgroundColor: t.pill, borderRadius: radius.md, padding: space[4], gap: 2 }}>
+          <T v="strong">Starting from the guide&apos;s suggestion</T>
+          <T v="small" tone="text2">
+            {suggestion.note ? `"${suggestion.note}" ` : ''}Change anything you like, then save. Saving accepts the suggestion and tells the guide.
+          </T>
+        </View>
+      ) : null}
+
+      {ways.length > 1 ? (
+        <View style={{ gap: space[2] }}>
+          <T v="label">Way in</T>
+          <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+            {ways.map((w) => (
+              <Chip key={w.id ?? 'main'} label={w.name} selected={(w.id ?? 'main') === way} onPress={() => onWay(w.id ?? 'main')} />
+            ))}
+          </View>
+          {ways.find((w) => (w.id ?? 'main') === way)?.summary ? (
+            <T v="small" tone="text2">
+              {ways.find((w) => (w.id ?? 'main') === way)?.summary}
+            </T>
+          ) : null}
+          {wayChanged && !guide ? (
+            <View style={{ backgroundColor: t.amberBg, borderRadius: radius.md, padding: space[3] }}>
+              <T v="small" tone="amber">
+                A different way in changes where the group starts. Saving it is a big change: everyone going is asked to reconfirm, and can drop out with no
+                penalty. The nights below start from this way&apos;s suggested days.
+              </T>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
 
       <PaceSummary pace={result.pace} reasons={result.reasons} />
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', alignItems: 'center' }}>
@@ -219,7 +307,7 @@ function Editor({
         ))}
       </View>
 
-      {askAck && needsAck ? (
+      {askAck && needsAck && !guide ? (
         <Card style={{ padding: space[4], gap: space[3], borderColor: t.red, borderWidth: 1.5 }}>
           <T v="strong" tone="red">
             This is a {result.pace === 'fast' ? 'fast' : 'demanding'} plan
@@ -239,7 +327,7 @@ function Editor({
         </Card>
       ) : null}
 
-      {lengthChanged ? (
+      {lengthChanged && !guide ? (
         <View style={{ backgroundColor: t.amberBg, borderRadius: radius.md, padding: space[4], gap: 2 }}>
           <T v="strong" tone="amber">
             The trek gets {nights.length > savedCount ? 'longer' : 'shorter'}
@@ -250,6 +338,16 @@ function Editor({
           </T>
         </View>
       ) : null}
+      {guide ? (
+        <Input
+          accessibilityLabel={`A note for ${hostName}`}
+          placeholder={`A note for ${hostName}: why this plan? (optional)`}
+          value={note}
+          onChangeText={setNote}
+          maxLength={500}
+          multiline
+        />
+      ) : null}
       <ErrorNote message={save.error?.message} />
       {done ? (
         <View style={{ backgroundColor: t.greenBg, borderRadius: radius.md, padding: space[4], gap: space[2] }}>
@@ -258,11 +356,11 @@ function Editor({
         </View>
       ) : null}
       <Button
-        label={hasPlan ? 'Save the plan' : 'Save and show it on the trek'}
+        label={guide ? `Send to ${hostName}` : suggestion ? 'Accept and save the plan' : hasPlan ? 'Save the plan' : 'Save and show it on the trek'}
         size="lg"
         full
         loading={save.isPending}
-        disabled={askAck && needsAck && !ack}
+        disabled={!guide && askAck && needsAck && !ack}
         onPress={submit}
       />
     </View>

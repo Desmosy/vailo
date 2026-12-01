@@ -181,3 +181,123 @@ export function suggestedNights(pack: PlanPack, nightCount: number): (string | n
 
 /** The Experience level a Pace calls for. */
 export const PACE_LEVEL: Record<Pace, 'new' | 'some' | 'seasoned'> = { relaxed: 'new', steady: 'some', fast: 'seasoned' };
+
+// ---------------------------------------------------------------------------
+// Variants: another way along part of a Route
+// ---------------------------------------------------------------------------
+
+type Pt = { id: string; kind: string; name: string; km: number; ele?: number; lng?: number; lat?: number };
+
+/** A Variant in a pack file. Its Stops and Teahouses come from the database into `places`. */
+export type VariantData = {
+  id: string;
+  name: string;
+  short?: string;
+  summary: string;
+  getting_there?: string;
+  /** The main way's Stop where the Variant joins it. */
+  joins: string;
+  line: [number, number][];
+  /** [km from the Variant's start, metres, lng, lat]. */
+  profile: number[][];
+  places: Pt[];
+  /** Suggested days along the Variant and then the main way, by Stop name. */
+  stages: { day: number; from: string; to: string; note: string; warning?: string }[];
+  warnings?: { id: string; place?: string }[];
+};
+
+type PackLike = {
+  name: string;
+  summary: string;
+  getting_there?: string;
+  bounds: [number, number, number, number];
+  line: [number, number][];
+  profile: number[][];
+  places: Pt[];
+  stages: unknown[];
+  warnings: { id: string; place?: string }[];
+  variants?: VariantData[];
+};
+
+/** Which ways in a pack offers, for choosing one. */
+export type WayIn = { id: string | null; name: string; summary?: string };
+
+export function waysIn(pack: { variants?: VariantData[]; places: Pt[] }): WayIn[] {
+  const head = stopsOf(pack as PlanPack)[0];
+  return [
+    { id: null, name: head ? `From ${head.name}` : 'The main way' },
+    ...(pack.variants ?? []).map((v) => ({ id: v.id, name: v.name, summary: v.summary })),
+  ];
+}
+
+const r1 = (n: number) => Math.round(n * 10) / 10;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The pack along one way: the Variant from its start to where it joins, then
+ * the main way from there on, with kilometres counted from the Variant's
+ * start. Everything that reads a pack (the map, the Trek Plan, Today) works
+ * on the result unchanged. With no Variant, the main way. Either way the
+ * heavy Variant data is left out and `variants` lists only the ways in.
+ */
+export function alongWay<P extends PackLike>(pack: P, variantId: string | null | undefined): P & { way: WayIn; ways: WayIn[] } {
+  const ways = waysIn(pack);
+  const v = variantId ? pack.variants?.find((x) => x.id === variantId) : undefined;
+  const lite = (pack.variants ?? []).map(({ id, name, short, summary }) => ({ id, name, short, summary }));
+  if (!v) return { ...pack, variants: lite as unknown as VariantData[], way: ways[0], ways };
+
+  const join = pack.places.find((p) => p.kind === 'village' && p.id === v.joins);
+  if (!join) throw new Error(`Variant ${v.id} joins an unknown Stop`);
+  const length = v.profile[v.profile.length - 1][0];
+  const shift = length - join.km;
+
+  // From the join on, plus the join's own Teahouses (some sit just before it on the main trail).
+  const main = pack.places
+    .filter((p) => p.km >= join.km - 0.05 || (p as Pt & { near?: string }).near === join.name)
+    .map((p) => ({ ...p, km: r1(Math.max(p.km, join.km) + shift) }));
+  const keep = new Set([...v.places, ...main].map((p) => p.id));
+  const places = [...v.places.filter((p) => p.id !== join.id), ...main];
+  const profile = [...v.profile.slice(0, -1), ...pack.profile.filter((p) => p[0] >= join.km).map((p) => [r2(p[0] + shift), ...p.slice(1)])];
+
+  // The main line from the point nearest the join onwards.
+  let from = 0;
+  let best = Infinity;
+  pack.line.forEach(([x, y], i) => {
+    const d = (x - (join.lng ?? 0)) ** 2 + (y - (join.lat ?? 0)) ** 2;
+    if (d < best) {
+      best = d;
+      from = i;
+    }
+  });
+  const line = [...v.line, ...pack.line.slice(from)];
+  const xs = line.map((p) => p[0]);
+  const ys = line.map((p) => p[1]);
+  const bounds: [number, number, number, number] = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+
+  const byName = new Map(places.filter((p) => p.kind === 'village').map((p) => [p.name, p]));
+  const shaped = { profile, places, stages: [] } as unknown as PlanPack;
+  const stages = v.stages.map((s) => {
+    const a = byName.get(s.from);
+    const b = byName.get(s.to);
+    if (!a || !b) throw new Error(`Variant ${v.id} day ${s.day} names an unknown Stop`);
+    const km = r1(Math.abs(b.km - a.km));
+    const { up, down } = climb(shaped, a.km, b.km);
+    const h = walkHours(km, up, down);
+    return { ...s, km, up_m: up, down_m: down, hours: [h, h + 1], sleep_m: b.ele ?? 0, km_from: a.km, km_to: b.km };
+  });
+
+  return {
+    ...pack,
+    summary: v.summary,
+    getting_there: v.getting_there ?? pack.getting_there,
+    bounds,
+    line,
+    profile,
+    places,
+    stages,
+    warnings: [...(v.warnings ?? []), ...pack.warnings.filter((w) => !w.place || keep.has(w.place))],
+    variants: lite as unknown as VariantData[],
+    way: ways.find((w) => w.id === v.id)!,
+    ways,
+  };
+}

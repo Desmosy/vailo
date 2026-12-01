@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
-import { Badge, Button, Card, SectionTitle, T } from '@/components/ui';
+import { Badge, Button, Card, ErrorNote, SectionTitle, T } from '@/components/ui';
 import { EXPERIENCE } from '@/lib/catalog';
 import { addDays, weekday } from '@/lib/format';
-import { PACE_LABEL, PACE_LEVEL, type Pace, type PlanDay } from '@/lib/trekPlan';
+import { PACE_LABEL, PACE_LEVEL, useCloseSuggestion, usePlanSuggestions, type Pace, type PlanDay, type PlanSuggestion } from '@/lib/trekPlan';
 import type { Event, Experience } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
@@ -29,15 +29,24 @@ export function dayLine(d: PlanDay) {
  * night, how hard each day is, and the Pace with its reasons. The map and the
  * teahouses stay in the Route Pack.
  */
-export function WhereWeSleep({ event, isHost }: { event: Event; isHost: boolean }) {
+export function WhereWeSleep({ event, isHost, isGuide = false }: { event: Event; isHost: boolean; isGuide?: boolean }) {
   const t = useTheme();
   const plan = event.plan_days;
+  const suggestions = usePlanSuggestions(event.id, (isHost || isGuide) && !!event.route_pack);
+  const pending = (suggestions.data ?? []).filter((x) => x.status === 'pending');
+  const extras = (
+    <>
+      {isHost ? pending.map((x) => <SuggestionCard key={x.id} event={event} suggestion={x} />) : null}
+      {isGuide && event.route_pack ? <GuideSide event={event} latest={suggestions.data?.[0]} /> : null}
+    </>
+  );
   if (!plan) {
-    if (!isHost || !event.route_pack) return null;
+    if (!(isHost || isGuide) || !event.route_pack) return null;
     return (
-      <View>
+      <View style={{ gap: space[3] }}>
         <SectionTitle sub="Pick where the group sleeps each night. People can see how hard each day is before they ask to join.">Where we sleep</SectionTitle>
-        <Button label="Make the Trek Plan" onPress={() => router.push(`/plan/${event.id}`)} />
+        {isHost ? <Button label="Make the Trek Plan" onPress={() => router.push(`/plan/${event.id}`)} /> : null}
+        {extras}
       </View>
     );
   }
@@ -75,7 +84,103 @@ export function WhereWeSleep({ event, isHost }: { event: Event; isHost: boolean 
         ))}
       </View>
       {isHost ? <Button label="Change the Trek Plan" variant="secondary" onPress={() => router.push(`/plan/${event.id}`)} /> : null}
+      {extras}
     </View>
+  );
+}
+
+/** What a suggestion changes, night by night, in words. */
+function changesOf(event: Event, x: PlanSuggestion) {
+  const now = event.plan_days?.days ?? [];
+  const next = x.plan.days;
+  const out: string[] = [];
+  if ((event.route_variant ?? null) !== (x.variant ?? null)) out.push(`Way in: ${x.plan.way.replace(/^From /, 'from ')}`);
+  const nights = Math.max(now.length, next.length) - 1;
+  for (let i = 0; i < nights; i++) {
+    const a = now[i]?.sleep?.name;
+    const b = next[i]?.sleep?.name;
+    if (a !== b) out.push(`Night ${i + 1}: ${b ?? 'no night'}${a ? ` instead of ${a}` : ''}`);
+  }
+  if (now.length && next.length !== now.length) out.push(`${next.length} days instead of ${now.length}`);
+  return out;
+}
+
+/** The Host's view of a Guide's waiting suggestion. */
+function SuggestionCard({ event, suggestion: x }: { event: Event; suggestion: PlanSuggestion }) {
+  const t = useTheme();
+  const close = useCloseSuggestion(event.id);
+  const who = event.guide_assignment?.guide?.name.split(' ')[0] ?? 'Your guide';
+  const changes = changesOf(event, x);
+  return (
+    <Card style={{ padding: space[4], gap: space[2], borderColor: t.blue, borderWidth: 1.5 }}>
+      <T v="strong">{who} suggests a different plan</T>
+      {x.note ? <T v="small">&ldquo;{x.note}&rdquo;</T> : null}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+        {event.pace ? <PaceBadge pace={event.pace} /> : null}
+        {event.pace ? <T v="small" tone="text2">→</T> : null}
+        <PaceBadge pace={x.pace} />
+      </View>
+      {changes.length ? (
+        <View style={{ gap: 2 }}>
+          {changes.slice(0, 6).map((c) => (
+            <T key={c} v="small" tone="text2">
+              {c}
+            </T>
+          ))}
+          {changes.length > 6 ? (
+            <T v="small" tone="text3">
+              and {changes.length - 6} more
+            </T>
+          ) : null}
+        </View>
+      ) : (
+        <T v="small" tone="text2">
+          Same nights as your plan.
+        </T>
+      )}
+      <T v="small" tone="text3">
+        Nothing changes unless you accept it. Accepting opens it in the editor, so you can adjust it before saving.
+      </T>
+      <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+        <Button label="Look at it" size="sm" onPress={() => router.push(`/plan/${event.id}?suggestion=${x.id}`)} />
+        <Button label="Decline" size="sm" variant="secondary" loading={close.isPending} onPress={() => close.mutate({ id: x.id, as: 'host' })} />
+      </View>
+      <ErrorNote message={close.error?.message} />
+    </Card>
+  );
+}
+
+/** The Guide's side: suggest a change, and what happened to the last one. */
+function GuideSide({ event, latest }: { event: Event; latest?: PlanSuggestion }) {
+  const close = useCloseSuggestion(event.id);
+  const host = event.host?.name.split(' ')[0] ?? 'The host';
+  const status =
+    latest?.status === 'pending'
+      ? `Your suggestion is waiting for ${host}.`
+      : latest?.status === 'accepted'
+        ? `${host} accepted your last suggestion.`
+        : latest?.status === 'declined'
+          ? `${host} kept their plan last time.`
+          : null;
+  return (
+    <Card style={{ padding: space[4], gap: space[2] }}>
+      <T v="strong">As the guide</T>
+      <T v="small" tone="text2">
+        {status ?? `You know this route. Suggest where the group should sleep, and ${host} decides.`}
+      </T>
+      <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+        <Button
+          label={latest?.status === 'pending' ? 'Change my suggestion' : 'Suggest a change'}
+          size="sm"
+          variant="secondary"
+          onPress={() => router.push(`/plan/${event.id}`)}
+        />
+        {latest?.status === 'pending' ? (
+          <Button label="Withdraw it" size="sm" variant="secondary" loading={close.isPending} onPress={() => close.mutate({ id: latest.id, as: 'guide' })} />
+        ) : null}
+      </View>
+      <ErrorNote message={close.error?.message} />
+    </Card>
   );
 }
 

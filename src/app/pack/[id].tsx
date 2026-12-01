@@ -284,7 +284,7 @@ function PhonePack({ pack, offline, eventTitle, dates, region, event }: PackProp
                     ? "No connection: showing the copy saved on this device. "
                     : ""}
                   {eventTitle
-                    ? `For ${eventTitle}${dates ? `, ${dates}` : ""}.`
+                    ? `For ${eventTitle}${dates ? `, ${dates}` : ""}.${pack.way?.id ? ` Way in: ${pack.way.name.replace(/^From /, "from ")}.` : ""}`
                     : pack.summary}
                 </T>
               )}
@@ -346,6 +346,11 @@ function Intro({
           <T tone="text2">
             For {eventTitle}
             {dates ? `, ${dates}` : ""}
+          </T>
+        ) : null}
+        {pack.way?.id ? (
+          <T v="small" tone="text2">
+            Way in: {pack.way.name.replace(/^From /, "from ")}
           </T>
         ) : null}
       </View>

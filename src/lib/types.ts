@@ -151,6 +151,8 @@ export type Event = {
   plan_days: import('./trekPlan').SavedPlan | null;
   plan_reasons: string[] | null;
   plan_warnings: number;
+  /** The Variant the group takes, or null for the main way. */
+  route_variant?: string | null;
   plan_updated_at: string | null;
   status: 'open' | 'cancelled';
   created_at: string;
@@ -220,6 +222,8 @@ export type NotificationKind =
   | 'cancelled'
   | 'member_left'
   | 'place_free'
+  | 'plan_suggested'
+  | 'suggestion_decided'
   | 'request_new'
   | 'request_approved'
   | 'request_declined';
