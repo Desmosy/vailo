@@ -10,6 +10,7 @@ import { posterInk } from "@/components/Poster";
 import { PullUpSheet } from "@/components/PullUpSheet";
 import { RouteMap } from "@/components/RouteMap";
 import { Warnings } from "@/components/RoutePackSection";
+import { TodayPanel } from "@/components/Today";
 import { TopBar } from "@/components/TopBar";
 import {
   Badge,
@@ -39,10 +40,11 @@ import {
   offlineState,
   saveOffline,
 } from "@/lib/routePackOffline";
-import type { Region } from "@/lib/types";
+import { trekDay } from "@/lib/today";
+import type { Event, Region } from "@/lib/types";
 import { radius, space, useTheme, useWide } from "@/theme";
 
-type Tab = "days" | "places" | "warnings" | "info";
+type Tab = "today" | "days" | "places" | "warnings" | "info";
 
 /** A Route Pack: the map and everything written about the Route, for the people going. */
 export default function RoutePackScreen() {
@@ -66,6 +68,7 @@ export default function RoutePackScreen() {
         ? rangeLabel(event.data.start_date, event.data.end_date)
         : null,
       region: (event.data?.region ?? "other") as Region,
+      event: event.data ?? undefined,
     };
     return (
       <View style={{ flex: 1 }}>
@@ -134,6 +137,8 @@ type PackProps = {
   eventTitle?: string;
   dates: string | null;
   region: Region;
+  /** For Today, while the trek is on. */
+  event?: Event;
 };
 
 /** What the map, chart and lists share: the selection, the chart cursor, the colour. */
@@ -171,7 +176,7 @@ function usePackState(pack: RoutePack, region: Region) {
   };
 }
 
-function WidePack({ pack, offline, eventTitle, dates, region }: PackProps) {
+function WidePack({ pack, offline, eventTitle, dates, region, event }: PackProps) {
   const s = usePackState(pack, region);
   return (
     <View style={{ gap: space[5] }}>
@@ -215,6 +220,8 @@ function WidePack({ pack, offline, eventTitle, dates, region }: PackProps) {
             color={s.color}
             selected={s.selected}
             setSelected={s.setSelected}
+            event={event}
+            onHere={s.setCursorKm}
           />
         </View>
       </View>
@@ -223,7 +230,7 @@ function WidePack({ pack, offline, eventTitle, dates, region }: PackProps) {
 }
 
 /** Phones: the map fills the screen and everything else lives in a sheet you pull up. */
-function PhonePack({ pack, offline, eventTitle, dates, region }: PackProps) {
+function PhonePack({ pack, offline, eventTitle, dates, region, event }: PackProps) {
   const t = useTheme();
   const s = usePackState(pack, region);
   const [h, setH] = useState(0);
@@ -301,6 +308,8 @@ function PhonePack({ pack, offline, eventTitle, dates, region }: PackProps) {
             color={s.color}
             selected={s.selected}
             setSelected={s.setSelected}
+            event={event}
+            onHere={s.setCursorKm}
           />
         </PullUpSheet>
       ) : null}
@@ -377,13 +386,19 @@ function Lists({
   color,
   selected,
   setSelected,
+  event,
+  onHere,
 }: {
   pack: RoutePack;
   color: string;
   selected: string | null;
   setSelected: (id: string | null) => void;
+  event?: Event;
+  onHere: (km: number | null) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("days");
+  // While the trek is on, Today comes first.
+  const day = event ? trekDay(event) : null;
+  const [tab, setTab] = useState<Tab>(day ? "today" : "days");
   const villageId = (name: string) =>
     pack.places.find((p) => p.kind === "village" && p.name === name)?.id ??
     null;
@@ -391,6 +406,7 @@ function Lists({
     <View style={{ gap: space[4] }}>
       <Segmented<Tab>
         options={[
+          ...(day ? [{ value: "today" as const, label: "Today" }] : []),
           { value: "days", label: "Days" },
           { value: "places", label: "Places" },
           { value: "warnings", label: "Take care" },
@@ -399,6 +415,15 @@ function Lists({
         value={tab}
         onChange={setTab}
       />
+      {tab === "today" && day && event ? (
+        <TodayPanel
+          pack={pack}
+          event={event}
+          day={day}
+          onPick={(pid) => setSelected(pid)}
+          onHere={onHere}
+        />
+      ) : null}
       {tab === "days" ? (
         <Days
           pack={pack}

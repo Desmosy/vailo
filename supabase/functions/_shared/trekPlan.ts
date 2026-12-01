@@ -59,9 +59,13 @@ export type PlanResult = {
 export const stopsOf = (pack: PlanPack) => pack.places.filter((p) => p.kind === 'village').sort((a, b) => a.km - b.km);
 
 const round5 = (h: number) => Math.round(h * 2) / 2;
+
+/** Rough walking time: 4 km an hour, plus an hour per 400 m up and 800 m down. */
+export const walkHours = (km: number, up: number, down: number) => Math.max(1, round5(km / 4 + up / 400 + down / 800));
 const m = (n: number) => `${Math.round(n).toLocaleString('en-US')} m`;
 
-function climb(pack: PlanPack, fromKm: number, toKm: number) {
+/** Metres up and down between two points on the trail, in walking order. */
+export function climb(pack: PlanPack, fromKm: number, toKm: number) {
   const pts = pack.profile.filter((p) => p[0] >= Math.min(fromKm, toKm) - 0.05 && p[0] <= Math.max(fromKm, toKm) + 0.05);
   if (fromKm > toKm) pts.reverse();
   let up = 0;
@@ -120,7 +124,7 @@ export function planDays(pack: PlanPack, nights: (string | null)[]): PlanResult 
     }
     const km = fromKm == null || toKm == null ? 0 : Math.round(Math.abs(toKm - fromKm) * 10) / 10;
     const { up, down } = fromKm == null || toKm == null ? { up: 0, down: 0 } : climb(pack, fromKm, toKm);
-    const hours = km ? Math.max(1, round5(km / 4 + up / 400 + down / 800)) : 0;
+    const hours = km ? walkHours(km, up, down) : 0;
     const entry: PlanDay = {
       day,
       kind,

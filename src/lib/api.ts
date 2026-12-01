@@ -790,8 +790,14 @@ export function useCheckIns(eventId: string, enabled: boolean) {
 export function useCheckIn(eventId: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { note: string; group: boolean }) =>
-      unwrap(await supabase.rpc(v.group ? 'check_in_group' : 'check_in', { p_event: eventId, p_note: v.note })),
+    mutationFn: async (v: { note: string; group: boolean; here?: { lat: number; lng: number; accuracy: number | null; place: string | null } | null }) =>
+      unwrap(
+        await supabase.rpc(v.group ? 'check_in_group' : 'check_in', {
+          p_event: eventId,
+          p_note: v.note,
+          ...(v.here ? { p_lat: v.here.lat, p_lng: v.here.lng, p_accuracy: v.here.accuracy, p_place: v.here.place } : {}),
+        }),
+      ),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['check-ins', eventId] }),
   });
 }

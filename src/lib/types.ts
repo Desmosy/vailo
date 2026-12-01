@@ -317,6 +317,11 @@ export type CheckIn = {
   by_role: 'self' | 'host' | 'guide';
   note: string;
   created_at: string;
+  lat: number | null;
+  lng: number | null;
+  accuracy_m: number | null;
+  /** "near Deurali, 3,200 m", worked out from the Route Pack. */
+  place: string | null;
 };
 
 /** What the status link shows an Emergency Contact. */
@@ -328,7 +333,7 @@ export type StatusView = {
   start_point: string;
   region: Region;
   status: 'open' | 'cancelled';
-  check_ins: { at: string; by_role: CheckIn['by_role']; by_name: string | null; note: string }[];
+  check_ins: { at: string; by_role: CheckIn['by_role']; by_name: string | null; note: string; place: string | null; lat: number | null; lng: number | null; accuracy_m: number | null }[];
 };
 
 export type MedicalInfo = { user_id: string; notes: string; hide_from_host: boolean; updated_at: string };

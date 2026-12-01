@@ -109,7 +109,7 @@ function CheckIns({ event }: { event: Event }) {
                   </T>{' '}
                   <T v="small" tone="text2">
                     {c
-                      ? `${ago(c.created_at)}, ${clock(c.created_at)} · ${c.by_role === 'self' ? 'themselves' : `by the ${c.by_role}`}${c.note ? ` · ${c.note}` : ''}`
+                      ? `${ago(c.created_at)}, ${clock(c.created_at)} · ${c.by_role === 'self' ? 'themselves' : `by the ${c.by_role}`}${c.place ? ` · ${c.place}` : ''}${c.note ? ` · ${c.note}` : ''}`
                       : 'no check-in yet'}
                   </T>
                 </T>

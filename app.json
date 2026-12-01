@@ -53,7 +53,13 @@
       "expo-font",
       "expo-asset",
       "expo-sharing",
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Vailo uses your location on the trail to show where you are on the Route Pack map and to add it to your check-ins."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { useLocalSearchParams } from 'expo-router';
 import { View } from 'react-native';
 
@@ -65,6 +66,21 @@ export default function StatusPage() {
                     <T v="small" tone="text2">
                       {new Date(c.at).toDateString()} at {clock(c.at)} · {v.first_name} {byLine(c)}
                     </T>
+                    {c.place ? (
+                      <T v="small" tone="text">
+                        Where: {c.place}
+                      </T>
+                    ) : null}
+                    {c.lat != null && c.lng != null ? (
+                      <T
+                        v="small"
+                        tone="accent"
+                        accessibilityRole="link"
+                        onPress={() => Linking.openURL(`https://www.openstreetmap.org/?mlat=${c.lat}&mlon=${c.lng}#map=15/${c.lat}/${c.lng}`)}>
+                        {c.lat.toFixed(5)}, {c.lng.toFixed(5)}
+                        {c.accuracy_m ? ` (within about ${c.accuracy_m} m)` : ''} · open the map
+                      </T>
+                    ) : null}
                     {c.note ? <T v="small">{c.note}</T> : null}
                   </Card>
                 ))}
