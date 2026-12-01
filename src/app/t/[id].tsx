@@ -10,6 +10,7 @@ import { EmergencyContactPrompt, VerifyNote } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
+import { RoutePackSection } from '@/components/RoutePackSection';
 import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
@@ -124,6 +125,7 @@ export default function EventPage() {
         <SectionTitle>Before you go</SectionTitle>
         <BeforeYouGo event={t} route={route} />
       </View>
+      <RoutePackSection event={t} />
       <Going event={t} members={s.going} spotsLeft={s.spotsLeft} isHost={s.isHost} />
       <SafetySection event={t} />
       <AfterTrek event={t} />

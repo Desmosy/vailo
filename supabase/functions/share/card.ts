@@ -28,6 +28,8 @@ export type CardData = {
   spotsLeft: number | null;
   closed: boolean;
   member: boolean;
+  /** Staff switched on a Route Pack for this trek. */
+  routePack: boolean;
   photo: string | null;
   link: string;
 };
@@ -133,7 +135,7 @@ function story(d: CardData): Node {
         'div',
         { paddingTop: 18, paddingBottom: 4, paddingLeft: 6, paddingRight: 6, justifyContent: 'space-between', alignItems: 'center', color: INK_DARK, fontSize: 30, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase' },
         h('div', {}, REGION_NAME[d.region] ?? 'Nepal'),
-        h('div', {}, d.womenOnly ? 'Women only' : d.days === 1 ? 'Day hike' : `${d.days} days`),
+        h('div', {}, d.routePack ? 'Route Pack included' : d.womenOnly ? 'Women only' : d.days === 1 ? 'Day hike' : `${d.days} days`),
       ),
     ),
     // The trek's name.

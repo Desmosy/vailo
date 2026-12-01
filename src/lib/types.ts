@@ -144,6 +144,8 @@ export type Event = {
   cover_url: string | null;
   cover_seed: number;
   route_key: string | null;
+  /** Staff switched on the Route Pack trial for this Event. */
+  route_pack: boolean;
   status: 'open' | 'cancelled';
   created_at: string;
   cancelled_at: string | null;
