@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 import { addDays, parseDay, today, tripDays } from './format';
-import type { Difficulty, Region, Trek } from './types';
+import type { Difficulty, Region, Event } from './types';
 
 export type When = 'any' | 'week' | 'next' | 'month' | 'later';
 export type Length = 'any' | 'day' | 'short' | 'long';
@@ -56,7 +56,7 @@ export const LENGTH: { value: Length; label: string }[] = [
   { value: 'long', label: '6 days or more' },
 ];
 
-export function matches(t: Trek, f: Filters, regionName: string) {
+export function matches(t: Event, f: Filters, regionName: string) {
   const q = f.q.trim().toLowerCase();
   if (q && ![t.title, t.start_point, regionName, t.host.name, t.description].some((s) => s.toLowerCase().includes(q))) return false;
   if (f.region !== 'all' && t.region !== f.region) return false;
@@ -68,7 +68,7 @@ export function matches(t: Trek, f: Filters, regionName: string) {
   if (f.length === 'long' && days < 6) return false;
 
   const now = today();
-  // A trek that has already started still counts as "this week".
+  // An event that has already started still counts as "this week".
   const start = t.start_date < now ? now : t.start_date;
   const until = (n: number) => parseDay(start) <= parseDay(addDays(now, n));
   if (f.when === 'week' && !until(7)) return false;

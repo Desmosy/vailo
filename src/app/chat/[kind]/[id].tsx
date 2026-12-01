@@ -11,13 +11,13 @@ import {
   useDirectMessages,
   useProfile,
   useSendDirectMessage,
-  useSendTrekMessage,
-  useTrek,
-  useTrekMessages,
-} from '@/lib/api';
+  useSendEventMessage,
+  useEvent,
+  useEventMessages, useBlocked } from '@/lib/api';
+import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
-import { trekState } from '@/lib/trek';
+import { eventState } from '@/lib/event';
 import { HEADER, space, useTheme, useWide } from '@/theme';
 
 export default function ChatScreen() {
@@ -29,20 +29,22 @@ export default function ChatScreen() {
   }, [ready, userId]);
 
   if (!userId) return <Loading />;
-  return kind === 'dm' ? <DirectChat me={userId} other={id} /> : <GroupChat me={userId} trekId={id} />;
+  return kind === 'dm' ? <DirectChat me={userId} other={id} /> : <GroupChat me={userId} eventId={id} />;
 }
 
-function GroupChat({ me, trekId }: { me: string; trekId: string }) {
+function GroupChat({ me, eventId }: { me: string; eventId: string }) {
   const t = useTheme();
   const wide = useWide();
-  const trek = useTrek(trekId);
-  const member = trek.data ? trekState(trek.data, me).isGoing : false;
-  const messages = useTrekMessages(trekId, 'group', member);
-  const send = useSendTrekMessage(trekId, 'group', me);
+  const event = useEvent(eventId);
+  const state = event.data ? eventState(event.data, me) : null;
+  // People going, and a verified guide assigned to the trek.
+  const member = !!state && (state.isGoing || state.guideInChat);
+  const messages = useEventMessages(eventId, 'group', member);
+  const send = useSendEventMessage(eventId, 'group', me);
 
-  if (trek.isLoading) return <Loading />;
+  if (event.isLoading) return <Loading />;
 
-  if (!trek.data || !member) {
+  if (!event.data || !member) {
     return (
       <View style={{ flex: 1 }}>
         <TopBar back title="Group chat" />
@@ -50,19 +52,19 @@ function GroupChat({ me, trekId }: { me: string; trekId: string }) {
           <Empty
             title="This chat is for the group"
             body="Join the trek first. Once you are in, the chat opens up."
-            action={<Button label="View the trek" onPress={() => router.replace(`/t/${trekId}`)} />}
+            action={<Button label="View the trek" onPress={() => router.replace(`/t/${eventId}`)} />}
           />
         </Page>
       </View>
     );
   }
 
-  const going = trekState(trek.data, me).going;
+  const going = eventState(event.data, me).going;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: wide ? HEADER : 0 }}>
       <TopBar back title="Group chat" />
-      <Link href={`/t/${trekId}`} asChild>
+      <Link href={`/t/${eventId}`} asChild>
         <Pressable
           accessibilityRole="link"
           style={{
@@ -74,13 +76,13 @@ function GroupChat({ me, trekId }: { me: string; trekId: string }) {
             borderBottomWidth: 1,
             borderBottomColor: t.border,
           }}>
-          <Cover region={trek.data.region} seed={trek.data.cover_seed} url={trek.data.cover_url} radius={10} aspect={1} style={{ width: 44 }} />
+          <Cover region={event.data.region} seed={event.data.cover_seed} url={event.data.cover_url} radius={10} aspect={1} style={{ width: 44 }} />
           <View style={{ flex: 1 }}>
             <T v="label" numberOfLines={1}>
-              {trek.data.title}
+              {event.data.title}
             </T>
             <T v="small" tone="text2">
-              {compactRange(trek.data.start_date, trek.data.end_date)} · {going.length} in the group
+              {compactRange(event.data.start_date, event.data.end_date)} · {going.length} in the group
             </T>
           </View>
         </Pressable>
@@ -101,10 +103,13 @@ function GroupChat({ me, trekId }: { me: string; trekId: string }) {
 
 function DirectChat({ me, other }: { me: string; other: string }) {
   const t = useTheme();
+  const { verified } = useAuth();
   const wide = useWide();
   const person = useProfile(other);
   const messages = useDirectMessages(me, other);
   const send = useSendDirectMessage(me, other);
+  const blocks = useBlocked(me);
+  const iBlocked = !!blocks.data?.has(other);
 
   if (person.isLoading) return <Loading />;
 
@@ -152,6 +157,13 @@ function DirectChat({ me, other }: { me: string; other: string }) {
         sending={send.isPending}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}
+        blocked={
+          iBlocked ? (
+            <T tone="text2">You blocked {person.data.name.split(' ')[0]}. Unblock them from their profile to send a message.</T>
+          ) : verified ? undefined : (
+            <VerifyNote what="send direct messages" />
+          )
+        }
       />
     </View>
   );

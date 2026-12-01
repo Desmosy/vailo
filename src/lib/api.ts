@@ -1,12 +1,38 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { today } from './format';
 import { supabase } from './supabase';
-import type { InboxRow, Message, NewTrek, Profile, Trek } from './types';
+import type {
+  Event,
+  EventEdit,
+  Guide,
+  GuideOffer,
+  InboxRow,
+  Message,
+  NewEvent,
+  Notification,
+  Profile,
+  ProfilePrivate,
+  Review,
+  Sanction,
+  Strike,
+  StatusView,
+  TrekRecord,
+  CheckIn,
+  MedicalInfo,
+} from './types';
 
-const TREK_SELECT =
-  '*, host:profiles!host_id(*), memberships(user_id, status, note, created_at, profile:profiles(*))';
+const EVENT_SELECT =
+  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
+
+/**
+ * supabase.channel(name) returns the existing channel when the name is already in use, and adding
+ * listeners to a subscribed channel throws. A screen can be mounted twice (the same trek page twice
+ * in the stack), so each hook instance gets its own topic.
+ */
+let channelSeq = 0;
+const uniqueTopic = (name: string) => `${name}:${++channelSeq}`;
 
 function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -14,17 +40,17 @@ function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | 
 }
 
 // ---------------------------------------------------------------------------
-// treks
+// events
 // ---------------------------------------------------------------------------
 
-export function useTreks() {
+export function useEvents() {
   return useQuery({
-    queryKey: ['treks'],
+    queryKey: ['events'],
     queryFn: async () =>
-      unwrap<Trek[]>(
+      unwrap<Event[]>(
         await supabase
-          .from('treks')
-          .select(TREK_SELECT)
+          .from('events')
+          .select(EVENT_SELECT)
           .eq('status', 'open')
           .gte('end_date', today())
           .order('start_date')
@@ -33,107 +59,201 @@ export function useTreks() {
   });
 }
 
-export function useTrek(id: string) {
+export function useEvent(id: string) {
   return useQuery({
-    queryKey: ['trek', id],
+    queryKey: ['event', id],
     queryFn: async () =>
-      unwrap<Trek | null>(await supabase.from('treks').select(TREK_SELECT).eq('id', id).maybeSingle()),
+      unwrap<Event | null>(await supabase.from('events').select(EVENT_SELECT).eq('id', id).maybeSingle()),
   });
 }
 
-/** Treks the signed-in person hosts, has joined or has asked to join. */
-export function useMyTreks(userId: string | null) {
+/** Events the signed-in person hosts, has joined, has asked to join or is waitlisted on. */
+export function useMyEvents(userId: string | null) {
   return useQuery({
-    queryKey: ['my-treks', userId],
+    queryKey: ['my-events', userId],
     enabled: !!userId,
     queryFn: async () => {
-      const rows = unwrap<{ status: string; trek: Trek }[]>(
-        await supabase
-          .from('memberships')
-          .select(`status, trek:treks(${TREK_SELECT})`)
+      const [members, requests] = await Promise.all([
+        supabase.from('memberships').select(`event:events(${EVENT_SELECT})`).eq('user_id', userId!).eq('status', 'going'),
+        supabase
+          .from('join_requests')
+          .select(`event:events(${EVENT_SELECT})`)
           .eq('user_id', userId!)
-          .in('status', ['going', 'pending']),
-      );
-      return rows
-        .filter((r) => r.trek)
-        .map((r) => r.trek)
-        .sort((a, b) => a.start_date.localeCompare(b.start_date));
+          .in('status', ['pending', 'waitlisted']),
+      ]);
+      const rows = [...unwrap<{ event: Event | null }[]>(members), ...unwrap<{ event: Event | null }[]>(requests)];
+      const byId = new Map<string, Event>();
+      for (const r of rows) if (r.event) byId.set(r.event.id, r.event);
+      return [...byId.values()].sort((a, b) => a.start_date.localeCompare(b.start_date));
     },
   });
 }
 
-export function useHostedTreks(userId: string) {
+export function useHostedEvents(userId: string) {
   return useQuery({
     queryKey: ['hosted', userId],
     queryFn: async () =>
-      unwrap<Trek[]>(
-        await supabase.from('treks').select(TREK_SELECT).eq('host_id', userId).order('start_date', { ascending: false }),
+      unwrap<Event[]>(
+        await supabase.from('events').select(EVENT_SELECT).eq('host_id', userId).order('start_date', { ascending: false }),
       ),
   });
 }
 
-function useInvalidateTrek(id?: string) {
+function useInvalidateEvent(id?: string) {
   const qc = useQueryClient();
   return () => {
-    qc.invalidateQueries({ queryKey: ['treks'] });
-    qc.invalidateQueries({ queryKey: ['my-treks'] });
+    qc.invalidateQueries({ queryKey: ['events'] });
+    qc.invalidateQueries({ queryKey: ['my-events'] });
     qc.invalidateQueries({ queryKey: ['inbox'] });
-    if (id) qc.invalidateQueries({ queryKey: ['trek', id] });
+    qc.invalidateQueries({ queryKey: ['guide-offers'] });
+    qc.invalidateQueries({ queryKey: ['my-guide'] });
+    if (id) qc.invalidateQueries({ queryKey: ['event', id] });
   };
 }
 
-export function useCreateTrek() {
-  const invalidate = useInvalidateTrek();
+export function useCreateEvent() {
+  const invalidate = useInvalidateEvent();
   return useMutation({
-    mutationFn: async (input: NewTrek & { host_id: string }) =>
-      unwrap<{ id: string }>(await supabase.from('treks').insert(input).select('id').single()),
+    mutationFn: async (input: NewEvent & { host_id: string }) =>
+      unwrap<{ id: string }>(await supabase.from('events').insert(input).select('id').single()),
     onSuccess: invalidate,
   });
 }
 
-export function useCancelTrek(id: string) {
-  const invalidate = useInvalidateTrek(id);
+/** Host changes to the group: its size, and whether a place is held for a guide. */
+export function useUpdateGroup(id: string) {
+  const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async () => unwrap(await supabase.from('treks').update({ status: 'cancelled' }).eq('id', id)),
+    mutationFn: async (patch: { capacity?: number; guide_slot?: 'open' | 'none' }) =>
+      unwrap(await supabase.from('events').update(patch).eq('id', id)),
     onSuccess: invalidate,
   });
 }
 
-export function useJoinTrek(id: string) {
-  const invalidate = useInvalidateTrek(id);
+/** Everyone in the group, and anyone still waiting for an answer, is told. */
+export function useCancelEvent(id: string) {
+  const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async (note: string) =>
-      unwrap<string>(await supabase.rpc('join_trek', { p_trek: id, p_note: note })),
+    mutationFn: async () => unwrap(await supabase.rpc('cancel_event', { p_event: id })),
     onSuccess: invalidate,
   });
 }
 
-export function useLeaveTrek(id: string) {
-  const invalidate = useInvalidateTrek(id);
+export type EditResult = { kind: 'big' | 'small' | 'none'; changes: string[] };
+
+/** The host changes the trek. A big change asks everyone in the group to reconfirm. */
+export function useEditEvent(id: string) {
+  const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async () => unwrap(await supabase.rpc('leave_trek', { p_trek: id })),
+    mutationFn: async (changes: EventEdit) =>
+      unwrap<EditResult>(await supabase.rpc('edit_event', { p_event: id, p_changes: changes })),
+    onSuccess: invalidate,
+  });
+}
+
+/** A member (or the guide) says they are still coming. */
+export function useReconfirm(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('reconfirm_event', { p_event: id })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host takes someone out of the group before the start. The reason is only for our team. */
+export function useRemoveMember(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async (v: { userId: string; reason: string }) =>
+      unwrap(await supabase.rpc('remove_member', { p_event: id, p_user: v.userId, p_reason: v.reason })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Treks a host has cancelled. Shown on their profile. */
+export function useHostCancellations(userId: string) {
+  return useQuery({
+    queryKey: ['cancellations', userId],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from('events')
+        .select('id', { count: 'exact', head: true })
+        .eq('host_id', userId)
+        .eq('status', 'cancelled');
+      if (error) throw new Error(error.message);
+      return count ?? 0;
+    },
+  });
+}
+
+/** Ask to join. `invite` is the token from a host's invite link, for women-only treks. */
+export function useJoinEvent(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async (v: { note: string; invite?: string | null }) =>
+      unwrap<string>(await supabase.rpc('join_event', { p_event: id, p_note: v.note, p_invite: v.invite ?? null })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host's invite link token for a women-only trek. Made the first time it is asked for. */
+export function useInviteToken(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['invite-token', eventId],
+    enabled,
+    queryFn: async () => unwrap<string>(await supabase.rpc('event_invite_token', { p_event: eventId })),
+  });
+}
+
+/** Stops the current invite link working and makes a new one. */
+export function useResetInvite(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('revoke_event_invite', { p_event: eventId })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['invite-token', eventId] }),
+  });
+}
+
+export function useWithdrawRequest(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('withdraw_request', { p_event: id })),
+    onSuccess: invalidate,
+  });
+}
+
+/** 'late' when they had reconfirmed, which counts as a no-show. */
+export function useLeaveEvent(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async () => unwrap<'free' | 'late' | 'not_in'>(await supabase.rpc('leave_event', { p_event: id })),
     onSuccess: invalidate,
   });
 }
 
 export function useRespond(id: string) {
-  const invalidate = useInvalidateTrek(id);
+  const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async (v: { userId: string; approve: boolean }) =>
-      unwrap(await supabase.rpc('respond_to_request', { p_trek: id, p_user: v.userId, p_approve: v.approve })),
+    mutationFn: async (v: { requestId: number; approve: boolean }) =>
+      unwrap(await supabase.rpc('respond_to_request', { p_request: v.requestId, p_approve: v.approve })),
     onSuccess: invalidate,
   });
 }
 
-/** Refetch a trek when its member list changes (someone joins, host approves). */
-export function useTrekLive(id: string) {
+/** Refetch an event when its group or requests change (someone asks, host approves). */
+export function useEventLive(id: string) {
   const qc = useQueryClient();
   useEffect(() => {
+    const refetch = () => qc.invalidateQueries({ queryKey: ['event', id] });
     const ch = supabase
-      .channel(`members:${id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `trek_id=eq.${id}` }, () =>
-        qc.invalidateQueries({ queryKey: ['trek', id] }),
-      )
+      .channel(uniqueTopic(`members:${id}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'memberships', filter: `event_id=eq.${id}` }, refetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'join_requests', filter: `event_id=eq.${id}` }, refetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guide_assignments', filter: `event_id=eq.${id}` }, refetch)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'guide_offers', filter: `event_id=eq.${id}` }, () => {
+        refetch();
+        qc.invalidateQueries({ queryKey: ['guide-offers'] });
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
@@ -142,32 +262,225 @@ export function useTrekLive(id: string) {
 }
 
 // ---------------------------------------------------------------------------
-// saved treks
+// guides
 // ---------------------------------------------------------------------------
 
-/** Ids of the treks the signed-in person has saved. */
+const OFFER_SELECT = '*, guide:guides(*), event:events(id, title, start_date, end_date, host_id, status)';
+
+/** The guide record linked to the signed-in person's account, if any. */
+export function useMyGuide(userId: string | null) {
+  return useQuery({
+    queryKey: ['my-guide', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<Guide | null>(await supabase.from('guides').select('*').eq('profile_id', userId!).maybeSingle()),
+  });
+}
+
+export function useRegisterGuide() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { licence: string; name: string; phone: string; gender: Guide['gender'] }) =>
+      unwrap<string>(
+        await supabase.rpc('register_as_guide', { p_licence: v.licence, p_name: v.name, p_phone: v.phone, p_gender: v.gender }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['my-guide'] }),
+  });
+}
+
+/** Guide offers on one event. Row level security shows them to the host, the guide and staff. */
+export function useEventGuideOffers(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['guide-offers', 'event', eventId],
+    enabled,
+    queryFn: async () =>
+      unwrap<GuideOffer[]>(
+        await supabase.from('guide_offers').select(OFFER_SELECT).eq('event_id', eventId).eq('status', 'open').order('created_at'),
+      ),
+  });
+}
+
+/** Open invites to and offers from one guide, on treks that haven't started. */
+export function useMyGuideOffers(guideId: string | null) {
+  return useQuery({
+    queryKey: ['guide-offers', 'guide', guideId],
+    enabled: !!guideId,
+    queryFn: async () => {
+      const rows = unwrap<GuideOffer[]>(
+        await supabase.from('guide_offers').select(OFFER_SELECT).eq('guide_id', guideId!).eq('status', 'open').order('created_at'),
+      );
+      return rows.filter((o) => o.event && o.event.status === 'open' && o.event.start_date > today());
+    },
+  });
+}
+
+/** Treks one guide is assigned to that haven't finished. */
+export function useGuideAssignments(guideId: string | null) {
+  return useQuery({
+    queryKey: ['guide-assignments', guideId],
+    enabled: !!guideId,
+    queryFn: async () => {
+      const rows = unwrap<{ event: Event | null }[]>(
+        await supabase.from('guide_assignments').select(`event:events(${EVENT_SELECT})`).eq('guide_id', guideId!),
+      );
+      return rows
+        .map((r) => r.event)
+        .filter((e): e is Event => !!e && e.status === 'open' && e.end_date >= today())
+        .sort((a, b) => a.start_date.localeCompare(b.start_date));
+    },
+  });
+}
+
+/** Guides whose licence has been checked, for a host to pick from. */
+export function useVerifiedGuides(enabled: boolean) {
+  return useQuery({
+    queryKey: ['guides', 'verified'],
+    enabled,
+    queryFn: async () =>
+      unwrap<Guide[]>(await supabase.from('guides').select('*').eq('licence_status', 'verified').order('name').limit(100)),
+  });
+}
+
+export function useInviteGuide(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (v: { licence: string; name: string; phone: string; rate: number | null; gender?: Guide['gender'] }) =>
+      unwrap<'assigned' | 'invited'>(
+        await supabase.rpc('invite_guide', {
+          p_event: eventId,
+          p_licence: v.licence,
+          p_name: v.name,
+          p_phone: v.phone,
+          p_rate: v.rate,
+          p_gender: v.gender ?? null,
+        }),
+      ),
+    onSuccess: invalidate,
+  });
+}
+
+export function useOfferToGuide(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (rate: number | null) => unwrap(await supabase.rpc('offer_to_guide', { p_event: eventId, p_rate: rate })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useRespondGuideOffer(eventId?: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { offerId: number; accept: boolean }) =>
+      unwrap(await supabase.rpc('respond_to_guide_offer', { p_offer: v.offerId, p_accept: v.accept })),
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['guide-assignments'] });
+    },
+  });
+}
+
+export function useWithdrawGuideOffer(eventId?: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (offerId: number) => unwrap(await supabase.rpc('withdraw_guide_offer', { p_offer: offerId })),
+    onSuccess: invalidate,
+  });
+}
+
+/** A host with a checked licence guides their own trek. */
+export function useGuideMyEvent(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (rate: number | null) => unwrap(await supabase.rpc('guide_my_event', { p_event: eventId, p_rate: rate })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host sets the guide's fee. Raising it once people have joined is a big change. */
+export function useSetGuideRate(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (rate: number | null) => unwrap(await supabase.rpc('set_guide_rate', { p_event: eventId, p_rate: rate })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host removes the guide, or the guide steps down. */
+export function useRemoveGuide(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('remove_guide', { p_event: eventId })),
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['guide-assignments'] });
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// staff
+// ---------------------------------------------------------------------------
+
+export type LicenceToCheck = Guide & {
+  contact: { phone: string } | null;
+  account: Profile | null;
+  added_by: Profile | null;
+};
+
+/** Licences waiting for a staff check, oldest first. */
+export function usePendingLicences(enabled: boolean) {
+  return useQuery({
+    queryKey: ['licences', 'pending'],
+    enabled,
+    queryFn: async () =>
+      unwrap<LicenceToCheck[]>(
+        await supabase
+          .from('guides')
+          .select('*, contact:guide_contacts(phone), account:profiles!profile_id(*), added_by:profiles!created_by(*)')
+          .eq('licence_status', 'pending')
+          .order('created_at'),
+      ),
+  });
+}
+
+export function useReviewLicence() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { guideId: string; approve: boolean; note: string }) =>
+      unwrap(await supabase.rpc('review_guide_licence', { p_guide: v.guideId, p_approve: v.approve, p_note: v.note })),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// saved events
+// ---------------------------------------------------------------------------
+
+/** Ids of the events the signed-in person has saved. */
 export function useSaved(userId: string | null) {
   return useQuery({
     queryKey: ['saved', userId],
     enabled: !!userId,
-    queryFn: async () => new Set(unwrap<{ trek_id: string }[]>(await supabase.from('saves').select('trek_id').eq('user_id', userId!)).map((r) => r.trek_id)),
+    queryFn: async () => new Set(unwrap<{ event_id: string }[]>(await supabase.from('saves').select('event_id').eq('user_id', userId!)).map((r) => r.event_id)),
   });
 }
 
 export function useToggleSave(userId: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { trekId: string; saved: boolean }) =>
+    mutationFn: async (v: { eventId: string; saved: boolean }) =>
       v.saved
-        ? unwrap(await supabase.from('saves').delete().eq('user_id', userId!).eq('trek_id', v.trekId))
-        : unwrap(await supabase.from('saves').insert({ user_id: userId!, trek_id: v.trekId })),
+        ? unwrap(await supabase.from('saves').delete().eq('user_id', userId!).eq('event_id', v.eventId))
+        : unwrap(await supabase.from('saves').insert({ user_id: userId!, event_id: v.eventId })),
     // Flip the heart straight away, then confirm with the server.
     onMutate: async (v) => {
       const key = ['saved', userId];
       const prev = qc.getQueryData<Set<string>>(key);
       const next = new Set(prev);
-      if (v.saved) next.delete(v.trekId);
-      else next.add(v.trekId);
+      if (v.saved) next.delete(v.eventId);
+      else next.add(v.eventId);
       qc.setQueryData(key, next);
       return { prev };
     },
@@ -190,33 +503,57 @@ export function useProfile(id: string) {
 export function useUpdateProfile(id: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Pick<Profile, 'name' | 'country' | 'bio' | 'experience' | 'avatar_url'>>) =>
-      unwrap(await supabase.from('profiles').update(patch).eq('id', id!)),
+    mutationFn: async (
+      patch: Partial<Pick<Profile, 'name' | 'country' | 'bio' | 'avatar_url' | 'multiday_treks' | 'max_altitude_m' | 'fitness'>>,
+    ) => unwrap(await supabase.from('profiles').update(patch).eq('id', id!)),
     onSuccess: () => qc.invalidateQueries(),
   });
 }
+
+/** Gender, Local or Visitor, and the emergency contact. Only the person and staff can read them. */
+export function useMyPrivate(userId: string | null) {
+  return useQuery({
+    queryKey: ['private', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<ProfilePrivate | null>(await supabase.from('profile_private').select('*').eq('id', userId!).maybeSingle()),
+  });
+}
+
+export function useUpdatePrivate(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (patch: Partial<Omit<ProfilePrivate, 'id'>>) =>
+      unwrap(await supabase.from('profile_private').upsert({ id: userId!, ...patch })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['private', userId] }),
+  });
+}
+
+/** True when the emergency contact has a name and a phone or email. Matches the database check. */
+export const hasEmergencyContact = (p: ProfilePrivate | null | undefined) =>
+  !!p && !!p.emergency_name.trim() && (!!p.emergency_phone.trim() || !!p.emergency_email.trim());
 
 // ---------------------------------------------------------------------------
 // messages
 // ---------------------------------------------------------------------------
 
-export function useTrekMessages(trekId: string, channel: 'public' | 'group', enabled = true) {
+export function useEventMessages(eventId: string, channel: 'public' | 'group', enabled = true) {
   const qc = useQueryClient();
-  const key = ['messages', trekId, channel];
+  const key = ['messages', eventId, channel];
 
   useEffect(() => {
     if (!enabled) return;
     const ch = supabase
-      .channel(`msg:${trekId}:${channel}`)
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `trek_id=eq.${trekId}` }, () =>
-        qc.invalidateQueries({ queryKey: ['messages', trekId] }),
+      .channel(uniqueTopic(`msg:${eventId}:${channel}`))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `event_id=eq.${eventId}` }, () =>
+        qc.invalidateQueries({ queryKey: ['messages', eventId] }),
       )
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [trekId, channel, enabled]);
+  }, [eventId, channel, enabled]);
 
   return useQuery({
     queryKey: key,
@@ -226,7 +563,7 @@ export function useTrekMessages(trekId: string, channel: 'public' | 'group', ena
         await supabase
           .from('messages')
           .select('id, user_id, body, created_at, profile:profiles(*)')
-          .eq('trek_id', trekId)
+          .eq('event_id', eventId)
           .eq('channel', channel)
           .order('created_at')
           .limit(500),
@@ -234,13 +571,13 @@ export function useTrekMessages(trekId: string, channel: 'public' | 'group', ena
   });
 }
 
-export function useSendTrekMessage(trekId: string, channel: 'public' | 'group', userId: string | null) {
+export function useSendEventMessage(eventId: string, channel: 'public' | 'group', userId: string | null) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (body: string) =>
-      unwrap(await supabase.from('messages').insert({ trek_id: trekId, channel, user_id: userId!, body })),
+      unwrap(await supabase.from('messages').insert({ event_id: eventId, channel, user_id: userId!, body })),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['messages', trekId] });
+      qc.invalidateQueries({ queryKey: ['messages', eventId] });
       qc.invalidateQueries({ queryKey: ['inbox'] });
     },
   });
@@ -252,7 +589,7 @@ export function useDirectMessages(me: string | null, other: string) {
   useEffect(() => {
     if (!me) return;
     const ch = supabase
-      .channel(`dm:${me}:${other}`)
+      .channel(uniqueTopic(`dm:${me}:${other}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, () =>
         qc.invalidateQueries({ queryKey: ['dm', other] }),
       )
@@ -282,8 +619,12 @@ export function useDirectMessages(me: string | null, other: string) {
 export function useSendDirectMessage(me: string | null, other: string) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: string) =>
-      unwrap(await supabase.from('direct_messages').insert({ sender_id: me!, recipient_id: other, body })),
+    mutationFn: async (body: string) => {
+      const res = await supabase.from('direct_messages').insert({ sender_id: me!, recipient_id: other, body });
+      // A block either way refuses the message. Say so plainly without saying who blocked whom.
+      if (res.error?.message.includes('row-level security')) throw new Error('This message could not be sent.');
+      unwrap(res);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['dm', other] });
       qc.invalidateQueries({ queryKey: ['inbox'] });
@@ -300,7 +641,265 @@ export function useInbox(userId: string | null) {
   });
 }
 
-export async function fileReport(reporterId: string, type: 'trek' | 'user' | 'message', targetId: string, reason: string) {
+// ---------------------------------------------------------------------------
+// after the trek: attendance, reviews, strikes, appeals
+// ---------------------------------------------------------------------------
+
+/** 'host' or 'guide' when the signed-in person may mark attendance on this trek today. */
+export function useAttendanceMarker(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['attendance-marker', eventId],
+    enabled,
+    queryFn: async () => unwrap<'host' | 'guide' | null>(await supabase.rpc('attendance_marker', { p_event: eventId })),
+  });
+}
+
+export function useMarkAttendance(eventId: string) {
+  const invalidate = useInvalidateEvent(eventId);
+  return useMutation({
+    mutationFn: async (v: { userId: string | null; attendance: 'completed' | 'no_show' }) =>
+      v.userId
+        ? unwrap(await supabase.rpc('mark_attendance', { p_event: eventId, p_user: v.userId, p_attendance: v.attendance }))
+        : unwrap(await supabase.rpc('mark_guide_attendance', { p_event: eventId, p_attendance: v.attendance })),
+    onSuccess: invalidate,
+  });
+}
+
+/** Reviews the signed-in person wrote for one trek. */
+export function useMyReviews(eventId: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['reviews', 'mine', eventId, userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<Review[]>(await supabase.from('reviews').select('*').eq('event_id', eventId).eq('reviewer_id', userId!)),
+  });
+}
+
+export function useWriteReview(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { subjectUser: string | null; subjectGuide: string | null; wouldAgain: boolean; tags: string[]; body: string }) =>
+      unwrap(
+        await supabase.rpc('write_review', {
+          p_event: eventId,
+          p_subject_user: v.subjectUser,
+          p_subject_guide: v.subjectGuide,
+          p_would_again: v.wouldAgain,
+          p_tags: v.tags,
+          p_body: v.body,
+        }),
+      ),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['reviews'] }),
+  });
+}
+
+/** Reviews about a person (or a guide record). Row level security only returns ones no longer blind. */
+export function useReviewsAbout(subject: { userId?: string; guideId?: string }) {
+  return useQuery({
+    queryKey: ['reviews', 'about', subject.userId ?? subject.guideId],
+    queryFn: async () => {
+      let q = supabase
+        .from('reviews')
+        .select('*, reviewer:profiles!reviewer_id(*), event:events(id, title, end_date)')
+        .order('created_at', { ascending: false })
+        .limit(30);
+      q = subject.userId ? q.eq('subject_user', subject.userId) : q.eq('subject_guide', subject.guideId!);
+      return unwrap<Review[]>(await q);
+    },
+  });
+}
+
+/** Treks done, no-shows and reviews for a profile, or for a guide record. */
+export function useTrekRecord(subject: { userId?: string; guideId?: string }) {
+  return useQuery({
+    queryKey: ['record', subject.userId ?? subject.guideId],
+    queryFn: async () =>
+      unwrap<TrekRecord>(
+        subject.userId
+          ? await supabase.rpc('profile_record', { p_user: subject.userId })
+          : await supabase.rpc('guide_record', { p_guide: subject.guideId }),
+      ),
+  });
+}
+
+/** The signed-in person's Strikes and the decisions they led to, with any appeal. */
+export function useMyStanding(userId: string | null) {
+  return useQuery({
+    queryKey: ['standing', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      // Row level security lets Staff read everyone's rows, so filter to this person (and their guide record).
+      const guide = unwrap<{ id: string } | null>(await supabase.from('guides').select('id').eq('profile_id', userId!).maybeSingle());
+      const mine = guide ? `user_id.eq.${userId},guide_id.eq.${guide.id}` : `user_id.eq.${userId}`;
+      const [strikes, sanctions] = await Promise.all([
+        supabase.from('strikes').select('*, event:events(id, title)').or(mine).order('created_at', { ascending: false }),
+        supabase.from('sanctions').select('*, appeal:appeals(*)').or(mine).order('created_at', { ascending: false }),
+      ]);
+      // An appeal is one row per sanction; the join gives back an array.
+      const rows = unwrap<(Omit<Sanction, 'appeal'> & { appeal: Sanction['appeal'] | Sanction['appeal'][] })[]>(sanctions);
+      return {
+        strikes: unwrap<Strike[]>(strikes),
+        sanctions: rows.map((r) => ({ ...r, appeal: Array.isArray(r.appeal) ? (r.appeal[0] ?? null) : r.appeal })) as Sanction[],
+      };
+    },
+  });
+}
+
+export function useFileAppeal(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { sanctionId: number; body: string }) =>
+      unwrap(await supabase.rpc('file_appeal', { p_sanction: v.sanctionId, p_body: v.body })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['standing', userId] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// safety: check-ins, status links, medical info
+// ---------------------------------------------------------------------------
+
+/** Check-ins on one trek, newest first. Only the group can read them. */
+export function useCheckIns(eventId: string, enabled: boolean) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!enabled) return;
+    const ch = supabase
+      .channel(uniqueTopic(`checkins:${eventId}`))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'check_ins', filter: `event_id=eq.${eventId}` }, () =>
+        qc.invalidateQueries({ queryKey: ['check-ins', eventId] }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [eventId, enabled, qc]);
+
+  return useQuery({
+    queryKey: ['check-ins', eventId],
+    enabled,
+    queryFn: async () =>
+      unwrap<CheckIn[]>(await supabase.from('check_ins').select('*').eq('event_id', eventId).order('created_at', { ascending: false }).limit(200)),
+  });
+}
+
+/** Check yourself in, or (host or guide) the whole group. */
+export function useCheckIn(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { note: string; group: boolean }) =>
+      unwrap(await supabase.rpc(v.group ? 'check_in_group' : 'check_in', { p_event: eventId, p_note: v.note })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['check-ins', eventId] }),
+  });
+}
+
+/** The signed-in person's status link token for one trek. */
+export function useMyStatusToken(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['status-token', eventId],
+    enabled,
+    staleTime: Infinity,
+    queryFn: async () => unwrap<string>(await supabase.rpc('my_status_token', { p_event: eventId })),
+  });
+}
+
+/** The public status page behind a link. Works signed out. */
+export function useStatus(token: string) {
+  return useQuery({
+    queryKey: ['status', token],
+    refetchInterval: 60000,
+    queryFn: async () => unwrap<StatusView | null>(await supabase.rpc('status_by_token', { p_token: token })),
+  });
+}
+
+export function useMyMedical(userId: string | null) {
+  return useQuery({
+    queryKey: ['medical', userId],
+    enabled: !!userId,
+    queryFn: async () => unwrap<MedicalInfo | null>(await supabase.from('medical_info').select('*').eq('user_id', userId!).maybeSingle()),
+  });
+}
+
+export function useSaveMedical(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { notes: string; hide_from_host: boolean }) =>
+      unwrap(await supabase.from('medical_info').upsert({ user_id: userId!, ...v, updated_at: new Date().toISOString() })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['medical', userId] }),
+  });
+}
+
+/** Who has read the signed-in person's medical info, newest first. */
+export function useMedicalReads(userId: string | null) {
+  return useQuery({
+    queryKey: ['medical-reads', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<{ id: number; read_as: 'host' | 'guide' | 'staff'; created_at: string; event: { id: string; title: string } | null }[]>(
+        await supabase.from('medical_access_log').select('id, read_as, created_at, event:events(id, title)').order('created_at', { ascending: false }).limit(20),
+      ),
+  });
+}
+
+/** The group's medical info for the host or guide. Fetched only on request, because each read is logged. */
+export function useGroupMedical(eventId: string) {
+  return useMutation({
+    mutationFn: async () =>
+      unwrap<{ user_id: string; name: string; notes: string; updated_at: string }[]>(await supabase.rpc('group_medical_info', { p_event: eventId })),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// notifications (in-app only for now)
+// ---------------------------------------------------------------------------
+
+/** Keep notifications live. Mounted once, in the root layout, so there is one channel. */
+export function useNotificationsLive(userId: string | null) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    if (!userId) return;
+    const ch = supabase
+      .channel(uniqueTopic(`notes:${userId}`))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'notifications', filter: `user_id=eq.${userId}` }, () => {
+        qc.invalidateQueries({ queryKey: ['notifications', userId] });
+        // Whatever the notice is about has probably changed too.
+        qc.invalidateQueries({ queryKey: ['event'] });
+        qc.invalidateQueries({ queryKey: ['my-events'] });
+      })
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [userId, qc]);
+}
+
+export function useNotifications(userId: string | null) {
+  return useQuery({
+    queryKey: ['notifications', userId],
+    enabled: !!userId,
+    refetchInterval: 60000,
+    queryFn: async () =>
+      unwrap<Notification[]>(
+        await supabase.from('notifications').select('*').eq('user_id', userId!).order('created_at', { ascending: false }).limit(50),
+      ),
+  });
+}
+
+export function useUnreadCount(userId: string | null) {
+  const notes = useNotifications(userId);
+  return (notes.data ?? []).filter((n) => !n.read_at).length;
+}
+
+export function useMarkNotificationsRead(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('mark_notifications_read', { p_ids: null })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['notifications', userId] }),
+  });
+}
+
+export type ReportTarget = 'event' | 'user' | 'message' | 'post' | 'comment';
+
+export async function fileReport(reporterId: string, type: ReportTarget, targetId: string, reason: string) {
   unwrap(await supabase.from('reports').insert({ reporter_id: reporterId, target_type: type, target_id: targetId, reason }));
 }
 
@@ -322,6 +921,16 @@ export async function uploadImage(bucket: 'covers' | 'avatars', userId: string, 
 // feed (members only)
 // ---------------------------------------------------------------------------
 
+export type PostComment = {
+  id: number;
+  user_id: string;
+  body: string;
+  created_at: string;
+  /** Set when staff removed it. Only its author (and staff) still get it back. */
+  removed_at: string | null;
+  profile: Profile;
+};
+
 export type Post = {
   id: number;
   user_id: string;
@@ -329,56 +938,117 @@ export type Post = {
   /** A link the app can show: a signed link for uploads, or the "art:" key unchanged. */
   image: string;
   caption: string;
-  trek_id: string | null;
+  event_id: string | null;
   created_at: string;
+  /** Set when staff removed it. Only its author (and staff) still get it back. */
+  removed_at: string | null;
   author: Profile;
-  trek: { id: string; title: string } | null;
+  event: { id: string; title: string } | null;
   likes: { user_id: string }[];
-  comments: { id: number; user_id: string; body: string; created_at: string; profile: Profile }[];
+  comments: PostComment[];
 };
 
+const POST_SELECT =
+  '*, author:profiles!user_id(*), event:events(id, title), likes:post_likes(user_id), comments:post_comments(id, user_id, body, created_at, removed_at, profile:profiles!user_id(*))';
+
+export const FEED_PAGE = 10;
+
+type Cursor = { created_at: string; id: number };
+
+/** Uploaded photos live in a private bucket, so ask for links that expire in an hour. */
+async function withImages(rows: Post[]): Promise<Post[]> {
+  const paths = rows.map((r) => r.image_url).filter((u) => !u.startsWith('art:'));
+  const signed = new Map<string, string>();
+  if (paths.length) {
+    const { data } = await supabase.storage.from('posts').createSignedUrls(paths, 3600);
+    for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+  }
+  return rows.map((r) => ({
+    ...r,
+    image: r.image_url.startsWith('art:') ? r.image_url : (signed.get(r.image_url) ?? ''),
+    comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
+  }));
+}
+
+/**
+ * The feed, newest first, one page at a time. Pages are cut on (created_at, id)
+ * so a post that arrives while someone scrolls never shifts or repeats a page.
+ * Row level security already drops removed posts and anyone blocked either way.
+ */
 export function useFeed(userId: string | null) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: ['feed', userId],
     enabled: !!userId,
-    queryFn: async () => {
-      const rows = unwrap<Post[]>(
-        await supabase
-          .from('posts')
-          .select(
-            '*, author:profiles!user_id(*), trek:treks(id, title), likes:post_likes(user_id), comments:post_comments(id, user_id, body, created_at, profile:profiles(*))',
-          )
-          .order('created_at', { ascending: false })
-          .limit(60),
-      );
-      // Uploaded photos live in a private bucket, so ask for links that expire in an hour.
-      const paths = rows.map((r) => r.image_url).filter((u) => !u.startsWith('art:'));
-      const signed = new Map<string, string>();
-      if (paths.length) {
-        const { data } = await supabase.storage.from('posts').createSignedUrls(paths, 3600);
-        for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+    initialPageParam: null as Cursor | null,
+    queryFn: async ({ pageParam }) => {
+      let q = supabase
+        .from('posts')
+        .select(POST_SELECT)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
+        .limit(FEED_PAGE);
+      if (pageParam) {
+        const at = `"${pageParam.created_at}"`;
+        q = q.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${pageParam.id})`);
       }
-      return rows.map((r) => ({
-        ...r,
-        image: r.image_url.startsWith('art:') ? r.image_url : (signed.get(r.image_url) ?? ''),
-        comments: [...r.comments].sort((a, b) => a.created_at.localeCompare(b.created_at)),
-      }));
+      return withImages(unwrap<Post[]>(await q));
     },
+    getNextPageParam: (last): Cursor | null => {
+      if (last.length < FEED_PAGE) return null;
+      const end = last[last.length - 1];
+      return { created_at: end.created_at, id: end.id };
+    },
+  });
+}
+
+/** Posts tagged to one event. Signed-out visitors only get the count. */
+export function useEventPhotos(eventId: string, signedIn: boolean) {
+  const count = useQuery({
+    queryKey: ['event-photos', eventId, 'count'],
+    queryFn: async () => unwrap<number>(await supabase.rpc('tagged_post_count', { p_event: eventId })),
+  });
+  const posts = useQuery({
+    queryKey: ['event-photos', eventId, 'posts'],
+    enabled: signedIn,
+    queryFn: async () =>
+      withImages(
+        unwrap<Post[]>(
+          await supabase.from('posts').select(POST_SELECT).eq('event_id', eventId).is('removed_at', null).order('created_at', { ascending: false }).limit(24),
+        ),
+      ),
+  });
+  return { count, posts };
+}
+
+/** Events the signed-in person can tag a post with: ones they were in, as a member or the guide. */
+export function useTaggableEvents(userId: string | null) {
+  return useQuery({
+    queryKey: ['taggable-events', userId],
+    enabled: !!userId,
+    queryFn: async () => unwrap<{ id: string; title: string; start_date: string }[]>(await supabase.rpc('my_taggable_events')),
   });
 }
 
 export function useCreatePost(userId: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (v: { uri: string; mime: string; caption: string; trekId: string | null }) => {
+    mutationFn: async (v: { uri: string; mime: string; caption: string; eventId: string | null }) => {
       const bytes = await (await fetch(v.uri)).arrayBuffer();
       const ext = v.mime.includes('png') ? 'png' : v.mime.includes('webp') ? 'webp' : 'jpg';
       const path = `${userId}/${Date.now()}.${ext}`;
       const up = await supabase.storage.from('posts').upload(path, bytes, { contentType: v.mime });
       if (up.error) throw new Error(up.error.message);
-      unwrap(await supabase.from('posts').insert({ user_id: userId!, image_url: path, caption: v.caption, trek_id: v.trekId }));
+      const res = await supabase.from('posts').insert({ user_id: userId!, image_url: path, caption: v.caption, event_id: v.eventId });
+      if (res.error) {
+        // Don't leave an orphan photo behind when the post itself is refused.
+        await supabase.storage.from('posts').remove([path]);
+        throw new Error(res.error.message);
+      }
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
   });
 }
 
@@ -389,7 +1059,10 @@ export function useDeletePost() {
       unwrap(await supabase.from('posts').delete().eq('id', post.id));
       if (!post.image_url.startsWith('art:')) await supabase.storage.from('posts').remove([post.image_url]);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
   });
 }
 
@@ -404,11 +1077,16 @@ export function useToggleLike(userId: string | null) {
     // Flip the heart straight away, then confirm with the server.
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: key });
-      const prev = qc.getQueryData<Post[]>(key);
-      qc.setQueryData<Post[]>(key, (posts) =>
-        posts?.map((p) =>
-          p.id !== v.postId ? p : { ...p, likes: v.liked ? p.likes.filter((l) => l.user_id !== userId) : [...p.likes, { user_id: userId! }] },
-        ),
+      const prev = qc.getQueryData<InfiniteData<Post[]>>(key);
+      qc.setQueryData<InfiniteData<Post[]>>(key, (data) =>
+        data && {
+          ...data,
+          pages: data.pages.map((page) =>
+            page.map((p) =>
+              p.id !== v.postId ? p : { ...p, likes: v.liked ? p.likes.filter((l) => l.user_id !== userId) : [...p.likes, { user_id: userId! }] },
+            ),
+          ),
+        },
       );
       return { prev };
     },
@@ -423,5 +1101,336 @@ export function useAddComment(userId: string | null) {
     mutationFn: async (v: { postId: number; body: string }) =>
       unwrap(await supabase.from('post_comments').insert({ post_id: v.postId, user_id: userId!, body: v.body })),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['feed'] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// blocking
+// ---------------------------------------------------------------------------
+
+/** Ids of the people the signed-in person has blocked. Nobody can see who blocked them. */
+export function useBlocked(userId: string | null) {
+  return useQuery({
+    queryKey: ['blocks', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const rows = unwrap<{ blocked_id: string }[]>(await supabase.from('blocks').select('blocked_id').eq('blocker_id', userId!));
+      return new Set(rows.map((r) => r.blocked_id));
+    },
+  });
+}
+
+export function useToggleBlock(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { other: string; blocked: boolean }) =>
+      v.blocked
+        ? unwrap(await supabase.from('blocks').delete().eq('blocker_id', userId!).eq('blocked_id', v.other))
+        : unwrap(await supabase.from('blocks').insert({ blocker_id: userId!, blocked_id: v.other })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['blocks'] });
+      qc.invalidateQueries({ queryKey: ['feed'] });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// staff: reported posts and comments
+// ---------------------------------------------------------------------------
+
+export type ContentReport = {
+  report_id: number;
+  target_type: 'post' | 'comment';
+  target_id: number;
+  reason: string;
+  reported_at: string;
+  reporter_name: string;
+  author_id: string;
+  author_name: string;
+  /** The caption of a post, or the text of a comment. */
+  body: string;
+  image_url: string | null;
+  /** A link the app can show for a reported post's photo. */
+  image: string | null;
+  post_id: number;
+  content_created_at: string;
+  removed_at: string | null;
+};
+
+/** Open reports on posts and comments, oldest first. Staff only; the database refuses anyone else. */
+export function useContentReports(enabled: boolean) {
+  return useQuery({
+    queryKey: ['content-reports'],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<Omit<ContentReport, 'image'>[]>(await supabase.rpc('staff_content_reports'));
+      const paths = rows.map((r) => r.image_url).filter((u): u is string => !!u && !u.startsWith('art:'));
+      const signed = new Map<string, string>();
+      if (paths.length) {
+        const { data } = await supabase.storage.from('posts').createSignedUrls(paths, 3600);
+        for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+      }
+      return rows.map((r) => ({
+        ...r,
+        image: !r.image_url ? null : r.image_url.startsWith('art:') ? r.image_url : (signed.get(r.image_url) ?? null),
+      }));
+    },
+  });
+}
+
+export function useRemoveContent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { type: 'post' | 'comment'; id: number; reason: string }) =>
+      unwrap(await supabase.rpc('staff_remove_content', { p_type: v.type, p_id: v.id, p_reason: v.reason })),
+    onSuccess: () => qc.invalidateQueries(),
+  });
+}
+
+export function useDismissReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { reportId: number; note: string }) =>
+      unwrap(await supabase.rpc('staff_dismiss_report', { p_report: v.reportId, p_note: v.note })),
+    // Used by both report queues: posts and comments, and treks, people and messages (under 'staff').
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['content-reports'] });
+      qc.invalidateQueries({ queryKey: ['staff'] });
+    },
+  });
+}
+
+// ---------------------------------------------------------------------------
+// staff: treks, people, messages, penalties, appeals, medical, ID cards, log
+// ---------------------------------------------------------------------------
+
+export type OtherReport = {
+  report_id: number;
+  target_type: 'event' | 'user' | 'message';
+  target_id: string;
+  reason: string;
+  reported_at: string;
+  reporter_name: string;
+  /** The host, the person, or the message's author. */
+  subject_id: string;
+  subject_name: string;
+  event_id: string | null;
+  event_title: string | null;
+  /** The trek's plan, the person's bio, or the message. */
+  body: string;
+};
+
+export function useOtherReports(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'other-reports'],
+    enabled,
+    queryFn: async () => unwrap<OtherReport[]>(await supabase.rpc('staff_other_reports')),
+  });
+}
+
+/** Every staff action takes a note for the log; the database refuses one without. */
+function useStaffMutation<V>(fn: (v: V) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: V) => unwrap(await fn(v)),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  });
+}
+
+export const useCloseReport = () =>
+  useStaffMutation((v: { reportId: number; note: string }) => supabase.rpc('staff_close_report', { p_report: v.reportId, p_note: v.note }));
+export const useRemoveMessage = () =>
+  useStaffMutation((v: { messageId: number; reason: string }) => supabase.rpc('staff_remove_message', { p_message: v.messageId, p_reason: v.reason }));
+export const useStaffBan = () =>
+  useStaffMutation((v: { userId: string; cause: 'safety' | 'fraud'; note: string }) =>
+    supabase.rpc('staff_ban', { p_user: v.userId, p_cause: v.cause, p_note: v.note }),
+  );
+export const useLiftSanction = () =>
+  useStaffMutation((v: { sanctionId: number; note: string }) => supabase.rpc('staff_lift_sanction', { p_sanction: v.sanctionId, p_note: v.note }));
+export const useVoidStrike = () =>
+  useStaffMutation((v: { strikeId: number; note: string }) => supabase.rpc('staff_void_strike', { p_strike: v.strikeId, p_note: v.note }));
+export const useDecideAppeal = () =>
+  useStaffMutation((v: { appealId: number; overturn: boolean; note: string }) =>
+    supabase.rpc('staff_decide_appeal', { p_appeal: v.appealId, p_overturn: v.overturn, p_note: v.note }),
+  );
+
+export type StaffSanction = Sanction & {
+  person: { id: string; name: string } | null;
+  guide: { id: string; name: string } | null;
+  strike: (Strike & { event: { id: string; title: string } | null }) | null;
+};
+
+/** Penalties in force (and the Strikes behind them), newest first. */
+export function useActiveSanctions(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'sanctions'],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<(StaffSanction & { appeal: unknown })[]>(
+        await supabase
+          .from('sanctions')
+          .select('*, person:profiles!user_id(id, name), guide:guides(id, name), strike:strikes(*, event:events(id, title)), appeal:appeals(*)')
+          .is('lifted_at', null)
+          .order('created_at', { ascending: false })
+          .limit(100),
+      );
+      const now = new Date().toISOString();
+      return rows
+        .map((r) => ({ ...r, appeal: Array.isArray(r.appeal) ? (r.appeal[0] ?? null) : r.appeal }) as StaffSanction)
+        .filter((r) => r.kind !== 'block' || (r.ends_at ?? '') > now);
+    },
+  });
+}
+
+export type StaffAppeal = {
+  id: number;
+  body: string;
+  status: 'open';
+  created_at: string;
+  person: { id: string; name: string } | null;
+  sanction: StaffSanction;
+};
+
+export function useOpenAppeals(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'appeals'],
+    enabled,
+    queryFn: async () =>
+      unwrap<StaffAppeal[]>(
+        await supabase
+          .from('appeals')
+          .select('*, person:profiles!user_id(id, name), sanction:sanctions(*, strike:strikes(*, event:events(id, title)))')
+          .eq('status', 'open')
+          .order('created_at'),
+      ),
+  });
+}
+
+/** Find someone by name, for a ban or a Medical Info release. */
+export function usePeopleSearch(q: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'people', q],
+    enabled: enabled && q.trim().length >= 2,
+    queryFn: async () =>
+      unwrap<Profile[]>(await supabase.from('profiles').select('*').ilike('name', `%${q.trim().replace(/[%_]/g, '')}%`).order('name').limit(10)),
+  });
+}
+
+export function useReleaseMedical() {
+  return useMutation({
+    mutationFn: async (v: { userId: string; requestedBy: string; note: string }) =>
+      unwrap<string>(await supabase.rpc('staff_release_medical', { p_user: v.userId, p_requested_by: v.requestedBy, p_note: v.note })),
+  });
+}
+
+export type IdReview = {
+  id: number;
+  user_id: string;
+  image_path: string | null;
+  status: 'pending' | 'approved' | 'rejected';
+  created_at: string;
+  reviewed_at: string | null;
+  id_partial: string | null;
+  note: string;
+  person?: Profile | null;
+  /** A short-lived link to the photo, for Staff. */
+  image?: string | null;
+};
+
+/** Cards waiting for a check, and decided ones whose photo still has to be deleted. */
+export function useIdQueue(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'id-cards'],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<IdReview[]>(
+        await supabase
+          .from('id_reviews')
+          .select('*, person:profiles!user_id(*)')
+          .or('status.eq.pending,image_path.not.is.null')
+          .order('created_at'),
+      );
+      const paths = rows.map((r) => r.image_path).filter((p): p is string => !!p);
+      const signed = new Map<string, string>();
+      if (paths.length) {
+        const { data } = await supabase.storage.from('id-cards').createSignedUrls(paths, 600);
+        for (const d of data ?? []) if (d.path && d.signedUrl) signed.set(d.path, d.signedUrl);
+      }
+      return rows.map((r) => ({ ...r, image: r.image_path ? (signed.get(r.image_path) ?? null) : null }));
+    },
+  });
+}
+
+/** Decide, then delete the photo straight away. Retrying with approve=null only deletes. */
+export function useReviewId() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { review: IdReview; approve: boolean | null; partial: string; note: string }) => {
+      let path = v.review.image_path;
+      if (v.approve != null) {
+        path = unwrap<string | null>(
+          await supabase.rpc('staff_review_id', { p_review: v.review.id, p_approve: v.approve, p_partial: v.partial, p_note: v.note }),
+        );
+      }
+      if (path) {
+        const { error } = await supabase.storage.from('id-cards').remove([path]);
+        if (error) throw new Error(`Decision saved, but the photo was not deleted: ${error.message}. Press "Delete photo" to try again.`);
+      }
+      unwrap(await supabase.rpc('staff_id_image_deleted', { p_review: v.review.id }));
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  });
+}
+
+export type StaffAction = {
+  id: number;
+  action: string;
+  target_type: string;
+  target_id: string;
+  note: string;
+  created_at: string;
+  staff: { id: string; name: string } | null;
+};
+
+export function useStaffLog(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'log'],
+    enabled,
+    queryFn: async () =>
+      unwrap<StaffAction[]>(
+        await supabase.from('staff_actions').select('*, staff:profiles!staff_id(id, name)').order('created_at', { ascending: false }).limit(100),
+      ),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// citizenship card (Locals)
+// ---------------------------------------------------------------------------
+
+export function useMyIdReview(userId: string | null) {
+  return useQuery({
+    queryKey: ['id-review', userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<IdReview | null>(
+        await supabase.from('id_reviews').select('*').eq('user_id', userId!).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      ),
+  });
+}
+
+/** Upload the photo to the restricted bucket, then ask for a check. */
+export function useSubmitIdCard(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { uri: string; mime: string }) => {
+      const bytes = await (await fetch(v.uri)).arrayBuffer();
+      const ext = v.mime.includes('png') ? 'png' : v.mime.includes('webp') ? 'webp' : 'jpg';
+      const path = `${userId}/${Date.now()}.${ext}`;
+      const up = await supabase.storage.from('id-cards').upload(path, bytes, { contentType: v.mime });
+      if (up.error) throw new Error(up.error.message);
+      unwrap(await supabase.rpc('submit_id_card', { p_path: path }));
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['id-review', userId] }),
   });
 }

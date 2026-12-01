@@ -16,10 +16,18 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
 import { Rail } from '@/components/Rail';
-import { AuthProvider } from '@/lib/auth';
+import { useNotificationsLive } from '@/lib/api';
+import { AuthProvider, useAuth } from '@/lib/auth';
 import { useTheme, useWide } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
+
+/** One live channel for the signed-in person's notifications. */
+function NotificationsLive() {
+  const { userId } = useAuth();
+  useNotificationsLive(userId);
+  return null;
+}
 
 export default function RootLayout() {
   const t = useTheme();
@@ -67,6 +75,7 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <QueryClientProvider client={client}>
         <AuthProvider>
+          <NotificationsLive />
           <ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: t.bg, card: t.bg } }}>
             <StatusBar style="dark" />
             <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>

@@ -5,13 +5,13 @@ import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ExperienceFields, GenderField, LocalField, parseAltitude, type ExperienceAnswers } from '@/components/AboutYou';
 import { CountryPicker } from '@/components/CountryPicker';
-import { Button, ErrorNote, Field, Input, Segmented, T } from '@/components/ui';
-import { useUpdateProfile } from '@/lib/api';
+import { Button, ErrorNote, Field, Input, T } from '@/components/ui';
+import { useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { EXPERIENCE } from '@/lib/catalog';
 import { supabase } from '@/lib/supabase';
-import type { Experience } from '@/lib/types';
+import type { Gender } from '@/lib/types';
 import { HERO } from '@/components/Cover';
 import { radius, sans, shadow, space, useTheme } from '@/theme';
 
@@ -173,19 +173,37 @@ function EmailStep() {
 function ProfileStep() {
   const { userId } = useAuth();
   const update = useUpdateProfile(userId);
+  const updatePrivate = useUpdatePrivate(userId);
   const [name, setName] = useState('');
   const [country, setCountry] = useState<string | null>(null);
-  const [experience, setExperience] = useState<Experience>('some');
+  const [experience, setExperience] = useState<ExperienceAnswers>({ treks: 0, altitude: '', fitness: null });
+  const [gender, setGender] = useState<Gender | null>(null);
+  const [local, setLocal] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const busy = update.isPending || updatePrivate.isPending;
 
-  function save() {
+  async function save() {
     if (name.trim().length < 2) return setError('Add the name you go by.');
     if (!country) return setError('Pick your country from the list.');
+    const altitude = parseAltitude(experience.altitude);
+    if (altitude === 'bad') return setError('Highest altitude should be in metres, up to 8,849.');
+    if (!experience.fitness) return setError('Pick how fit you are.');
+    if (!gender) return setError('Pick a gender, or "Prefer not to say".');
+    if (local == null) return setError('Tell us whether you are a Nepali citizen.');
     setError(null);
-    update.mutate(
-      { name: name.trim(), country, experience },
-      { onError: (e) => setError(e.message) },
-    );
+    try {
+      // Private details first: saving the name finishes sign-up and closes this step.
+      await updatePrivate.mutateAsync({ gender, is_local: local });
+      await update.mutateAsync({
+        name: name.trim(),
+        country,
+        multiday_treks: experience.treks,
+        max_altitude_m: altitude,
+        fitness: experience.fitness,
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
   }
 
   return (
@@ -195,7 +213,7 @@ function ProfileStep() {
           Tell the group who you are
         </T>
         <T v="small" tone="text2">
-          Hosts see this when you ask to join their trek.
+          Hosts see your name, country and trekking level when you ask to join their trek.
         </T>
       </View>
       <Field label="Name">
@@ -212,15 +230,11 @@ function ProfileStep() {
       <Field label="Where are you from?">
         <CountryPicker value={country} onChange={setCountry} />
       </Field>
-      <Field label="Trekking experience">
-        <Segmented
-          value={experience}
-          onChange={setExperience}
-          options={(Object.keys(EXPERIENCE) as Experience[]).map((k) => ({ value: k, label: EXPERIENCE[k] }))}
-        />
-      </Field>
+      <ExperienceFields value={experience} onChange={setExperience} />
+      <GenderField value={gender} onChange={setGender} />
+      <LocalField value={local} onChange={setLocal} />
       <ErrorNote message={error} />
-      <Button label="Finish" onPress={save} loading={update.isPending} full />
+      <Button label="Finish" onPress={save} loading={busy} full />
     </View>
   );
 }

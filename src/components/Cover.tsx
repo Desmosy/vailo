@@ -45,8 +45,8 @@ export const HERO = require('@/assets/photos/hero.jpg') as number;
 const byKey = new Map(LIBRARY.map((p) => [p.key, p.source]));
 
 /**
- * Which picture a trek shows. `cover_url` is either a library pick stored as
- * "art:<key>", a photo the host uploaded, or empty, in which case the trek's
+ * Which picture an event shows. `cover_url` is either a library pick stored as
+ * "art:<key>", a photo the host uploaded, or empty, in which case the event's
  * seed picks one of its region's pictures so it never changes.
  */
 export function coverSource(region: Region, seed: number, url?: string | null): number | string {

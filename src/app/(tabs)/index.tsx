@@ -7,29 +7,30 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { regionPicture } from '@/components/Cover';
 import { Grain } from '@/components/Grain';
 import { Icon } from '@/components/Icon';
-import { BadgeCheck, CalendarDays, DoorOpen, Gauge, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
+import { BadgeCheck, CalendarDays, Gauge, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
 import { FilterPill, Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
-import { TrekCard } from '@/components/TrekCard';
-import { TrekGrid } from '@/components/TrekGrid';
+import { EventCard } from '@/components/EventCard';
+import { EventGrid } from '@/components/EventGrid';
 import { Button, Empty, ErrorNote, Loading, T } from '@/components/ui';
-import { useTreks } from '@/lib/api';
+import { useEvents } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { DIFFICULTY, REGIONS, region as regionOf } from '@/lib/catalog';
 import { LENGTH, WHEN, clearFilters, isFiltering, matches, setFilters, useFilters } from '@/lib/filters';
-import { trekState } from '@/lib/trek';
-import type { Difficulty, Region, Trek } from '@/lib/types';
+import { eventState } from '@/lib/event';
+import type { Difficulty, Region, Event } from '@/lib/types';
 import { font, pstyle, radius, space, useTheme, useWide } from '@/theme';
 
-type Tag = 'all' | 'guide' | 'booked' | 'open' | 'high' | 'flex';
+type Tag = 'all' | 'guide' | 'booked' | 'beginners' | 'women' | 'high' | 'flex';
 
-const TAGS: { id: Tag; label: string; icon: typeof Users; test: (t: Trek) => boolean }[] = [
+const TAGS: { id: Tag; label: string; icon: typeof Users; test: (t: Event) => boolean }[] = [
   { id: 'all', label: 'All', icon: Sparkles, test: () => true },
-  { id: 'guide', label: 'Split a guide', icon: Users, test: (t) => t.guide === 'sharing' },
-  { id: 'booked', label: 'Guide booked', icon: BadgeCheck, test: (t) => t.guide === 'arranged' },
-  { id: 'open', label: 'Open group', icon: DoorOpen, test: (t) => !t.approval_required },
+  { id: 'guide', label: 'Looking for a guide', icon: Users, test: (t) => t.guide_slot === 'open' },
+  { id: 'booked', label: 'Licensed guide', icon: BadgeCheck, test: (t) => t.guide_assignment?.guide.licence_status === 'verified' },
+  { id: 'beginners', label: 'Open to beginners', icon: Sparkles, test: (t) => t.min_level === 'new' },
+  { id: 'women', label: 'Women only', icon: Users, test: (t) => t.women_only },
   { id: 'high', label: '4,000 m+', icon: Mountain, test: (t) => (t.max_altitude_m ?? 0) >= 4000 },
   { id: 'flex', label: 'Flexible', icon: Shuffle, test: (t) => t.flexible_dates },
 ];
@@ -44,27 +45,27 @@ const CARD = 196;
 export default function Explore() {
   const t = useTheme();
   const wide = useWide();
-  const treks = useTreks();
+  const events = useEvents();
   const { userId } = useAuth();
   const requireAuth = useRequireAuth();
   const f = useFilters();
   const [tag, setTag] = useState<Tag>('all');
 
-  const all = useMemo(() => treks.data ?? [], [treks.data]);
+  const all = useMemo(() => events.data ?? [], [events.data]);
   const filtering = isFiltering(f) || tag !== 'all';
   const host = () => requireAuth(() => router.push('/create'));
 
   const shown = useMemo(() => {
     const test = TAGS.find((k) => k.id === tag)!.test;
-    return all.filter((trek) => test(trek) && matches(trek, f, regionOf(trek.region).name));
+    return all.filter((event) => test(event) && matches(event, f, regionOf(event.region).name));
   }, [all, tag, f]);
 
   const filling = all
-    .map((trek) => ({ trek, left: trekState(trek, userId).spotsLeft }))
+    .map((event) => ({ event, left: eventState(event, userId).spotsLeft }))
     .filter((x) => x.left != null && x.left > 0 && x.left <= 4)
     .sort((a, b) => a.left! - b.left!)
-    .map((x) => x.trek);
-  const byRegion = REGIONS.map((r) => ({ r, n: all.filter((trek) => trek.region === r.id).length }))
+    .map((x) => x.event);
+  const byRegion = REGIONS.map((r) => ({ r, n: all.filter((event) => event.region === r.id).length }))
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n);
 
@@ -107,10 +108,10 @@ export default function Explore() {
         </View>
 
         <View style={{ marginTop: space[5] }}>
-          {treks.isLoading ? (
+          {events.isLoading ? (
             <Loading />
-          ) : treks.error ? (
-            <ErrorNote message={`Could not load treks. ${treks.error.message}`} />
+          ) : events.error ? (
+            <ErrorNote message={`Could not load treks. ${events.error.message}`} />
           ) : filtering ? (
             <View style={{ gap: space[4] }}>
               <Heading
@@ -135,21 +136,21 @@ export default function Explore() {
                   }
                 />
               ) : (
-                <TrekGrid treks={shown} />
+                <EventGrid events={shown} />
               )}
             </View>
           ) : (
             <View style={{ gap: space[10] }}>
               <Shelf title="Leaving soon" adorn={<Icon name="stars" size={30} />}>
-                {all.slice(0, 10).map((trek) => (
-                  <TrekCard key={trek.id} trek={trek} width={CARD} />
+                {all.slice(0, 10).map((event) => (
+                  <EventCard key={event.id} event={event} width={CARD} />
                 ))}
               </Shelf>
 
               {filling.length > 0 ? (
                 <Shelf title="A few spots left">
-                  {filling.map((trek) => (
-                    <TrekCard key={trek.id} trek={trek} width={CARD} />
+                  {filling.map((event) => (
+                    <EventCard key={event.id} event={event} width={CARD} />
                   ))}
                 </Shelf>
               ) : null}
@@ -161,7 +162,7 @@ export default function Explore() {
 
               <View style={{ gap: space[3] }}>
                 <Heading>Everything coming up</Heading>
-                <TrekGrid treks={all} />
+                <EventGrid events={all} />
               </View>
             </View>
           )}
@@ -222,7 +223,7 @@ function Banner({ onHost }: { onHost: () => void }) {
   );
 }
 
-/** One small tile per region with treks in it. */
+/** One small tile per region with events in it. */
 function Regions({ regions }: { regions: { r: (typeof REGIONS)[number]; n: number }[] }) {
   const wide = useWide();
   const open = (id: Region) => setFilters({ region: id });

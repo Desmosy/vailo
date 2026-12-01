@@ -1,4 +1,4 @@
-import type { Difficulty, Experience, Guide, Region } from './types';
+import type { Difficulty, Experience, Gender, Region } from './types';
 
 export const REGIONS: {
   id: Region;
@@ -25,17 +25,52 @@ export const DIFFICULTY: Record<Difficulty, { label: string; hint: string }> = {
   strenuous: { label: 'Strenuous', hint: 'High passes, remote, 7+ hour days' },
 };
 
-export const GUIDE: Record<Guide, { label: string; detail: string }> = {
-  arranged: { label: 'Guide booked', detail: 'The host has already arranged a guide.' },
-  sharing: { label: 'Splitting a guide', detail: 'The group will hire a guide and split the cost.' },
-  none: { label: 'No guide', detail: 'Self-guided. Check that the route allows it.' },
-  undecided: { label: 'Not decided', detail: 'To be agreed in the group chat.' },
+/** The two choices a host makes about the guide slot when posting a trek. */
+export const GUIDE_CHOICE: Record<'open' | 'none', { label: string; detail: string }> = {
+  open: {
+    label: 'Keep a place for a guide',
+    detail: 'One place in the group is held for a guide. Invite one after you post, or let guides offer.',
+  },
+  none: { label: 'No guide', detail: 'No place is held. We still recommend a licensed guide.' },
 };
 
+export const GUIDE_REMINDER =
+  'Take a licensed guide. Many routes require one and the rules change, so check the current ones with the Nepal Tourism Board.';
+
 export const EXPERIENCE: Record<Experience, string> = {
-  first: 'First trek',
-  some: 'A few treks',
+  new: 'New to trekking',
+  some: 'Some experience',
   seasoned: 'Seasoned',
+};
+
+/** What each level means, for hosts choosing a minimum. */
+export const MIN_LEVEL: Record<Experience, { label: string; detail: string }> = {
+  new: { label: 'Anyone', detail: 'Open to people on their first multi-day trek.' },
+  some: { label: 'Some experience', detail: 'At least one multi-day trek, or been above 3,000 m.' },
+  seasoned: { label: 'Seasoned', detail: 'Four or more multi-day treks, or been above 5,000 m.' },
+};
+
+/** Mirrors the database: the level from multi-day treks and highest altitude. */
+export function experienceOf(multidayTreks: number, maxAltitude: number | null): Experience {
+  const alt = maxAltitude ?? 0;
+  if (multidayTreks >= 4 || alt >= 5000) return 'seasoned';
+  if (multidayTreks >= 1 || alt >= 3000) return 'some';
+  return 'new';
+}
+
+export const FITNESS: Record<number, string> = {
+  1: 'Getting started',
+  2: 'Walks often',
+  3: 'Fit',
+  4: 'Very fit',
+  5: 'Trains hard',
+};
+
+export const GENDER: Record<Gender, string> = {
+  woman: 'Woman',
+  man: 'Man',
+  non_binary: 'Non-binary',
+  prefer_not_to_say: 'Prefer not to say',
 };
 
 export type Route = {
@@ -108,3 +143,9 @@ export const routeOf = (key?: string | null) => ROUTES.find((r) => r.key === key
 
 /** Months (0 = January) usually considered trekking season in most of Nepal. */
 export const SEASON: Record<'good' | 'fair', number[]> = { good: [2, 3, 4, 9, 10], fair: [1, 8, 11] };
+
+/** Review tags, the same list as review_tags() in the database. Pick up to 3. */
+export const REVIEW_TAGS = {
+  good: ['Reliable', 'Good company', 'Good pace', 'Well prepared', 'Helpful', 'Calm when it got hard', 'Knows the route'],
+  bad: ['Often late', 'Unprepared', 'Hard to reach', 'Did not pull their weight'],
+} as const;

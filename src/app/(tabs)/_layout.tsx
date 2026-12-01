@@ -1,10 +1,12 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Camera, Compass, Map, MessageCircle, User } from '@/components/Icon';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, type PressableProps } from 'react-native';
+import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { T } from '@/components/ui';
+import { useUnreadCount } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { useTheme, useWide, type Theme } from '@/theme';
 
 type IconType = typeof Compass;
@@ -14,11 +16,20 @@ function TabButton({
   label,
   isFocused,
   t,
+  badge,
   ...props
-}: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme }) {
+}: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme; badge?: number }) {
   return (
-    <Pressable {...(props as PressableProps)} accessibilityRole="tab" accessibilityState={{ selected: !!isFocused }} style={styles.tab}>
-      <Icon size={23} color={isFocused ? t.text : t.text3} strokeWidth={isFocused ? 2.1 : 1.7} />
+    <Pressable
+      {...(props as PressableProps)}
+      accessibilityRole="tab"
+      accessibilityLabel={badge ? `${label}, ${badge} new` : label}
+      accessibilityState={{ selected: !!isFocused }}
+      style={styles.tab}>
+      <View>
+        <Icon size={23} color={isFocused ? t.text : t.text3} strokeWidth={isFocused ? 2.1 : 1.7} />
+        {badge ? <View style={[styles.dot, { backgroundColor: t.accent, borderColor: t.bg }]} /> : null}
+      </View>
       <T v="micro" tone={isFocused ? 'text' : 'text3'}>
         {label}
       </T>
@@ -30,10 +41,12 @@ export default function TabsLayout() {
   const t = useTheme();
   const wide = useWide();
   const insets = useSafeAreaInsets();
+  const { userId } = useAuth();
+  const unread = useUnreadCount(userId);
 
-  const trigger = (name: string, href: string, icon: IconType, label: string): ReactNode => (
+  const trigger = (name: string, href: string, icon: IconType, label: string, badge?: number): ReactNode => (
     <TabTrigger name={name} href={href as never} asChild>
-      <TabButton icon={icon} label={label} t={t} />
+      <TabButton icon={icon} label={label} t={t} badge={badge} />
     </TabTrigger>
   );
 
@@ -50,7 +63,7 @@ export default function TabsLayout() {
         {trigger('index', '/', Compass, 'Explore')}
         {trigger('feed', '/feed', Camera, 'Feed')}
         {trigger('trips', '/trips', Map, 'My treks')}
-        {trigger('inbox', '/inbox', MessageCircle, 'Messages')}
+        {trigger('inbox', '/inbox', MessageCircle, 'Messages', unread)}
         {trigger('profile', '/profile', User, 'Profile')}
       </TabList>
     </Tabs>
@@ -59,5 +72,6 @@ export default function TabsLayout() {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1 },
+  dot: { position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, height: 58 },
 });

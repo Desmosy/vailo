@@ -355,7 +355,27 @@ export function ErrorNote({ message }: { message?: string | null }) {
   );
 }
 
+// ---------------------------------------------------------------------------
+// Stepper: a small round + or - button for counts
+// ---------------------------------------------------------------------------
+
+export function Stepper({ label, disabled, onPress, children }: { label: string; disabled: boolean; onPress: () => void; children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={6}
+      style={[styles.stepper, { backgroundColor: t.pill, opacity: disabled ? 0.35 : 1 }]}>
+      {children}
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  stepper: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
   button: {
     flexDirection: 'row',
     alignItems: 'center',
