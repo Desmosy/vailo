@@ -13,8 +13,24 @@ import { supabase } from './supabase';
 export const PACK_ROUTES = ['abc'];
 export const hasPack = (routeKey: string | null | undefined) => !!routeKey && PACK_ROUTES.includes(routeKey);
 
-/** OpenFreeMap while we build; our own Nepal tiles before anyone relies on it offline (ADR 0002). */
-export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE || 'https://tiles.openfreemap.org/styles/liberty';
+/**
+ * A quiet, pale base map so the trail and markers carry the colour. OpenFreeMap
+ * while we build; our own Nepal tiles before anyone relies on it offline (ADR 0002).
+ */
+export const MAP_STYLE = process.env.EXPO_PUBLIC_MAP_STYLE || 'https://tiles.openfreemap.org/styles/positron';
+
+/** Below this zoom, Teahouses are counted on their village instead of drawn one by one. */
+export const TEAHOUSE_ZOOM = 13;
+
+/** Marker images, one per kind of place (made by scripts/make-map-icons.mjs). */
+export const MARKER_IMAGES = {
+  teahouse: require('@/assets/map/teahouse.png'),
+  checkpoint: require('@/assets/map/checkpoint.png'),
+  hazard: require('@/assets/map/hazard.png'),
+  water: require('@/assets/map/water.png'),
+  health: require('@/assets/map/health.png'),
+  viewpoint: require('@/assets/map/viewpoint.png'),
+} as const;
 
 export type PlaceKind = 'village' | 'teahouse' | 'checkpoint' | 'hazard' | 'water' | 'health' | 'viewpoint';
 
@@ -43,6 +59,9 @@ export type Stage = {
   down_m: number;
   hours: [number, number];
   sleep_m: number;
+  /** Where the day starts and ends, in km along the trail (going down, km_to < km_from). */
+  km_from: number;
+  km_to: number;
   note: string;
   warning?: string;
 };
@@ -60,8 +79,8 @@ export type RoutePack = {
   /** [west, south, east, north] */
   bounds: [number, number, number, number];
   line: [number, number][];
-  /** [km along the trail, metres] */
-  profile: [number, number][];
+  /** Every 100 m along the trail: [km, metres, longitude, latitude]. */
+  profile: [number, number, number, number][];
   places: Place[];
   stages: Stage[];
   warnings: Warning[];
@@ -188,6 +207,8 @@ export function useSetRoutePack() {
 
 /** The pack as GeoJSON for the map: the trail line and one point per place. */
 export function packGeoJSON(pack: RoutePack) {
+  const teahouses = new Map<string, number>();
+  for (const p of pack.places) if (p.kind === 'teahouse' && p.near) teahouses.set(p.near, (teahouses.get(p.near) ?? 0) + 1);
   return {
     line: {
       type: 'Feature' as const,
@@ -196,12 +217,30 @@ export function packGeoJSON(pack: RoutePack) {
     },
     places: {
       type: 'FeatureCollection' as const,
-      features: pack.places.map((p) => ({
-        type: 'Feature' as const,
-        id: p.id,
-        properties: { id: p.id, kind: p.kind, name: p.name, color: KIND[p.kind].color, major: p.kind === 'village' ? 1 : 0 },
-        geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] },
-      })),
+      features: pack.places.map((p) => {
+        const n = p.kind === 'village' ? (teahouses.get(p.name) ?? 0) : 0;
+        return {
+          type: 'Feature' as const,
+          id: p.id,
+          properties: {
+            id: p.id,
+            kind: p.kind,
+            name: p.name,
+            // Shown under a village's name when zoomed out, instead of its teahouse markers.
+            sub: n ? `${n} teahouse${n === 1 ? '' : 's'}` : '',
+          },
+          geometry: { type: 'Point' as const, coordinates: [p.lng, p.lat] },
+        };
+      }),
     },
   };
+}
+
+/** The point on the trail at a given km, for the height chart's cursor. */
+export function pointAt(pack: RoutePack, km: number): [number, number] | null {
+  const p = pack.profile;
+  if (!p.length) return null;
+  let best = p[0];
+  for (const x of p) if (Math.abs(x[0] - km) < Math.abs(best[0] - km)) best = x;
+  return [best[2], best[3]];
 }

@@ -110,7 +110,7 @@ export default function EventPage() {
       <GuideSection event={t} />
       {t.description ? (
         <View>
-          <SectionTitle>The plan</SectionTitle>
+          <SectionTitle>About this trek</SectionTitle>
           <T v="lead">{t.description}</T>
         </View>
       ) : null}
