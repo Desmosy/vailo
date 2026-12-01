@@ -33,7 +33,7 @@ A Host taking someone out of the group before the Event starts, with a private r
 _Avoid_: Kick, ban, eject
 
 **Big change**:
-A change to an Event that alters what a member pays, where, when or who with: the dates, the route, attaching or removing the Guide once people have joined, raising the Guide's fee, turning women-only on or off, or raising the rough cost by more than 10%. Everyone in the group must Reconfirm.
+A change to an Event that alters what a member pays, where, when or who with: the dates, the route, attaching or removing the Guide once people have joined, raising the Guide's fee, turning women-only on or off, raising the rough cost by more than 10%, or making the Trek Plan harder (a faster Pace, a new altitude warning, a higher top Night or a longer longest day). Everyone in the group must Reconfirm.
 _Avoid_: Major edit, material change
 
 **Reconfirm**:
@@ -145,6 +145,34 @@ _Avoid_: Poster, flyer, share image
 **Route Pack**:
 Everything Vailo's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
 _Avoid_: Trek guide, route guide, premium map
+
+**Stop**:
+A place on a Route where groups can sleep, such as Chhomrong, Sinuwa or Deurali.
+_Avoid_: Checkpoint (that is where permits are checked), camp, station
+
+**Night**:
+One night of an Event, spent at one Stop or off the trail.
+_Avoid_: Overnight, stay (except in Stay Request)
+
+**Trek Plan**:
+The Host's choice of where the group sleeps each Night of an Event. It sets how far and how high the group goes each day.
+_Avoid_: Itinerary (that is the Host's free text), schedule, route plan
+
+**Guide suggestion**:
+A change to a Trek Plan proposed by the Event's Guide, such as adding a Night at Deurali. The Host accepts or declines it; nothing changes until they accept.
+_Avoid_: Guide edit, recommendation, request
+
+**Pace**:
+How hard a Trek Plan is: Relaxed, Steady or Fast, from the hours walked each day and how quickly it gains height.
+_Avoid_: Speed, intensity, difficulty (that is the Route's)
+
+**Checked**:
+Said of a Route Pack once a licensed Guide who works the Route has reviewed it and Staff have confirmed its Teahouses by phone, with the date. Until then it is a draft; after a season it may be out of date.
+_Avoid_: Verified (that is for people), approved, official
+
+**Variant**:
+Another way along part of a Route, such as starting from Nayapul through Ghandruk instead of from Jhinu Danda. A Route Pack has one main way and may have variants.
+_Avoid_: Alternative route, detour, option
 
 **Teahouse**:
 A place to sleep and eat on a Route, whether it calls itself a teahouse, lodge or guesthouse.
