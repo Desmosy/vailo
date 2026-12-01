@@ -8,6 +8,10 @@ A place to find people to trek with and a licensed guide to take you, starting w
 A planned group trek on fixed dates that people can ask to join. People using the app see it called a "trek".
 _Avoid_: Trip, hike, outing
 
+**Route**:
+A well-known trekking path, such as Langtang Valley, with its stops, altitudes and permits. An Event may follow one.
+_Avoid_: Trail, path, itinerary
+
 **Host**:
 The person who posted an Event and approves who joins it. The Host is also a member of the group.
 _Avoid_: Organiser, owner, creator
@@ -65,6 +69,10 @@ _Avoid_: Guide spot, guide seat
 **Guide Assignment**:
 A Guide's place on one Event. It counts toward Group size and is marked completed or no-show, like a Membership, but never comes from a Join Request.
 _Avoid_: Guide membership, guide booking
+
+**Porter**:
+A person hired to carry a group's loads on an Event. Not a Guide, never in the Guide slot, and not counted toward Group size.
+_Avoid_: Sherpa, helper, assistant guide
 
 **Guide Offer**:
 A proposal to fill an Event's Guide slot: either a Host invites a Guide, or a Guide offers themselves. When the other side accepts, it becomes a Guide Assignment.
@@ -127,3 +135,25 @@ _Avoid_: Timeline, wall, community
 **Post**:
 One photo with a caption, optionally tagged to an Event its author had a Membership or Guide Assignment on.
 _Avoid_: Story, photo, update
+
+**Story Card**:
+A tall image of an upcoming Event, made for Instagram and Facebook Stories, carrying the Event's link. Members get one that says they are going; everyone else gets one inviting people to join.
+_Avoid_: Poster, flyer, share image
+
+## Route Packs
+
+**Route Pack**:
+Everything Vailo's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
+_Avoid_: Trek guide, route guide, premium map
+
+**Teahouse**:
+A place to sleep and eat on a Route, whether it calls itself a teahouse, lodge or guesthouse.
+_Avoid_: Lodge, guesthouse, hotel
+
+**Stay Request**:
+A Host's ask for beds for their group at one Teahouse on one night. Staff phone the Teahouse and mark it confirmed or declined. Each person pays the Teahouse themselves.
+_Avoid_: Booking, reservation
+
+**Porter Request**:
+A Host's ask for a number of Porters for an Event's dates. Staff find the Porters and confirm who is coming. The group pays the Porters directly.
+_Avoid_: Porter booking, hire
