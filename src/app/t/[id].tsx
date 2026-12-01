@@ -1,8 +1,8 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { CalendarDays, Check, Link2, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
-import { useState, type ReactNode } from 'react';
-import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
 
@@ -14,6 +14,7 @@ import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
 import { SafetySection } from '@/components/SafetySection';
+import { ShareButton, ShareSheet } from '@/components/ShareSheet';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -46,12 +47,17 @@ import { clearFilters, setFilters } from '@/lib/filters';
 import { countryName, flag } from '@/lib/countries';
 import { daysBetween, durationLabel, metres, rangeLabel, timeAgo, today } from '@/lib/format';
 import { hoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
+import { canShare, markPromptedShare, rememberVia, shouldPromptShare } from '@/lib/share';
 import type { JoinRequest, Membership, Event } from '@/lib/types';
 import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
 
 export default function EventPage() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, via } = useLocalSearchParams<{ id: string; via?: string }>();
   const wide = useWide();
+  // Arrived through a shared link: keep it so a sign-up or request is credited.
+  useEffect(() => {
+    if (via && id) rememberVia(via, id);
+  }, [via, id]);
   const { userId } = useAuth();
   const event = useEvent(id);
   const others = useEvents();
@@ -216,32 +222,6 @@ function Header({ event }: { event: Event }) {
       </T>
       {event.status === 'cancelled' ? <Badge label="Cancelled by the host" tone="red" /> : null}
     </View>
-  );
-}
-
-function ShareButton({ event }: { event: Event }) {
-  const t = useTheme();
-  const [copied, setCopied] = useState(false);
-
-  async function share() {
-    if (Platform.OS === 'web') {
-      await Clipboard.setStringAsync(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    } else {
-      await Share.share({ message: `${event.title} on Vailo: https://vailo.app/t/${event.id}` });
-    }
-  }
-
-  return (
-    <Button
-      label={copied ? 'Copied' : 'Share'}
-      variant="secondary"
-      size="sm"
-      icon={copied ? <Check size={16} color={t.green} /> : <Link2 size={16} color={t.text} />}
-      onPress={share}
-      style={{ flex: 1, alignSelf: 'auto' }}
-    />
   );
 }
 
@@ -415,6 +395,7 @@ function Ticket({ event }: { event: Event }) {
           title={`You are in, ${profile?.name.split(' ')[0] ?? ''}`}
           body={s.reconfirmed ? 'You reconfirmed. See you at the start.' : 'Sort out the details with the others in the group chat.'}
         />
+        <TellPeople event={event} />
         {chatButton}
         {confirmLeave ? (
           <View style={{ gap: space[2] }}>
@@ -585,6 +566,50 @@ function Line({ icon, title, children }: { icon: ReactNode; title: string; child
         </T>
       </View>
     </View>
+  );
+}
+
+/**
+ * Asked once per trek, the first time someone sees they are in: the moment
+ * they most want to tell people.
+ */
+function TellPeople({ event }: { event: Event }) {
+  const [show, setShow] = useState(false);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!canShare(event)) return;
+    let live = true;
+    shouldPromptShare(event.id).then((yes) => {
+      if (live && yes) setShow(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [event]);
+
+  if (!show) return null;
+  const done = () => {
+    setShow(false);
+    markPromptedShare(event.id);
+  };
+  return (
+    <>
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Button label="Tell people you're going" size="sm" onPress={() => setOpen(true)} style={{ flex: 1, alignSelf: 'auto' }} />
+        <Button label="Not now" size="sm" variant="ghost" onPress={done} />
+      </View>
+      <ShareSheet
+        event={event}
+        visible={open}
+        onClose={() => {
+          setOpen(false);
+          done();
+        }}
+        title="You're in. Tell people?"
+        body="Post your card to your story. Friends who tap the link can ask to join the group."
+      />
+    </>
   );
 }
 

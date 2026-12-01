@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { artSource } from '@/components/Cover';
 import { Page } from '@/components/Page';
-import { Appeals, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, StaffLog, Tabs } from '@/components/StaffQueues';
+import { Appeals, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, ShareTotals, StaffLog, Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
 import {
@@ -24,7 +24,7 @@ import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import { space } from '@/theme';
 
-type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'log';
+type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'log';
 
 /** Staff only: every queue the team works from. The database refuses anyone else, and logs every action. */
 export default function Staff() {
@@ -44,6 +44,7 @@ export default function Staff() {
     { key: 'appeals', label: 'Appeals', badge: appeals.data?.length },
     { key: 'penalties', label: 'Strikes and bans' },
     { key: 'medical', label: 'Medical info' },
+    { key: 'sharing', label: 'Sharing' },
     { key: 'log', label: 'Log' },
   ];
 
@@ -69,6 +70,7 @@ export default function Staff() {
             {queue === 'appeals' ? <Appeals /> : null}
             {queue === 'penalties' ? <Penalties /> : null}
             {queue === 'medical' ? <MedicalRelease /> : null}
+            {queue === 'sharing' ? <ShareTotals /> : null}
             {queue === 'log' ? <StaffLog /> : null}
           </View>
         )}
