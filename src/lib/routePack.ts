@@ -114,6 +114,8 @@ export type RoutePack = {
   checked_on_trail: string | null;
   /** The reviewing Guide, only if they agreed to be named. */
   checked_by_guide?: string | null;
+  /** A guide price for Porter Requests on this Route. */
+  porters?: { usd_per_day: [number, number]; carry_kg: number; note: string };
   /** The way in this copy follows, and the ways the Route offers (Variants). */
   way?: { id: string | null; name: string; summary?: string };
   ways?: { id: string | null; name: string; summary?: string }[];
@@ -225,6 +227,9 @@ export type RoutePackTrialRow = {
   going: number;
   opened: number;
   saved_offline: number;
+  /** Stay Requests the Host sent (any outcome). */
+  stay_requests: number;
+  porter_requests: number;
 };
 
 export function useRoutePackTrial(enabled: boolean) {

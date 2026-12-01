@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { canAskForBeds, NightStay } from '@/components/Stays';
 import { Badge, Button, Card, ErrorNote, SectionTitle, T } from '@/components/ui';
 import { EXPERIENCE } from '@/lib/catalog';
 import { addDays, weekday } from '@/lib/format';
+import { useRoutePack } from '@/lib/routePack';
+import { stayByNight, useStayRequests } from '@/lib/stays';
 import { PACE_LABEL, PACE_LEVEL, useCloseSuggestion, usePlanSuggestions, type Pace, type PlanDay, type PlanSuggestion } from '@/lib/trekPlan';
 import type { Event, Experience } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
@@ -29,9 +32,27 @@ export function dayLine(d: PlanDay) {
  * night, how hard each day is, and the Pace with its reasons. The map and the
  * teahouses stay in the Route Pack.
  */
-export function WhereWeSleep({ event, isHost, isGuide = false }: { event: Event; isHost: boolean; isGuide?: boolean }) {
+export function WhereWeSleep({
+  event,
+  isHost,
+  isGuide = false,
+  inGroup = false,
+  groupSize = 1,
+}: {
+  event: Event;
+  isHost: boolean;
+  isGuide?: boolean;
+  /** Members going, the Host and the Guide see Stay Requests. */
+  inGroup?: boolean;
+  groupSize?: number;
+}) {
   const t = useTheme();
   const plan = event.plan_days;
+  const stays = useStayRequests(event.id, inGroup && !!event.route_pack && !!plan);
+  const byNight = stayByNight(stays.data);
+  // The Host picks Teahouses from the Route Pack when asking for beds.
+  const pack = useRoutePack(event.id, isHost && !!event.route_pack && !!plan && canAskForBeds(event));
+  const teahousesAt = (stop: string) => (pack.data?.pack.places ?? []).filter((p) => p.kind === 'teahouse' && p.near === stop);
   const suggestions = usePlanSuggestions(event.id, (isHost || isGuide) && !!event.route_pack);
   const pending = (suggestions.data ?? []).filter((x) => x.status === 'pending');
   const extras = (
@@ -78,6 +99,17 @@ export function WhereWeSleep({ event, isHost, isGuide = false }: { event: Event;
                     {d.warning}
                   </T>
                 </View>
+              ) : null}
+              {inGroup && event.route_pack && d.sleep && d.sleep.ele != null ? (
+                <NightStay
+                  event={event}
+                  night={d.day}
+                  stopName={d.sleep.name}
+                  request={byNight.get(d.day)}
+                  isHost={isHost}
+                  teahouses={teahousesAt(d.sleep.name)}
+                  groupSize={groupSize}
+                />
               ) : null}
             </View>
           </View>

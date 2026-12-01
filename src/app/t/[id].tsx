@@ -11,6 +11,7 @@ import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
 import { RoutePackSection } from '@/components/RoutePackSection';
+import { PortersSection } from '@/components/Porters';
 import { PaceBadge, PlanCheck, WhereWeSleep } from '@/components/TrekPlan';
 import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
@@ -116,7 +117,8 @@ export default function EventPage() {
           <T v="lead">{t.description}</T>
         </View>
       ) : null}
-      <WhereWeSleep event={t} isHost={s.isHost} isGuide={s.guideInChat} />
+      <WhereWeSleep event={t} isHost={s.isHost} isGuide={s.guideInChat} inGroup={s.isHost || s.isGoing || s.guideInChat} groupSize={s.going.length} />
+      <PortersSection event={t} isHost={s.isHost} inGroup={s.isHost || s.isGoing || s.guideInChat} />
       {route && route.stops.length > 1 ? (
         <View>
           <SectionTitle sub={`From ${metres(route.stops[0][1])} up to ${metres(route.max_altitude_m)}`}>Altitude along the way</SectionTitle>

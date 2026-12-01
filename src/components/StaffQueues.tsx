@@ -600,7 +600,7 @@ export function RoutePackTrial() {
               </View>
               {e.route_pack ? (
                 <T v="small" tone="text2">
-                  {u ? `${u.opened} of ${u.going} going opened it · ${u.saved_offline} saved the map offline` : 'On. Nobody has opened it yet.'}
+                  {u ? `${u.opened} of ${u.going} going opened it · ${u.saved_offline} saved the map offline · ${u.stay_requests} asked for beds · ${u.porter_requests} for porters` : 'On. Nobody has opened it yet.'}
                 </T>
               ) : null}
             </Card>

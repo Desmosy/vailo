@@ -6564,5 +6564,13 @@
     }
    ]
   }
- ]
+ ],
+ "porters": {
+  "usd_per_day": [
+   20,
+   25
+  ],
+  "carry_kg": 20,
+  "note": "A guide price, not a quote. It usually covers the porter's own food and bed. Two trekkers often share one porter, about 10 kg each. Pay each porter directly at the end, and a tip of about a day's pay is usual."
+ }
 }
