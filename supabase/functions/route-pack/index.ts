@@ -14,7 +14,9 @@
 //       A Fast or warned plan needs `acknowledge`; without it the answer is 409
 //       with what needs acknowledging.
 //
-// The packs are files in ./packs, one per Route key.
+// A pack is a file in ./packs (trail, heights, days, warnings, permits) plus
+// the Route's Stops and Teahouses and its Checked review from the database,
+// merged here (ADR 0003).
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2.86.0';
 
@@ -30,12 +32,92 @@ const cors = {
 const json = (body: unknown, status = 200, extra: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, 'content-type': 'application/json', ...extra } });
 
-const cache = new Map<string, Record<string, unknown>>();
-async function pack(route: string) {
-  if (!cache.has(route)) {
-    cache.set(route, JSON.parse(await Deno.readTextFile(new URL(`./packs/${route}.json`, import.meta.url))));
+const files = new Map<string, Record<string, unknown>>();
+async function file(route: string) {
+  if (!files.has(route)) {
+    files.set(route, JSON.parse(await Deno.readTextFile(new URL(`./packs/${route}.json`, import.meta.url))));
   }
-  return cache.get(route)!;
+  return files.get(route)!;
+}
+
+const admin = () =>
+  createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+type StopRow = { id: string; name: string; lng: number; lat: number; ele: number | null; km: number; osm: string | null };
+type TeahouseRow = {
+  id: string;
+  stop_id: string;
+  name: string;
+  lng: number | null;
+  lat: number | null;
+  km: number | null;
+  phone: string | null;
+  osm: string | null;
+  note: string | null;
+  season: 'open' | 'closed' | 'unknown';
+  shower: boolean | null;
+  charging: boolean | null;
+  wifi: boolean | null;
+  beds: number | null;
+  confirmed_at: string | null;
+};
+
+// Staff edits show up within a minute.
+const merged = new Map<string, { at: number; pack: Record<string, unknown> }>();
+async function pack(route: string) {
+  const hit = merged.get(route);
+  if (hit && Date.now() - hit.at < 60_000) return hit.pack;
+  const db = admin();
+  const [f, stops, teahouses, check] = await Promise.all([
+    file(route),
+    db.from('route_stops').select('id, name, lng, lat, ele, km, osm').eq('route_key', route),
+    db
+      .from('teahouses')
+      .select('id, stop_id, name, lng, lat, km, phone, osm, note, season, shower, charging, wifi, beds, confirmed_at')
+      .eq('route_key', route)
+      .not('km', 'is', null),
+    db.from('route_pack_checks').select('checked_at, guide_credited, guide:guides(name)').eq('route_key', route).maybeSingle(),
+  ]);
+  if (stops.error) throw stops.error;
+  if (teahouses.error) throw teahouses.error;
+  const stopName = new Map((stops.data as StopRow[]).map((s) => [s.id, s.name]));
+  const places = [
+    ...(stops.data as StopRow[]).map((s) => ({
+      id: s.id,
+      kind: 'village',
+      name: s.name,
+      lng: s.lng,
+      lat: s.lat,
+      ele: s.ele ?? undefined,
+      km: Number(s.km),
+      source: s.osm ? 'osm' : 'vailo',
+      ...(s.osm ? { osm: s.osm } : {}),
+    })),
+    ...(teahouses.data as TeahouseRow[]).map((h) => ({
+      id: h.id,
+      kind: 'teahouse',
+      name: h.name,
+      lng: h.lng,
+      lat: h.lat,
+      km: Number(h.km),
+      near: stopName.get(h.stop_id),
+      source: h.osm ? 'osm' : 'vailo',
+      ...(h.osm ? { osm: h.osm } : {}),
+      ...(h.phone ? { phone: h.phone } : {}),
+      ...(h.note ? { note: h.note } : {}),
+      stay: { season: h.season, shower: h.shower, charging: h.charging, wifi: h.wifi, beds: h.beds, confirmed: h.confirmed_at },
+    })),
+    ...(f.places as unknown[]),
+  ];
+  const c = check.data as { checked_at: string; guide_credited: boolean; guide: { name: string } | null } | null;
+  const p = {
+    ...f,
+    places,
+    checked_on_trail: c?.checked_at ?? null,
+    checked_by_guide: c?.guide_credited ? (c.guide?.name ?? null) : null,
+  };
+  merged.set(route, { at: Date.now(), pack: p });
+  return p;
 }
 
 Deno.serve(async (req) => {
@@ -140,8 +222,7 @@ async function savePlan(req: Request, db: SupabaseClient) {
   const harder = harderThan(old, result);
   const metrics = { pace: result.pace, warnings: result.warnings, topSleep: result.topSleep, longestHours: result.longestHours, maxJump: result.maxJump };
 
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-  const { data, error } = await admin.rpc('save_trek_plan', {
+  const { data, error } = await admin().rpc('save_trek_plan', {
     p_event: e.id,
     p_host: me,
     p_nights: nights.map((id, i) => {

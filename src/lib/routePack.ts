@@ -48,7 +48,45 @@ export type Place = {
   note?: string;
   source: 'osm' | 'vailo';
   osm?: string;
+  /** Teahouses: what Staff last heard on the phone. */
+  stay?: Stay;
 };
+
+export type Stay = {
+  season: 'open' | 'closed' | 'unknown';
+  shower: boolean | null;
+  charging: boolean | null;
+  wifi: boolean | null;
+  beds: number | null;
+  /** When Staff last confirmed it by phone (YYYY-MM-DD). */
+  confirmed: string | null;
+};
+
+/** "Open this season · shower · charging · no wifi · 24 beds". Empty when nothing is known. */
+export function stayLine(stay: Stay | undefined) {
+  if (!stay) return '';
+  const parts: string[] = [];
+  if (stay.season === 'open') parts.push('Open this season');
+  if (stay.season === 'closed') parts.push('Closed this season');
+  const has = (v: boolean | null, word: string) => {
+    if (v === true) parts.push(word);
+    if (v === false) parts.push(`no ${word}`);
+  };
+  has(stay.shower, 'hot shower');
+  has(stay.charging, 'charging');
+  has(stay.wifi, 'wifi');
+  if (stay.beds) parts.push(`${stay.beds} beds`);
+  return parts.join(' · ');
+}
+
+/** A Checked pack goes stale after a season. */
+const SEASON_DAYS = 183;
+
+/** Draft, Checked, or Checked but older than a season. */
+export function checkState(pack: Pick<RoutePack, 'checked_on_trail'>, now = Date.now()): 'draft' | 'checked' | 'stale' {
+  if (!pack.checked_on_trail) return 'draft';
+  return now - Date.parse(pack.checked_on_trail) > SEASON_DAYS * 86400000 ? 'stale' : 'checked';
+}
 
 export type Stage = {
   day: number;
@@ -74,6 +112,8 @@ export type RoutePack = {
   updated: string;
   /** When someone last walked it and checked the content. Null: a draft. */
   checked_on_trail: string | null;
+  /** The reviewing Guide, only if they agreed to be named. */
+  checked_by_guide?: string | null;
   summary: string;
   getting_there: string;
   /** [west, south, east, north] */
@@ -243,4 +283,102 @@ export function pointAt(pack: RoutePack, km: number): [number, number] | null {
   let best = p[0];
   for (const x of p) if (Math.abs(x[0] - km) < Math.abs(best[0] - km)) best = x;
   return [best[2], best[3]];
+}
+
+// ---------------------------------------------------------------------------
+// Staff: Teahouses, Stops and the Checked review (ADR 0003)
+// ---------------------------------------------------------------------------
+
+export type StaffStop = { route_key: string; id: string; name: string; ele: number | null; km: number };
+export type StaffTeahouse = {
+  id: string;
+  route_key: string;
+  stop_id: string;
+  name: string;
+  km: number | null;
+  phone: string | null;
+  note: string | null;
+  season: Stay['season'];
+  shower: boolean | null;
+  charging: boolean | null;
+  wifi: boolean | null;
+  beds: number | null;
+  confirmed_at: string | null;
+  updated_at: string;
+};
+export type RouteCheck = { route_key: string; checked_at: string; guide_id: string; guide_credited: boolean };
+
+/** One Route's Stops, Teahouses and Checked review, for the Staff editor. */
+export function useStaffRoute(route: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'route', route],
+    enabled,
+    queryFn: async () => {
+      const [stops, teahouses, check] = await Promise.all([
+        supabase.from('route_stops').select('route_key, id, name, ele, km').eq('route_key', route).order('km'),
+        supabase
+          .from('teahouses')
+          .select('id, route_key, stop_id, name, km, phone, note, season, shower, charging, wifi, beds, confirmed_at, updated_at')
+          .eq('route_key', route)
+          .order('name'),
+        supabase.from('route_pack_checks').select('route_key, checked_at, guide_id, guide_credited').eq('route_key', route).maybeSingle(),
+      ]);
+      for (const r of [stops, teahouses, check]) if (r.error) throw new Error(r.error.message);
+      return {
+        stops: (stops.data ?? []) as StaffStop[],
+        teahouses: (teahouses.data ?? []) as StaffTeahouse[],
+        check: (check.data ?? null) as RouteCheck | null,
+      };
+    },
+  });
+}
+
+export type TeahousePatch = Partial<Pick<StaffTeahouse, 'name' | 'phone' | 'note' | 'season' | 'shower' | 'charging' | 'wifi' | 'beds' | 'confirmed_at'>>;
+
+export function useSaveTeahouse(route: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; patch: TeahousePatch }) => {
+      const { error } = await supabase.from('teahouses').update(v.patch).eq('id', v.id);
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff', 'route', route] }),
+  });
+}
+
+/** A Teahouse Staff heard about that isn't on the map yet. */
+export function useAddTeahouse(route: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { stopId: string; name: string; phone: string }) => {
+      const { error } = await supabase.from('teahouses').insert({ route_key: route, stop_id: v.stopId, name: v.name.trim(), phone: v.phone.trim() || null });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff', 'route', route] }),
+  });
+}
+
+export function useVerifiedGuides(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'verified-guides'],
+    enabled,
+    queryFn: async () => {
+      const { data, error } = await supabase.from('guides').select('id, name, licence_number').eq('licence_status', 'verified').order('name');
+      if (error) throw new Error(error.message);
+      return data as { id: string; name: string; licence_number: string }[];
+    },
+  });
+}
+
+export function useMarkChecked(route: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { guideId: string; credited: boolean } | null) => {
+      const { error } = v
+        ? await supabase.rpc('mark_route_pack_checked', { p_route: route, p_guide: v.guideId, p_credited: v.credited })
+        : await supabase.rpc('unmark_route_pack_checked', { p_route: route });
+      if (error) throw new Error(error.message);
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }),
+  });
 }

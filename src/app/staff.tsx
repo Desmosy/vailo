@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { artSource } from '@/components/Cover';
 import { Page } from '@/components/Page';
+import { StaffTeahouses } from '@/components/StaffTeahouses';
 import { Appeals, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, RoutePackTrial, ShareTotals, StaffLog, Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
@@ -24,7 +25,7 @@ import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import { space } from '@/theme';
 
-type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'packs' | 'log';
+type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'packs' | 'teahouses' | 'log';
 
 /** Staff only: every queue the team works from. The database refuses anyone else, and logs every action. */
 export default function Staff() {
@@ -46,6 +47,7 @@ export default function Staff() {
     { key: 'medical', label: 'Medical info' },
     { key: 'sharing', label: 'Sharing' },
     { key: 'packs', label: 'Route Packs' },
+    { key: 'teahouses', label: 'Teahouses' },
     { key: 'log', label: 'Log' },
   ];
 
@@ -73,6 +75,7 @@ export default function Staff() {
             {queue === 'medical' ? <MedicalRelease /> : null}
             {queue === 'sharing' ? <ShareTotals /> : null}
             {queue === 'packs' ? <RoutePackTrial /> : null}
+            {queue === 'teahouses' ? <StaffTeahouses /> : null}
             {queue === 'log' ? <StaffLog /> : null}
           </View>
         )}

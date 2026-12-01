@@ -37,6 +37,8 @@ export const weekday = (s: string) => DAYS[parseDay(s).getDay()];
 
 /** "Dec 8" */
 export const shortDate = (s: string) => `${monthShort(s)} ${dayOfMonth(s)}`;
+/** "Dec 1, 2026". */
+export const longDate = (s: string) => `${shortDate(s)}, ${parseDay(s).getFullYear()}`;
 
 /** "Today" / "Tomorrow" / "Dec 8" for the timeline rail. */
 export function railLabel(s: string) {

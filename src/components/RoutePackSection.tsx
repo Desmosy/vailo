@@ -4,7 +4,7 @@ import { Pressable, View } from 'react-native';
 import { Badge, Button, Card, SectionTitle, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
 import { eventState } from '@/lib/event';
-import { hasPack, useRoutePackPreview, type Warning } from '@/lib/routePack';
+import { checkState, hasPack, useRoutePackPreview, type Warning } from '@/lib/routePack';
 import type { Event } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
@@ -29,7 +29,7 @@ export function RoutePackSection({ event }: { event: Event }) {
       <Card style={{ padding: space[5], gap: space[3] }}>
         <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', flexWrap: 'wrap' }}>
           <Badge label="Route Pack included" tone="accent" />
-          {p.checked_on_trail ? null : <Badge label="Draft" tone="neutral" />}
+          {checkState(p) === 'checked' ? <Badge label="Checked" tone="green" /> : <Badge label={checkState(p) === 'stale' ? 'May be out of date' : 'Draft'} tone={checkState(p) === 'stale' ? 'amber' : 'neutral'} />}
         </View>
         <T>
           A map of the trail that works with no signal, {p.teahouses} teahouses with phone numbers,

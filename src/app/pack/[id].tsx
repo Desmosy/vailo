@@ -24,12 +24,14 @@ import {
 } from "@/components/ui";
 import { useEvent } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { rangeLabel } from "@/lib/format";
+import { longDate, rangeLabel } from "@/lib/format";
 import {
   KIND,
   MARKER_IMAGES,
+  checkState,
   pointAt,
   recordRoutePackUse,
+  stayLine,
   useRoutePack,
   type Place,
   type PlaceKind,
@@ -269,9 +271,7 @@ function PhonePack({ pack, offline, eventTitle, dates, region, event }: PackProp
                 <T v="h2" style={{ flexShrink: 1 }} numberOfLines={1}>
                   {pack.name}
                 </T>
-                {pack.checked_on_trail ? null : (
-                  <Badge label="Draft" tone="neutral" />
-                )}
+                <CheckBadge pack={pack} />
               </View>
               {s.picked ? (
                 <PickedPlace
@@ -300,7 +300,7 @@ function PhonePack({ pack, offline, eventTitle, dates, region, event }: PackProp
             height={112}
           />
           <Legend color={s.color} />
-          {pack.checked_on_trail ? null : <DraftNote />}
+          <CheckNote pack={pack} />
           <SaveOffline pack={pack} />
           <View style={{ height: 1, backgroundColor: t.border }} />
           <Lists
@@ -349,7 +349,7 @@ function Intro({
           </T>
         ) : null}
       </View>
-      {pack.checked_on_trail ? null : <DraftNote />}
+      <CheckNote pack={pack} />
       {offline ? (
         <T v="small" tone="text2">
           No connection: showing the copy saved on this device.
@@ -359,23 +359,47 @@ function Intro({
   );
 }
 
-function DraftNote() {
+function CheckBadge({ pack }: { pack: RoutePack }) {
+  const state = checkState(pack);
+  return (
+    <Badge
+      label={state === "draft" ? "Draft" : state === "stale" ? "May be out of date" : "Checked"}
+      tone={state === "checked" ? "green" : state === "stale" ? "amber" : "neutral"}
+    />
+  );
+}
+
+/** Draft, Checked (and by whom, if they agreed), or Checked long ago. */
+function CheckNote({ pack }: { pack: RoutePack }) {
   const t = useTheme();
+  const state = checkState(pack);
+  const when = pack.checked_on_trail ? longDate(pack.checked_on_trail) : "";
+  const by = pack.checked_by_guide
+    ? `reviewed by ${pack.checked_by_guide}, a licensed guide who works this route,`
+    : "reviewed by a licensed guide who works this route";
+  const tone = state === "checked" ? "green" : "amber";
   return (
     <View
       style={{
-        backgroundColor: t.amberBg,
+        backgroundColor: state === "checked" ? t.greenBg : t.amberBg,
         borderRadius: radius.md,
         padding: space[4],
         gap: 2,
       }}
     >
-      <T v="strong" tone="amber">
-        Draft: not yet checked on the trail
+      <T v="strong" tone={tone}>
+        {state === "draft"
+          ? "Draft: not yet checked on the trail"
+          : state === "stale"
+            ? `Checked ${when}: may be out of date`
+            : `Checked ${when}`}
       </T>
       <T v="small" tone="text2">
-        Written from OpenStreetMap and public sources. Lodges open and close and
-        phone numbers change, so check with your guide and ring ahead.
+        {state === "draft"
+          ? "Written from OpenStreetMap and public sources. Lodges open and close and phone numbers change, so check with your guide and ring ahead."
+          : state === "stale"
+            ? `It was ${by} and we rang the teahouses, but that was more than a season ago. Ring ahead before you rely on it.`
+            : `${by.charAt(0).toUpperCase()}${by.slice(1)} and we rang the teahouses. Each teahouse shows when we last spoke to it.`}
       </T>
     </View>
   );
@@ -585,6 +609,20 @@ function PlaceText({ place }: { place: Place }) {
         {place.ele ? ` · ${place.ele.toLocaleString("en-US")} m` : ""}
         {` · ${place.km} km along the trail`}
       </T>
+      {place.stay && stayLine(place.stay) ? (
+        <T
+          v="small"
+          tone={place.stay.season === "closed" ? "red" : "text"}
+          style={{ marginLeft: 28 }}
+        >
+          {stayLine(place.stay)}
+        </T>
+      ) : null}
+      {place.stay?.confirmed ? (
+        <T v="micro" tone="text3" style={{ marginLeft: 28 }}>
+          Confirmed by phone {longDate(place.stay.confirmed)}
+        </T>
+      ) : null}
       {place.note ? (
         <T v="small" tone="text2" style={{ marginLeft: 28 }}>
           {place.note}
