@@ -1,9 +1,10 @@
 import { ChevronLeft, ChevronRight } from '@/components/Icon';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { pstyle, space, useTheme, useWide } from '@/theme';
+import { space, useTheme, useWide } from '@/theme';
 
+import { Tap } from './Motion';
 import { T } from './ui';
 
 /** Section heading with optional detail and controls on the right. */
@@ -43,17 +44,15 @@ export function Shelf({ title, sub, adorn, children }: { title: string; sub?: st
     setX(next);
   };
   const arrow = (dir: 1 | -1, off: boolean) => (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={dir === 1 ? 'Show more' : 'Show previous'}
       disabled={off}
       onPress={() => go(dir)}
-      style={pstyle(({ hovered, pressed }) => [
-        styles.arrow,
-        { borderColor: off ? t.border : t.text, backgroundColor: hovered && !off ? t.pill : t.bg, transform: [{ scale: pressed ? 0.94 : 1 }] },
-      ])}>
+      scale={0.92}
+      style={({ hovered }) => [styles.arrow, { borderColor: off ? t.border : t.text, backgroundColor: hovered && !off ? t.pill : t.bg }]}>
       {dir === 1 ? <ChevronRight size={18} color={off ? t.text3 : t.text} /> : <ChevronLeft size={18} color={off ? t.text3 : t.text} />}
-    </Pressable>
+    </Tap>
   );
 
   return (

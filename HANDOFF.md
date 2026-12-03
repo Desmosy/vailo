@@ -2,6 +2,8 @@
 
 Read this before you change anything. It covers what the product is, how the design works and why, what is built, what was tested, and what is still missing.
 
+**Note, 1 December 2026:** sections 5, 7 and 9 were written before join requests, guides, event editing, reviews, penalties, safety and the staff area were added. For those, read `GLOSSARY.md`, `docs/adr/` and the comment at the top of each migration. Treks are called `events` in code and in the database. Sections 6 (design, now including motion), 8 and 10 are current.
+
 "Vailo" is a working name. It has not been checked for trademarks or domains. The folder and the npm package are still called `sathi`, the first working name.
 
 ## 1. What this is
@@ -35,7 +37,7 @@ npm run web             # http://localhost:8081
 
 - Sign in with any email. Get the code with `npm run dev:code -- you@example.com`, or open Mailpit at http://127.0.0.1:54324.
 - `npm run db:reset` wipes the local database and reloads the seed.
-- `npm run typecheck` passes. `npm run lint` has never been run.
+- `npm run typecheck` and `npm run lint` both pass. Keep them that way.
 - Do not start Expo with `CI=1`. It turns off file watching and you get a stale bundle.
 
 ## 4. Where things are
@@ -152,6 +154,25 @@ One family. Pills with a 1.5px ink outline (`variant="secondary"`), ink fill for
 - `useWide()` switches between them at 900px.
 - **Desktop web is zoomed 15%.** `body { zoom: 1.15 }` in `global.css` and `SCALE = 1.15` in `theme.ts` must stay equal. Because of the zoom, the window is narrower in layout units than it reports: use `useLayoutWidth()` instead of `useWindowDimensions()` for column maths, and divide `measureInWindow` results by `SCALE` (see `Menu.tsx`). Native is not zoomed.
 
+### Motion
+
+All of it lives in `components/Motion.tsx` and the `ease` / `dur` tokens in `theme.ts`. The rules come from Emil Kowalski's animation skills (https://aiforui.dev/skills, repo `emilkowalski/skills`); read `animate-expo`, `emil-design-eng` and `review-animations` there before adding motion.
+
+- `Tap` replaces `Pressable` for anything that looks like a button, pill, tile or card. It shrinks to 0.97 on press-in over 120ms. Plain text links stay `Pressable`.
+- `Enter` is the one entrance: fade plus an 8px rise, 260ms. `pop` makes it scale from 0.96 instead, from the corner you name. Menus use it so they grow out of their trigger; the sign-in card uses it from the centre.
+- `stagger(i)` gives the delay for the nth card. Only the first shelf and the grid's first paint stagger. Cards that appear after a filter change do not animate, on purpose: filtering happens too often.
+- `Skeleton` holds the place of the first shelf while treks load. `Loading` waits 250ms before showing so quick loads do not flash a spinner.
+- `Segmented` slides its white pill between options (240ms, ease-in-out).
+- Only `transform` and `opacity` move. Nothing in the interface runs longer than 300ms. Never `ease-in`, never from `scale(0)`.
+- Moving between tabs has no animation. Screen changes use the platform's own.
+- Reduce motion: components switch to a fade, and `global.css` strips any transition that moves things.
+- `lib/haptics.ts` fires on phones only, at the moment something commits (a like, a segment change). It is never the only feedback.
+- These use Reanimated 4's CSS transitions and keyframes, which run the same on web and native. They have been checked on web only.
+
+### Feeling native in a phone browser
+
+`global.css` and `public/index.html` carry the fixes: no grey tap flash, no double-tap delay, no text selection on long-pressing a control, 16px text in fields on touch screens (smaller makes iOS zoom the page), no pull-to-refresh on the page, `viewport-fit=cover`. Pinch zoom is left on. None of this can be confirmed in a desktop browser; it needs a real phone.
+
 ### Things that will bite you
 
 - `Link asChild` passes its child through a Slot that rejects style arrays and style functions. Give the child one flat object (`StyleSheet.flatten`), or the styles silently drop.
@@ -169,7 +190,8 @@ One family. Pills with a 1.5px ink outline (`variant="secondary"`), ink fill for
 - My treks, saved treks.
 - Profiles with photo, bio, experience, treks hosted.
 - Feed: post a photo with a caption and optional trek tag, like, comment, delete your own. Members only.
-- Reading pages: how it works, staying safe, photo credits.
+- Reading pages: how it works, staying safe, photo credits, terms of use, privacy. A not-found page for bad links.
+- Browser tab titles per screen, and one general link preview (title, description, picture) in `public/index.html`.
 
 ## 8. What was tested, and what was not
 
@@ -180,6 +202,8 @@ Tested by hand in a desktop browser against the local backend:
 - Feed: loading, liking, commenting.
 - Security, by calling the API directly as a second user: a non-member cannot read or post in a group chat, add themselves to a trek, approve themselves, or edit someone else's trek. Signed out, the feed tables and photos are refused. A member cannot post as someone else or upload into someone else's folder.
 - A production web build (`npx expo export -p web`) completes.
+
+Checked again on 1 December 2026 after merging the join-request, guide, safety and staff work, desktop browser only: explore signed out and signed in, filter menus, sign in with a code, profile setup, a trek page, the feed, terms, privacy, a bad link, and a production web build.
 
 Not tested:
 
@@ -199,7 +223,7 @@ Needed before real users:
 2. **Deploy the site** and choose a domain. The native share text assumes `vailo.app`.
 3. **Block and report review.** Reports are stored but nobody can read them. There is no blocking, and the feed has no report button. Both app stores require these for user content.
 4. **Notifications**: email or push for join requests, approvals, messages, likes and comments. No unread counts.
-5. **Link previews.** The web build is a single-page app, so a trek link pasted into WhatsApp shows no title or image. Needs server rendering or an edge function for meta tags.
+5. **Per-trek link previews.** Every link now shows one general card (name, description, a lake photo). Showing the trek's own title and poster needs server rendering or an edge function, because the web build is a single-page app.
 6. **Rate limits and abuse controls.**
 
 Product gaps:
@@ -220,8 +244,10 @@ Native work:
 
 ## 10. Content to verify before launch
 
+- **Terms of use and privacy** (`app/terms.tsx`, `app/privacy.tsx`) are plain-language drafts written from what the code does. No lawyer has read them. The privacy page says "write to us" but there is no contact address yet. Both say you must be 18; nothing enforces that.
+
 - **Route stops, heights and permit lists** in `lib/catalog.ts` were written from general knowledge and rounded. They are labelled as approximate in the UI. Check them against a current source.
-- **The season strip** is one pattern for all of Nepal. It is wrong for rain-shadow areas such as Mustang.
+- **The season strip** has two patterns in `seasonFor()` in `lib/catalog.ts`: most of Nepal, and Mustang (rain shadow, good in summer). Both are from general knowledge. Dolpo and other rain-shadow areas are not regions yet.
 - **Permit and guide rules change.** The app tells people to check with the Nepal Tourism Board. Do not state current rules as fact without verifying.
 - The safety page is general advice, not reviewed by anyone qualified.
 
@@ -238,3 +264,11 @@ Native work:
 - Is "Vailo" the name?
 - Can guides and agencies post paid treks, or is this only for people sharing costs?
 - How should the first region outside Nepal be added: more hard-coded regions, or regions as data?
+
+## Map of treks (explore)
+
+- `src/components/EventMap.web.tsx` draws the map with Leaflet. `EventMap.tsx` is the phone-app stand-in and shows nothing (`hasMap` is false there), so the map is web only for now.
+- Events have no coordinates. `src/lib/places.ts` looks the starting point's name up in a short list of trailheads, falls back to the route's start, then to the middle of the region. Add places there as hosts use new ones. The better fix is a latitude and longitude on the event, chosen in the create form.
+- The map always shows every trek. Treks outside the current search are quieter pins, and the list shows them under "Nearby treks", nearest first. Pins that would overlap merge into one count and split when you zoom.
+- Map pictures come from Esri's World Topographic Map without an account. Before launch, sign up with a provider (Esri, MapTiler or Stadia) and set `EXPO_PUBLIC_MAP_TILES` and `EXPO_PUBLIC_MAP_CREDIT`. The privacy page names Esri; update it if the provider changes.
+- The loading mark is `Trail` in `Motion.tsx`.

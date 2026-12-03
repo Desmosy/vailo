@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { Link, router } from 'expo-router';
 import { Image } from 'expo-image';
 import { X } from '@/components/Icon';
 import { useState } from 'react';
@@ -14,6 +14,7 @@ import { supabase } from '@/lib/supabase';
 import type { Gender } from '@/lib/types';
 import { HERO } from '@/components/Cover';
 import { radius, sans, shadow, space, useTheme } from '@/theme';
+import { Enter } from '@/components/Motion';
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -47,7 +48,8 @@ export default function SignIn() {
           padding: space[4],
           paddingTop: insets.top + space[4],
         }}>
-        <View style={[styles.card, { backgroundColor: t.card }, shadow]}>
+        {/* A modal arrives from the centre: it belongs to no control on the page. */}
+        <Enter pop="center" style={[styles.card, { backgroundColor: t.card }, shadow]}>
           <View style={styles.head}>
             <T v="h1">vailo</T>
             {step !== 'profile' ? (
@@ -57,7 +59,7 @@ export default function SignIn() {
             ) : null}
           </View>
           {step === 'profile' ? <ProfileStep /> : <EmailStep />}
-        </View>
+        </Enter>
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -123,6 +125,17 @@ function EmailStep() {
         </Field>
         <ErrorNote message={error} />
         <Button label="Continue with Email" onPress={send} loading={busy} full />
+        <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
+          By continuing you agree to the{' '}
+          <Link href="/terms" style={{ textDecorationLine: 'underline' }}>
+            terms of use
+          </Link>{' '}
+          and the{' '}
+          <Link href="/privacy" style={{ textDecorationLine: 'underline' }}>
+            privacy page
+          </Link>
+          .
+        </T>
       </View>
     );
   }

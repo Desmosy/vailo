@@ -57,6 +57,8 @@ export function Footer() {
               { label: 'Host a trek', href: '/create' },
               { label: 'Staying safe', href: '/safety' },
               { label: 'Photo credits', href: '/credits' },
+              { label: 'Terms of use', href: '/terms' },
+              { label: 'Privacy', href: '/privacy' },
             ]}
           />
         </View>

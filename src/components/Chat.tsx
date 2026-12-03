@@ -1,13 +1,14 @@
 import { ArrowUp } from '@/components/Icon';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { clock, parseDay, shortDate, toDay, today } from '@/lib/format';
 import type { Message } from '@/lib/types';
-import { radius, space, useTheme, web } from '@/theme';
+import { radius, space, useTheme } from '@/theme';
 
 import { Avatar, ErrorNote, Input, Loading, T } from './ui';
+import { Tap } from './Motion';
 
 function dayLabel(iso: string) {
   const day = toDay(new Date(iso));
@@ -120,7 +121,7 @@ export function Chat({
               maxLength={2000}
               style={{ flex: 1, borderRadius: 24, paddingHorizontal: 20 }}
             />
-            <Pressable
+            <Tap
               accessibilityRole="button"
               accessibilityLabel="Send"
               disabled={!text.trim()}
@@ -128,10 +129,9 @@ export function Chat({
               style={[
                 styles.send,
                 { backgroundColor: t.primary, opacity: text.trim() ? 1 : 0.35 },
-                web({ transitionProperty: 'opacity', transitionDuration: '120ms' }),
               ]}>
               <ArrowUp size={20} color={t.onPrimary} strokeWidth={2.4} />
-            </Pressable>
+            </Tap>
           </View>
           )}
         </View>

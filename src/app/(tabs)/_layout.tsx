@@ -1,9 +1,10 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Camera, Compass, Map, MessageCircle, User } from '@/components/Icon';
 import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, View, type PressableProps } from 'react-native';
+import { StyleSheet, View, type PressableProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Tap } from '@/components/Motion';
 import { T } from '@/components/ui';
 import { useUnreadCount } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -20,8 +21,9 @@ function TabButton({
   ...props
 }: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme; badge?: number }) {
   return (
-    <Pressable
-      {...(props as PressableProps)}
+    <Tap
+      {...(props as Omit<PressableProps, 'style' | 'ref'>)}
+      scale={0.94}
       accessibilityRole="tab"
       accessibilityLabel={badge ? `${label}, ${badge} new` : label}
       accessibilityState={{ selected: !!isFocused }}
@@ -33,7 +35,7 @@ function TabButton({
       <T v="micro" tone={isFocused ? 'text' : 'text3'}>
         {label}
       </T>
-    </Pressable>
+    </Tap>
   );
 }
 

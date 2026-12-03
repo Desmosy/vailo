@@ -5,9 +5,10 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useUnreadCount } from '@/lib/api';
 import type { IconName } from '@/lib/icons';
 import { useAuth, useRequireAuth } from '@/lib/auth';
-import { RAIL, font, pstyle, useTheme } from '@/theme';
+import { RAIL, font, useTheme } from '@/theme';
 
 import { Icon } from './Icon';
+import { Tap } from './Motion';
 import { Avatar, T } from './ui';
 
 /** Side navigation for wide screens: icon with its name underneath. It never moves or covers the page. */
@@ -19,13 +20,14 @@ export function Rail() {
   const unread = useUnreadCount(userId);
 
   const item = (label: string, icon: IconName | ReactNode, active: boolean, onPress: () => void, badge = 0) => (
-    <Pressable
+    <Tap
       key={label}
       accessibilityRole="link"
       accessibilityLabel={badge ? `${label}, ${badge} new` : label}
       accessibilityState={{ selected: active }}
       onPress={onPress}
-      style={pstyle(({ hovered }) => [styles.item, { backgroundColor: active ? t.pill : hovered ? t.soft : 'transparent' }])}>
+      scale={0.95}
+      style={({ hovered }) => [styles.item, { backgroundColor: active ? t.pill : hovered ? t.soft : 'transparent' }]}>
       <View>
         {typeof icon === 'string' ? <Icon name={icon as IconName} size={26} /> : icon}
         {badge ? <View style={[styles.dot, { backgroundColor: t.accent, borderColor: t.bg }]} /> : null}
@@ -33,7 +35,7 @@ export function Rail() {
       <T v="micro" tone={active ? 'text' : 'text2'} numberOfLines={1}>
         {label}
       </T>
-    </Pressable>
+    </Tap>
   );
 
   return (

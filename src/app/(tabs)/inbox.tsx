@@ -123,7 +123,7 @@ export default function Inbox() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TopBar />
+      <TopBar tabTitle="Messages" />
       <Page maxWidth={720}>
         <T v="h1" accessibilityRole="header" style={{ marginBottom: space[5] }}>
           Messages

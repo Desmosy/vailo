@@ -2,26 +2,28 @@ import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useMemo, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { regionPicture } from '@/components/Cover';
 import { Grain } from '@/components/Grain';
-import { Icon } from '@/components/Icon';
-import { BadgeCheck, CalendarDays, Gauge, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
+import { BadgeCheck, Icon, CalendarDays, Gauge, Map as MapIcon, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
 import { FilterPill, Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
 import { EventCard } from '@/components/EventCard';
 import { EventGrid } from '@/components/EventGrid';
-import { Button, Empty, ErrorNote, Loading, T } from '@/components/ui';
+import { EventMap, hasMap } from '@/components/EventMap';
+import { Button, Empty, ErrorNote, T } from '@/components/ui';
 import { useEvents } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { DIFFICULTY, REGIONS, region as regionOf } from '@/lib/catalog';
 import { LENGTH, WHEN, clearFilters, isFiltering, matches, setFilters, useFilters } from '@/lib/filters';
 import { eventState } from '@/lib/event';
+import { nearest } from '@/lib/places';
 import type { Difficulty, Region, Event } from '@/lib/types';
-import { font, pstyle, radius, space, useTheme, useWide } from '@/theme';
+import { HEADER, SCALE, font, pstyle, radius, space, useLayoutWidth, useTheme, useWide, web } from '@/theme';
+import { Enter, Skeleton, Tap, stagger } from '@/components/Motion';
 
 type Tag = 'all' | 'guide' | 'booked' | 'beginners' | 'women' | 'high' | 'flex';
 
@@ -50,9 +52,16 @@ export default function Explore() {
   const requireAuth = useRequireAuth();
   const f = useFilters();
   const [tag, setTag] = useState<Tag>('all');
+  // The map: on a wide screen it sits beside any search; on a phone it swaps with the list.
+  const [mapOpen, setMapOpen] = useState(false);
+  const [hoverId, setHoverId] = useState<string | null>(null);
+  const width = useLayoutWidth();
+  const { height } = useWindowDimensions();
 
   const all = useMemo(() => events.data ?? [], [events.data]);
   const filtering = isFiltering(f) || tag !== 'all';
+  const showMap = hasMap && (wide ? filtering || mapOpen : mapOpen);
+  const results = filtering || showMap;
   const host = () => requireAuth(() => router.push('/create'));
 
   const shown = useMemo(() => {
@@ -69,10 +78,41 @@ export default function Explore() {
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n);
 
+  // Treks the search left out, nearest first. They sit under the results and stay on the map,
+  // so a search still shows what else is going on close by.
+  const matchIds = useMemo(() => (filtering ? new Set(shown.map((e) => e.id)) : null), [filtering, shown]);
+  const nearby = useMemo(() => (filtering ? nearest(shown, all.filter((e) => !shown.includes(e))) : []), [filtering, shown, all]);
+
   const reset = () => {
     clearFilters();
     setTag('all');
+    setMapOpen(false);
   };
+
+  const list = (max?: number) => (
+    <View style={{ gap: space[8] }}>
+      {shown.length === 0 ? (
+        <Empty
+          title="Nothing like that yet"
+          body="Nobody has posted a trek that matches. Loosen a filter, or post yours and others can ask to join."
+          action={
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
+              <Button label="Clear filters" variant="secondary" onPress={reset} />
+              <Button label="Host a trek" onPress={host} />
+            </View>
+          }
+        />
+      ) : (
+        <EventGrid events={shown} max={max} onHover={setHoverId} />
+      )}
+      {nearby.length > 0 ? (
+        <View style={{ gap: space[3] }}>
+          <Heading sub={shown.length ? 'outside your search, nearest first' : undefined}>{shown.length ? 'Nearby treks' : 'Other treks coming up'}</Heading>
+          <EventGrid events={nearby} max={max} onHover={setHoverId} />
+        </View>
+      ) : null}
+    </View>
+  );
 
   return (
     <View style={{ flex: 1 }}>
@@ -85,16 +125,24 @@ export default function Explore() {
           </View>
         )}
 
-        {filtering ? null : <Banner onHost={host} />}
+        {results ? null : <Banner onHost={host} />}
 
         {/* One line on desktop: if space runs out the tags scroll sideways and the dropdowns stay put. */}
-        <View style={[styles.filterRow, { marginTop: filtering ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
+        <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
             {TAGS.map((k) => (
               <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
             ))}
           </ScrollView>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+            {hasMap && !(wide && filtering) ? (
+              <Tab
+                label={mapOpen && !wide ? 'List' : 'Map'}
+                on={mapOpen && wide}
+                onPress={() => setMapOpen(!mapOpen)}
+                icon={<MapIcon size={17} color={mapOpen && wide ? t.onPrimary : t.text} />}
+              />
+            ) : null}
             <Menu label="When" options={WHEN} value={f.when} onChange={(when) => setFilters({ when })}>
               {(open) => <FilterPill icon={<CalendarDays size={16} />} label={WHEN.find((w) => w.value === f.when)!.label} active={f.when !== 'any'} open={open} />}
             </Menu>
@@ -109,41 +157,44 @@ export default function Explore() {
 
         <View style={{ marginTop: space[5] }}>
           {events.isLoading ? (
-            <Loading />
+            <ShelfSkeleton />
           ) : events.error ? (
             <ErrorNote message={`Could not load treks. ${events.error.message}`} />
-          ) : filtering ? (
+          ) : results ? (
             <View style={{ gap: space[4] }}>
               <Heading
                 sub={f.q.trim() ? `matching “${f.q.trim()}”` : undefined}
                 right={
-                  <Pressable accessibilityRole="button" onPress={reset} style={pstyle(({ hovered }) => [styles.clear, { backgroundColor: hovered ? t.pillHover : t.pill }])}>
+                  !filtering ? undefined : <Pressable accessibilityRole="button" onPress={reset} style={pstyle(({ hovered }) => [styles.clear, { backgroundColor: hovered ? t.pillHover : t.pill }])}>
                     <X size={14} />
                     <T v="label">Clear</T>
                   </Pressable>
                 }>
                 {`${shown.length} ${shown.length === 1 ? 'trek' : 'treks'}${f.region !== 'all' ? ` in ${regionOf(f.region).short}` : ''}`}
               </Heading>
-              {shown.length === 0 ? (
-                <Empty
-                  title="Nothing like that yet"
-                  body="Nobody has posted a trek that matches. Loosen a filter, or post yours and others can ask to join."
-                  action={
-                    <View style={{ flexDirection: 'row', gap: space[2] }}>
-                      <Button label="Clear filters" variant="secondary" onPress={reset} />
-                      <Button label="Host a trek" onPress={host} />
-                    </View>
-                  }
-                />
+              {showMap && wide ? (
+                <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[5] }}>
+                  <View style={{ flex: 1, minWidth: 0 }}>{list(width >= 1500 ? 4 : width >= 1180 ? 3 : 2)}</View>
+                  <EventMap
+                    events={all}
+                    matchIds={matchIds}
+                    activeId={hoverId}
+                    style={[{ width: '42%', height: Math.max(360, height / SCALE - HEADER - 150) }, web({ position: 'sticky', top: HEADER + 12 })]}
+                  />
+                </View>
+              ) : showMap ? (
+                <EventMap events={all} matchIds={matchIds} style={{ height: Math.max(320, height - 390) }} />
               ) : (
-                <EventGrid events={shown} />
+                list()
               )}
             </View>
           ) : (
             <View style={{ gap: space[10] }}>
               <Shelf title="Leaving soon" adorn={<Icon name="stars" size={30} />}>
-                {all.slice(0, 10).map((event) => (
-                  <EventCard key={event.id} event={event} width={CARD} />
+                {all.slice(0, 10).map((event, i) => (
+                  <Enter key={event.id} delay={stagger(i)}>
+                    <EventCard event={event} width={CARD} />
+                  </Enter>
                 ))}
               </Shelf>
 
@@ -177,16 +228,34 @@ export default function Explore() {
 function Tab({ label, icon, on, onPress }: { label: string; icon: ReactNode; on: boolean; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable
+    <Tap
       accessibilityRole="tab"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={pstyle(({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primary : t.borderStrong }])}>
+      style={({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primary : t.borderStrong }]}>
       {icon}
       <T v="label" tone={on ? 'onPrimary' : 'text'}>
         {label}
       </T>
-    </Pressable>
+    </Tap>
+  );
+}
+
+/** Stands where the first shelf will be, at the same size, so the page does not jump when treks arrive. */
+function ShelfSkeleton() {
+  return (
+    <View accessibilityLabel="Loading treks" style={{ gap: space[3] }}>
+      <Skeleton style={{ width: 190, height: 32 }} />
+      <View style={{ flexDirection: 'row', gap: space[4], overflow: 'hidden', paddingVertical: 4 }}>
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <View key={i} style={{ width: CARD, gap: 8 }}>
+            <Skeleton style={{ width: CARD, height: CARD / 0.8, borderRadius: radius.sheet }} />
+            <Skeleton style={{ width: CARD * 0.8, height: 16 }} />
+            <Skeleton style={{ width: CARD * 0.55, height: 12 }} />
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -230,19 +299,20 @@ function Regions({ regions }: { regions: { r: (typeof REGIONS)[number]; n: numbe
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3] }}>
       {regions.map(({ r, n }) => (
-        <Pressable
+        <Tap
           key={r.id}
           accessibilityRole="link"
           accessibilityLabel={`${r.name}, ${n} treks`}
           onPress={() => open(r.id)}
-          style={pstyle(({ hovered }) => [styles.tile, { width: wide ? 210 : 160, opacity: hovered ? 0.9 : 1 }])}>
+          scale={0.98}
+          style={({ hovered }) => [styles.tile, { width: wide ? 210 : 160, opacity: hovered ? 0.9 : 1 }]}>
           <ExpoImage source={regionPicture(r.id)} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />
           <T style={[font.h2, { color: '#FFFFFF' }]}>{r.short}</T>
           <T v="small" style={{ color: '#FFFFFF', opacity: 0.9 }}>
             {n === 1 ? '1 trek' : `${n} treks`}
           </T>
-        </Pressable>
+        </Tap>
       ))}
     </ScrollView>
   );

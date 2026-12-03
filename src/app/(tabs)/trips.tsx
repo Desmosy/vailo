@@ -23,7 +23,7 @@ export default function MyEvents() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TopBar />
+      <TopBar tabTitle="My treks" />
       <Page>
         <T v="h1" accessibilityRole="header" style={{ marginBottom: space[8] }}>
           My treks

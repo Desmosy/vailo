@@ -1,13 +1,14 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { region } from '@/lib/catalog';
 import { spotsLabel, eventState } from '@/lib/event';
 import type { Event } from '@/lib/types';
-import { lift, useTheme, web } from '@/theme';
+import { dur, ease, lift, useTheme, web } from '@/theme';
 
+import { Tap } from './Motion';
 import { Poster } from './Poster';
 import { SaveButton } from './EventDetails';
 import { AvatarStack, Badge, T } from './ui';
@@ -16,7 +17,7 @@ import { AvatarStack, Badge, T } from './ui';
  * The one event card used everywhere: poster, then name, where, and who is
  * going. `width` fixes it for shelves; without it the card fills its column.
  */
-export function EventCard({ event, width }: { event: Event; width?: number }) {
+export function EventCard({ event, width, onHover }: { event: Event; width?: number; onHover?: (id: string | null) => void }) {
   const t = useTheme();
   const { userId } = useAuth();
   const s = eventState(event, userId);
@@ -35,17 +36,24 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
 
   return (
     <Link href={`/t/${event.id}`} asChild>
-      <Pressable
+      <Tap
+        scale={0.985}
         accessibilityRole="link"
         accessibilityLabel={event.title}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
+        onHoverIn={() => {
+          setHovered(true);
+          onHover?.(event.id);
+        }}
+        onHoverOut={() => {
+          setHovered(false);
+          onHover?.(null);
+        }}
         style={StyleSheet.flatten([styles.card, width ? { width } : null])}>
         <View
           style={[
             { transform: [{ translateY: hovered ? -3 : 0 }] },
             hovered ? lift : null,
-            web({ transitionProperty: 'transform, box-shadow', transitionDuration: '160ms' }),
+            web({ transitionProperty: 'transform, box-shadow', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: ease.out }),
           ]}>
           <Poster event={event} />
         </View>
@@ -72,7 +80,7 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
             </View>
           ) : null}
         </View>
-      </Pressable>
+      </Tap>
     </Link>
   );
 }

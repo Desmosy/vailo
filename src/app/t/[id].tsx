@@ -135,7 +135,7 @@ export default function EventPage() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TopBar back />
+      <TopBar back tabTitle={t.title} />
       <Page maxWidth={1120}>
         {wide ? (
           <View style={{ gap: space[5] }}>
@@ -196,7 +196,6 @@ export default function EventPage() {
 // ---------------------------------------------------------------------------
 
 function Header({ event }: { event: Event }) {
-  const t = useTheme();
   const wide = useWide();
   const r = regionOf(event.region);
 

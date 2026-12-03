@@ -1,7 +1,7 @@
-import { router, usePathname } from 'expo-router';
+import { router, useFocusEffect, usePathname } from 'expo-router';
 import { ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
-import type { ReactNode } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { useCallback, type ReactNode } from 'react';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth, useRequireAuth } from '@/lib/auth';
@@ -11,6 +11,7 @@ import { HEADER, font, sans, space, useTheme, useWide, web } from '@/theme';
 
 import { Menu } from './Menu';
 import { Avatar, Button, T } from './ui';
+import { Tap } from './Motion';
 
 /**
  * Search for the header: what you are looking for, and where. It filters the
@@ -62,9 +63,9 @@ export function SearchPill() {
           </View>
         )}
       </Menu>
-      <Pressable accessibilityRole="button" accessibilityLabel="Search" onPress={go} style={[styles.searchButton, { backgroundColor: t.primary }]}>
+      <Tap accessibilityRole="button" accessibilityLabel="Search" onPress={go} style={[styles.searchButton, { backgroundColor: t.primary }]}>
         <Search size={16} color={t.onPrimary} strokeWidth={2.6} />
-      </Pressable>
+      </Tap>
     </View>
   );
 }
@@ -74,7 +75,14 @@ export function SearchPill() {
  * Wide: search on the left, host and account on the right (the rail has the sections).
  * Phones: wordmark and host on tab screens, back and title on pushed screens.
  */
-export function TopBar({ title, back, right }: { title?: string; back?: boolean; right?: ReactNode }) {
+export function TopBar({ title, tabTitle, back, right }: { title?: string; /** Browser tab name when the header itself shows no title. */ tabTitle?: string; back?: boolean; right?: ReactNode }) {
+  // Web: name the browser tab after the screen in front, so history and bookmarks make sense.
+  const name = tabTitle ?? title;
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS === 'web') document.title = name ? `${name} · Vailo` : 'Vailo: find people to hike and trek with';
+    }, [name]),
+  );
   const t = useTheme();
   const wide = useWide();
   const insets = useSafeAreaInsets();
@@ -95,9 +103,9 @@ export function TopBar({ title, back, right }: { title?: string; back?: boolean;
         {right}
         {path.startsWith('/create') ? null : <Button label="Host a trek" icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.6} />} onPress={host} />}
         {!ready ? null : userId && profile ? (
-          <Pressable accessibilityRole="link" accessibilityLabel="Your profile" onPress={() => router.navigate('/profile')}>
+          <Tap accessibilityRole="link" accessibilityLabel="Your profile" onPress={() => router.navigate('/profile')}>
             <Avatar person={profile} size={38} />
-          </Pressable>
+          </Tap>
         ) : (
           <Button label="Sign in" variant="secondary" onPress={() => router.push('/sign-in')} />
         )}
