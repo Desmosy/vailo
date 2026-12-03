@@ -264,3 +264,11 @@ Native work:
 - Is "Vailo" the name?
 - Can guides and agencies post paid treks, or is this only for people sharing costs?
 - How should the first region outside Nepal be added: more hard-coded regions, or regions as data?
+
+## Map of treks (explore)
+
+- `src/components/EventMap.web.tsx` draws the map with Leaflet. `EventMap.tsx` is the phone-app stand-in and shows nothing (`hasMap` is false there), so the map is web only for now.
+- Events have no coordinates. `src/lib/places.ts` looks the starting point's name up in a short list of trailheads, falls back to the route's start, then to the middle of the region. Add places there as hosts use new ones. The better fix is a latitude and longitude on the event, chosen in the create form.
+- The map always shows every trek. Treks outside the current search are quieter pins, and the list shows them under "Nearby treks", nearest first. Pins that would overlap merge into one count and split when you zoom.
+- Map pictures come from Esri's World Topographic Map without an account. Before launch, sign up with a provider (Esri, MapTiler or Stadia) and set `EXPO_PUBLIC_MAP_TILES` and `EXPO_PUBLIC_MAP_CREDIT`. The privacy page names Esri; update it if the provider changes.
+- The loading mark is `Trail` in `Motion.tsx`.

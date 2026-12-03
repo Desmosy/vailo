@@ -17,7 +17,7 @@ import { AvatarStack, Badge, T } from './ui';
  * The one event card used everywhere: poster, then name, where, and who is
  * going. `width` fixes it for shelves; without it the card fills its column.
  */
-export function EventCard({ event, width }: { event: Event; width?: number }) {
+export function EventCard({ event, width, onHover }: { event: Event; width?: number; onHover?: (id: string | null) => void }) {
   const t = useTheme();
   const { userId } = useAuth();
   const s = eventState(event, userId);
@@ -40,8 +40,14 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
         scale={0.985}
         accessibilityRole="link"
         accessibilityLabel={event.title}
-        onHoverIn={() => setHovered(true)}
-        onHoverOut={() => setHovered(false)}
+        onHoverIn={() => {
+          setHovered(true);
+          onHover?.(event.id);
+        }}
+        onHoverOut={() => {
+          setHovered(false);
+          onHover?.(null);
+        }}
         style={StyleSheet.flatten([styles.card, width ? { width } : null])}>
         <View
           style={[

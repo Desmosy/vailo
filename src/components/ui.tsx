@@ -19,7 +19,7 @@ import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
 import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
 
-import { Enter, Tap } from './Motion';
+import { Enter, Tap, Trail } from './Motion';
 
 // ---------------------------------------------------------------------------
 // Text
@@ -366,11 +366,10 @@ export function Empty({ title, body, action }: { title: string; body: string; ac
 }
 
 export function Loading() {
-  const t = useTheme();
   return (
     // Held back a beat: most loads finish first, and a spinner that flashes reads as slower.
     <Enter delay={250} style={{ padding: space[10], alignItems: 'center' }}>
-      <ActivityIndicator color={t.text3} />
+      <Trail />
     </Enter>
   );
 }

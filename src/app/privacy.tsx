@@ -24,7 +24,7 @@ export default function Privacy() {
         We do not sell your information, and we do not show adverts. We do not read your messages unless one is reported.
       </Block>
       <Block title="Where it is kept">
-        Your information is stored with our hosting provider, Supabase, and sign-in emails are sent through an email service. They handle it only to run Vailo for us.
+        Your information is stored with our hosting provider, Supabase, and sign-in emails are sent through an email service. They handle it only to run Vailo for us. The map of treks loads its map pictures from a map service (Esri), which sees your internet address when it does, as any website you visit would.
       </Block>
       <Block title="How long we keep it">
         For as long as you have an account. If you delete your account, your profile, messages and photos are removed. Records of penalties and of reports may be kept longer where that is needed to keep banned people from coming back.

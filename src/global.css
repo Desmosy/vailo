@@ -87,3 +87,53 @@ textarea:focus-visible {
     height: calc(100vh / 1.15);
   }
 }
+
+/* Pins on the trek map: a white pill that turns dark when it is picked or its card is hovered. */
+.vailo-pin {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #191613;
+  font: 13px/1 InstrumentSans_700Bold, system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgba(40, 30, 15, 0.28), 0 0 0 1px rgba(40, 30, 15, 0.08);
+  transition: transform 120ms cubic-bezier(0.23, 1, 0.32, 1), background-color 120ms ease, color 120ms ease;
+}
+.vailo-pin.quiet {
+  padding: 5px 8px;
+  background: #f3efe9;
+  color: #6b635a;
+  font-size: 12px;
+  box-shadow: 0 1px 3px rgba(40, 30, 15, 0.2), 0 0 0 1px rgba(40, 30, 15, 0.1);
+}
+.vailo-pin.on {
+  background: #191613;
+  color: #ffffff;
+  transform: translate(-50%, -50%) scale(1.08);
+}
+@media (hover: hover) and (pointer: fine) {
+  .vailo-pin:hover {
+    transform: translate(-50%, -50%) scale(1.06);
+  }
+}
+.leaflet-container {
+  font-family: InstrumentSans_500Medium, system-ui, sans-serif;
+  background: #f7f4ef;
+}
+/* On desktop the map is drawn at true size while the page around it is 15% larger, so its pins and controls are sized up to match. */
+@media (min-width: 900px) {
+  .vailo-pin {
+    font-size: 15px;
+    padding: 8px 12px;
+  }
+  .vailo-pin.quiet {
+    font-size: 13px;
+    padding: 6px 9px;
+  }
+  .leaflet-container {
+    font-size: 14px;
+  }
+}

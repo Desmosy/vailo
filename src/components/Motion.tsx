@@ -2,6 +2,7 @@ import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import { Pressable, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
+import { Icon } from '@/components/Icon';
 import { dur, ease, radius, useTheme } from '@/theme';
 
 // Motion for the whole app lives here, so every press, entrance and placeholder
@@ -128,5 +129,43 @@ export function Skeleton({ style }: { style?: StyleProp<ViewStyle> }) {
         } as object,
       ]}
     />
+  );
+}
+
+const STEP = {
+  '0%': { opacity: 0.25, transform: [{ translateY: 0 }] },
+  '22%': { opacity: 1, transform: [{ translateY: -4 }] },
+  '50%': { opacity: 0.25, transform: [{ translateY: 0 }] },
+  '100%': { opacity: 0.25, transform: [{ translateY: 0 }] },
+};
+const STEP_STILL = { '0%': { opacity: 0.25 }, '22%': { opacity: 1 }, '50%': { opacity: 0.25 }, '100%': { opacity: 0.25 } };
+const TRAIL = ['tree-pine', 'tree-pine', 'tree-pine', 'flag'] as const;
+
+/**
+ * The loading mark: a short trail of hand-drawn trees ending at a flag. Each one
+ * lights up in turn, like walking past them to the top, then it starts over.
+ */
+export function Trail({ size = 26 }: { size?: number }) {
+  const t = useTheme();
+  const reduced = useReducedMotion();
+  return (
+    <Animated.View accessibilityRole="progressbar" accessibilityLabel="Loading" style={{ flexDirection: 'row', alignItems: 'flex-end', gap: size * 0.3 }}>
+      {TRAIL.map((name, i) => (
+        <Animated.View
+          key={i}
+          style={
+            {
+              opacity: 0.25,
+              animationName: reduced ? STEP_STILL : STEP,
+              animationDuration: '1300ms',
+              animationDelay: `${i * 170}ms`,
+              animationTimingFunction: 'ease-in-out',
+              animationIterationCount: 'infinite',
+            } as object
+          }>
+          <Icon name={name} size={name === 'flag' ? size * 1.15 : size} color={t.text2} />
+        </Animated.View>
+      ))}
+    </Animated.View>
   );
 }

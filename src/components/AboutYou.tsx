@@ -2,13 +2,14 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Minus, Plus } from '@/components/Icon';
+import { ChevronDown, Minus, Plus } from '@/components/Icon';
+import { Enter, Tap } from '@/components/Motion';
 import { Badge, Button, Card, Chip, ErrorNote, Field, Input, Segmented, Stepper, T } from '@/components/ui';
 import { hasEmergencyContact, useMyPrivate, useUpdatePrivate } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { EXPERIENCE, FITNESS, GENDER, experienceOf } from '@/lib/catalog';
 import type { Gender, ProfilePrivate } from '@/lib/types';
-import { space, useTheme } from '@/theme';
+import { dur, ease, space, useTheme, web } from '@/theme';
 
 // ---------------------------------------------------------------------------
 // Experience: three questions. The level is worked out from the first two.
@@ -170,6 +171,8 @@ export function EmergencyContactPrompt() {
   const update = useUpdatePrivate(userId);
   const [contact, setContact] = useState<Contact | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // Closed to begin with, so the trek page is not pushed down by a form.
+  const [open, setOpen] = useState(false);
 
   if (!userId || mine.isLoading || hasEmergencyContact(mine.data)) return null;
   const value = contact ?? emptyContact(mine.data);
@@ -182,16 +185,33 @@ export function EmergencyContactPrompt() {
   }
 
   return (
-    <Card style={{ padding: space[5], gap: space[4] }}>
-      <View style={{ gap: 4 }}>
-        <T v="h3">Add an emergency contact first</T>
-        <T v="small" tone="text2">
-          Someone at home we can reach if something goes wrong on the trail. Only you and our team can see it.
-        </T>
-      </View>
-      <EmergencyContactFields value={value} onChange={setContact} />
-      <ErrorNote message={error} />
-      <Button label="Save contact" size="sm" onPress={save} loading={update.isPending} />
+    <Card style={{ padding: 0 }}>
+      <Tap
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={() => setOpen(!open)}
+        scale={0.99}
+        style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] }}>
+        <View style={{ flex: 1, gap: 2 }}>
+          <T v="h3">Add an emergency contact first</T>
+          <T v="small" tone="text2">
+            You need one before you can ask to join.
+          </T>
+        </View>
+        <View style={[{ transform: [{ rotate: open ? '180deg' : '0deg' }] }, web({ transitionProperty: 'transform', transitionDuration: `${dur.move}ms`, transitionTimingFunction: ease.inOut })]}>
+          <ChevronDown size={20} />
+        </View>
+      </Tap>
+      {open ? (
+        <Enter style={{ paddingHorizontal: space[4], paddingBottom: space[4], gap: space[4] }}>
+          <T v="small" tone="text2">
+            Someone at home we can reach if something goes wrong on the trail. Only you and our team can see it.
+          </T>
+          <EmergencyContactFields value={value} onChange={setContact} />
+          <ErrorNote message={error} />
+          <Button label="Save contact" size="sm" onPress={save} loading={update.isPending} />
+        </Enter>
+      ) : null}
     </Card>
   );
 }
