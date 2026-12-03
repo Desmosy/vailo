@@ -36,7 +36,8 @@ export function Chat({
   loading: boolean;
   me: string;
   showNames: boolean;
-  onSend: (body: string) => void;
+  /** Rejects when the message wasn't saved, so the text can go back in the box. */
+  onSend: (body: string) => Promise<unknown>;
   sending: boolean;
   error?: string | null;
   emptyText: string;
@@ -48,11 +49,16 @@ export function Chat({
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const [text, setText] = useState('');
 
-  function submit() {
+  async function submit() {
     const body = text.trim();
     if (!body || sending) return;
-    onSend(body);
     setText('');
+    try {
+      await onSend(body);
+    } catch {
+      // Not sent (often no signal on the trail): put it back unless they've started typing again.
+      setText((now) => (now ? now : body));
+    }
   }
 
   return (
@@ -108,7 +114,7 @@ export function Chat({
 
       <View style={[styles.composer, { borderTopColor: t.border, backgroundColor: t.bg, paddingBottom: space[3] + insets.bottom }]}>
         <View style={{ width: '100%', maxWidth: 720, gap: 6 }}>
-          <ErrorNote message={error} />
+          <ErrorNote message={error && /fetch|network/i.test(error) ? 'Not sent: no connection. Tap send to try again.' : error} />
           {blocked ?? (
           <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end' }}>
             <Input
