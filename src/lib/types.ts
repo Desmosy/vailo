@@ -51,6 +51,8 @@ export type ProfilePrivate = {
   emergency_relationship: string;
   emergency_email: string;
   emergency_phone: string;
+  /** Trek emails (requests, approvals, changes, reminders). Safety and sign-in emails always go. */
+  email_updates: boolean;
 };
 
 /** A licensed guide, identified by licence number, with or without an account. */
