@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Camera } from '@/components/Icon';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import {
   EmergencyContactFields,
@@ -27,7 +27,7 @@ import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpd
 import { useAuth } from '@/lib/auth';
 import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
-import { space, useTheme } from '@/theme';
+import { space, useTheme, web } from '@/theme';
 import { Tap } from '@/components/Motion';
 
 export default function MyProfile() {
@@ -159,6 +159,7 @@ function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void
 }
 
 function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: ProfilePrivate | null; onDone: () => void }) {
+  const t = useTheme();
   const update = useUpdateProfile(profile.id);
   const updatePrivate = useUpdatePrivate(profile.id);
   const [name, setName] = useState(profile.name);
@@ -172,6 +173,7 @@ function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: Pr
   const [gender, setGender] = useState<Gender | null>(mine?.gender ?? null);
   const [local, setLocal] = useState<boolean | null>(mine?.is_local ?? null);
   const [contact, setContact] = useState(emptyContact(mine));
+  const [emails, setEmails] = useState(mine?.email_updates ?? true);
   const [error, setError] = useState<string | null>(null);
   const busy = update.isPending || updatePrivate.isPending;
 
@@ -184,7 +186,7 @@ function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: Pr
     if (problem) return setError(problem);
     setError(null);
     try {
-      await updatePrivate.mutateAsync({ gender, is_local: local, ...contact });
+      await updatePrivate.mutateAsync({ gender, is_local: local, email_updates: emails, ...contact });
       await update.mutateAsync({
         name: name.trim(),
         country,
@@ -229,6 +231,23 @@ function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: Pr
         Emergency contact
       </SectionTitle>
       <EmergencyContactFields value={contact} onChange={setContact} />
+      <SectionTitle>Emails</SectionTitle>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+        <View style={{ flex: 1 }}>
+          <T v="strong">Email me about my treks</T>
+          <T v="small" tone="text2">
+            Join requests, approvals, changes and reminders.
+          </T>
+        </View>
+        <Switch
+          accessibilityLabel="Email me about my treks"
+          value={emails}
+          onValueChange={setEmails}
+          trackColor={{ true: t.text, false: t.borderStrong }}
+          thumbColor="#FFFCF5"
+          {...web({ activeThumbColor: '#FFFCF5' })}
+        />
+      </View>
       <ErrorNote message={error} />
       <View style={{ flexDirection: 'row', gap: space[2] }}>
         <Button label="Save" onPress={save} loading={busy} />
