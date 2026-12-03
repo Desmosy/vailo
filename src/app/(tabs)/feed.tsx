@@ -23,7 +23,6 @@ import {
   type Post,
   type PostComment,
 } from '@/lib/api';
-import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange, timeAgo } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
@@ -32,7 +31,7 @@ import { Tap } from '@/components/Motion';
 import { haptic } from '@/lib/haptics';
 
 export default function Feed() {
-  const { userId, profile, ready, verified } = useAuth();
+  const { userId, profile, ready } = useAuth();
   const feed = useFeed(userId);
   const wide = useWide();
   const signedIn = ready && !!userId && !!profile;
@@ -55,7 +54,7 @@ export default function Feed() {
         <SignedOut title="The feed is for members" body="Sign in to see what other hikers are sharing, and to post your own photos." />
       ) : (
         <>
-          {verified ? <Composer /> : <VerifyNote what="post, comment or like" />}
+          <Composer />
           {feed.isLoading ? (
             <Loading />
           ) : feed.error && !feed.data ? (
@@ -65,7 +64,7 @@ export default function Feed() {
           ) : (
             <>
               {posts.map((post) => (
-                <PostCard key={post.id} post={post} me={userId!} verified={verified} />
+                <PostCard key={post.id} post={post} me={userId!} />
               ))}
               {feed.hasNextPage ? (
                 <Button
@@ -252,7 +251,7 @@ function Composer() {
 
 type PostMenuChoice = '' | 'delete' | 'report' | 'block';
 
-function PostCard({ post, me, verified }: { post: Post; me: string; verified: boolean }) {
+function PostCard({ post, me }: { post: Post; me: string }) {
   const t = useTheme();
   const like = useToggleLike(me);
   const comment = useAddComment(me);
@@ -362,7 +361,6 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
               accessibilityLabel={liked ? 'Unlike' : 'Like'}
               accessibilityState={{ selected: liked }}
               onPress={() => {
-                if (!verified) return router.push('/verify');
                 haptic.tap();
                 like.mutate({ postId: post.id, liked });
               }}
@@ -401,7 +399,7 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
           ),
         )}
 
-        {verified && !removed ? (
+        {!removed ? (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], marginTop: 2 }}>
             <Input
               accessibilityLabel="Add a comment"

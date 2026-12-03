@@ -1,25 +1,18 @@
 import { CitizenshipCard } from '@/components/CitizenshipCard';
 import { Block, Prose } from '@/components/Prose';
 
-// Phone codes and the ID provider for Visitors are still to come. Locals can
-// already send their citizenship card for a check by hand.
+// Verified = Staff checked the person's ID by hand. A badge for hosts, not a
+// gate: anyone with an account can join and host. Passport checks for
+// visitors and phone codes are still to come.
 export default function Verify() {
   return (
-    <Prose
-      title="Verify your phone and ID"
-      intro="Everyone who joins or hosts a trek checks their phone number and ID once. It keeps groups safe and stops fake accounts.">
-      <Block title="What you will need to do">
-        Confirm your phone number with a code sent by WhatsApp or SMS. Then take a photo of your passport or Nepali citizenship card and a selfie.
-      </Block>
-      <Block title="What we keep">
-        Only the fact that you are verified. We never store your passport. A Nepali citizenship card is checked by our team and deleted after the check; we keep who checked it, when, and the last 4 characters of the number.
-      </Block>
-      <Block title="What needs it">
-        Asking to join a trek, hosting one, posting, commenting or liking in the feed, and sending direct messages. You can still browse, read the feed, save treks and ask questions on a trek page without it.
+    <Prose title="Get verified" intro="A Verified badge shows hosts that our team has checked your ID. You don't need it to join or host a trek.">
+      <Block title="Nepali citizens">
+        Send a photo of your citizenship card below. Our team checks it by hand, usually within 12 hours, then deletes the photo. We keep only who checked it, when, and the last 4 characters of the number.
       </Block>
       <CitizenshipCard />
-      <Block title="Not open yet">
-        Phone codes, and passport checks for visitors, are coming soon. If you are a Nepali citizen, you can send your citizenship card above.
+      <Block title="Visitors">
+        Passport checks are coming soon. Until then, a good profile and an emergency contact help hosts say yes.
       </Block>
     </Prose>
   );

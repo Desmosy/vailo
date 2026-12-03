@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -216,18 +215,3 @@ export function EmergencyContactPrompt() {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Verification
-// ---------------------------------------------------------------------------
-
-/** Shown in place of an action that needs a Verified account. */
-export function VerifyNote({ what }: { what: string }) {
-  return (
-    <Card style={{ padding: space[4], gap: space[3] }}>
-      <T v="small" tone="text2">
-        Verify your phone and ID to {what}.
-      </T>
-      <Button label="How verification works" size="sm" variant="secondary" onPress={() => router.push('/verify')} />
-    </Card>
-  );
-}
