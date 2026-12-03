@@ -1,4 +1,5 @@
 import { Block, Prose } from '@/components/Prose';
+import { ContactLink } from '@/components/ContactLink';
 import { T } from '@/components/ui';
 
 // A plain-language draft. It has not been reviewed by a lawyer; see HANDOFF.md.
@@ -35,8 +36,11 @@ export default function Terms() {
       <Block title="Leaving">
         You can stop using Vailo at any time and ask us to delete your account. We can change these terms; if the change is important we will tell you in the app before it applies.
       </Block>
+      <Block title="Contact">
+        Questions, problems or reports: <ContactLink subject="Vailo" />.
+      </Block>
       <T v="small" tone="text3">
-        Last updated 1 December 2026.
+        Last updated 3 December 2026. This is a draft written in plain language; a lawyer has not reviewed it yet.
       </T>
     </Prose>
   );

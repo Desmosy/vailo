@@ -533,6 +533,13 @@ export function useUpdatePrivate(userId: string | null) {
   });
 }
 
+/** Records that the person ticked "18 or older, agree to the Terms and Privacy". The server keeps the first time. */
+export function useAcceptTerms() {
+  return useMutation({
+    mutationFn: async () => unwrap(await supabase.rpc('accept_terms')),
+  });
+}
+
 /** True when the emergency contact has a name and a phone or email. Matches the database check. */
 export const hasEmergencyContact = (p: ProfilePrivate | null | undefined) =>
   !!p && !!p.emergency_name.trim() && (!!p.emergency_phone.trim() || !!p.emergency_email.trim());

@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Camera } from '@/components/Icon';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import {
   EmergencyContactFields,
@@ -25,6 +25,7 @@ import { Page } from '@/components/Page';
 import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
 import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
+import { contactUrl } from '@/lib/contact';
 import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
 import { space, useTheme } from '@/theme';
@@ -53,6 +54,7 @@ export default function MyProfile() {
                 <>
                   <Button label="Edit profile" size="sm" variant="secondary" onPress={() => setEditing(true)} />
                   <Button label="Sign out" size="sm" variant="ghost" onPress={signOut} />
+                  <Button label="Report a problem" size="sm" variant="ghost" onPress={() => Linking.openURL(contactUrl('Problem with Vailo'))} />
                 </>
               }
             />

@@ -1,6 +1,8 @@
 import { Link, router, type Href } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { ContactLink } from './ContactLink';
+
 import { REGIONS } from '@/lib/catalog';
 import { clearFilters, setFilters } from '@/lib/filters';
 import { space, useTheme, useWide } from '@/theme';
@@ -61,6 +63,15 @@ export function Footer() {
               { label: 'Privacy', href: '/privacy' },
             ]}
           />
+          <View style={{ gap: 10, minWidth: 150 }}>
+            <T v="eyebrow" tone="text3">
+              Contact
+            </T>
+            <ContactLink subject="Problem with Vailo" tone="text2">
+              Report a problem
+            </ContactLink>
+            <ContactLink tone="text2" />
+          </View>
         </View>
       </View>
       <T v="small" tone="text3">
