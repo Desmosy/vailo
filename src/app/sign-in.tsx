@@ -1,6 +1,6 @@
 import { Link, router } from 'expo-router';
 import { Image } from 'expo-image';
-import { X } from '@/components/Icon';
+import { Check, X } from '@/components/Icon';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ExperienceFields, GenderField, LocalField, parseAltitude, type ExperienceAnswers } from '@/components/AboutYou';
 import { CountryPicker } from '@/components/CountryPicker';
 import { Button, ErrorNote, Field, Input, T } from '@/components/ui';
-import { useUpdatePrivate, useUpdateProfile } from '@/lib/api';
+import { useAcceptTerms, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { supabase } from '@/lib/supabase';
 import type { Gender } from '@/lib/types';
@@ -187,13 +187,15 @@ function ProfileStep() {
   const { userId } = useAuth();
   const update = useUpdateProfile(userId);
   const updatePrivate = useUpdatePrivate(userId);
+  const acceptTerms = useAcceptTerms();
+  const [agreed, setAgreed] = useState(false);
   const [name, setName] = useState('');
   const [country, setCountry] = useState<string | null>(null);
   const [experience, setExperience] = useState<ExperienceAnswers>({ treks: 0, altitude: '', fitness: null });
   const [gender, setGender] = useState<Gender | null>(null);
   const [local, setLocal] = useState<boolean | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const busy = update.isPending || updatePrivate.isPending;
+  const busy = update.isPending || updatePrivate.isPending || acceptTerms.isPending;
 
   async function save() {
     if (name.trim().length < 2) return setError('Add the name you go by.');
@@ -203,9 +205,11 @@ function ProfileStep() {
     if (!experience.fitness) return setError('Pick how fit you are.');
     if (!gender) return setError('Pick a gender, or "Prefer not to say".');
     if (local == null) return setError('Tell us whether you are a Nepali citizen.');
+    if (!agreed) return setError('Tick the box to confirm you are 18 or older and agree to the terms.');
     setError(null);
     try {
-      // Private details first: saving the name finishes sign-up and closes this step.
+      // Terms and private details first: saving the name finishes sign-up and closes this step.
+      await acceptTerms.mutateAsync();
       await updatePrivate.mutateAsync({ gender, is_local: local });
       await update.mutateAsync({
         name: name.trim(),
@@ -246,9 +250,48 @@ function ProfileStep() {
       <ExperienceFields value={experience} onChange={setExperience} />
       <GenderField value={gender} onChange={setGender} />
       <LocalField value={local} onChange={setLocal} />
+      <AgreeTick checked={agreed} onChange={setAgreed} />
       <ErrorNote message={error} />
       <Button label="Finish" onPress={save} loading={busy} full />
     </View>
+  );
+}
+
+function AgreeTick({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked }}
+      accessibilityLabel="I'm 18 or older and agree to the terms of use and the privacy page"
+      onPress={() => onChange(!checked)}
+      style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
+      <View
+        style={{
+          width: 22,
+          height: 22,
+          borderRadius: 6,
+          borderWidth: 1.5,
+          borderColor: checked ? t.text : t.borderStrong,
+          backgroundColor: checked ? t.text : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginTop: 1,
+        }}>
+        {checked ? <Check size={14} color={t.bg} /> : null}
+      </View>
+      <T v="small" tone="text2" style={{ flex: 1 }}>
+        I'm 18 or older and agree to the{' '}
+        <Link href="/terms" style={{ textDecorationLine: 'underline' }}>
+          terms of use
+        </Link>{' '}
+        and the{' '}
+        <Link href="/privacy" style={{ textDecorationLine: 'underline' }}>
+          privacy page
+        </Link>
+        .
+      </T>
+    </Pressable>
   );
 }
 

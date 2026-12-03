@@ -1,4 +1,5 @@
 import { Block, Prose } from '@/components/Prose';
+import { ContactLink } from '@/components/ContactLink';
 import { T } from '@/components/ui';
 
 // A plain-language draft. It has not been reviewed by a lawyer; see HANDOFF.md.
@@ -23,17 +24,20 @@ export default function Privacy() {
       <Block title="What we do not do">
         We do not sell your information, and we do not show adverts. We do not read your messages unless one is reported.
       </Block>
-      <Block title="Where it is kept">
-        Your information is stored with our hosting provider, Supabase, and sign-in emails are sent through an email service. They handle it only to run Vailo for us. The map of treks loads its map pictures from a map service (Esri), which sees your internet address when it does, as any website you visit would.
+      <Block title="Emails we send">
+        Sign-in codes, and emails about your treks: join requests, approvals, changes, cancellations and reminders. You can turn trek emails off in your profile. Sign-in codes and your emergency contact's trek plan are always sent.
+      </Block>
+      <Block title="Who handles it for us">
+        These services handle your information only to run Vailo for us: Supabase stores it (database, sign-in and photos), Vercel serves the website, Resend sends our emails, and Sentry receives error reports when the app breaks, which can include the page you were on. The map of treks loads its map pictures from a map service (Esri), which sees your internet address when it does, as any website you visit would.
       </Block>
       <Block title="How long we keep it">
         For as long as you have an account. If you delete your account, your profile, messages and photos are removed. Records of penalties and of reports may be kept longer where that is needed to keep banned people from coming back.
       </Block>
       <Block title="Your choices">
-        You can edit your profile and remove your photos and posts in the app. To get a copy of your information, to correct it, or to have your account deleted, write to us and we will do it within 30 days.
+        You can edit your profile and remove your photos and posts in the app. To get a copy of your information, to correct it, or to have your account deleted, write to us at <ContactLink subject="My information" /> and we will do it within 30 days.
       </Block>
       <T v="small" tone="text3">
-        Last updated 1 December 2026.
+        Last updated 3 December 2026. This is a draft written in plain language; a lawyer has not reviewed it yet.
       </T>
     </Prose>
   );
