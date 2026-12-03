@@ -6,15 +6,14 @@ import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 
 import { regionPicture } from '@/components/Cover';
 import { Grain } from '@/components/Grain';
-import { Icon } from '@/components/Icon';
-import { BadgeCheck, CalendarDays, Gauge, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
+import { BadgeCheck, Icon, CalendarDays, Gauge, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
 import { FilterPill, Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
 import { EventCard } from '@/components/EventCard';
 import { EventGrid } from '@/components/EventGrid';
-import { Button, Empty, ErrorNote, Loading, T } from '@/components/ui';
+import { Button, Empty, ErrorNote, T } from '@/components/ui';
 import { useEvents } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { DIFFICULTY, REGIONS, region as regionOf } from '@/lib/catalog';
@@ -22,6 +21,7 @@ import { LENGTH, WHEN, clearFilters, isFiltering, matches, setFilters, useFilter
 import { eventState } from '@/lib/event';
 import type { Difficulty, Region, Event } from '@/lib/types';
 import { font, pstyle, radius, space, useTheme, useWide } from '@/theme';
+import { Enter, Skeleton, Tap, stagger } from '@/components/Motion';
 
 type Tag = 'all' | 'guide' | 'booked' | 'beginners' | 'women' | 'high' | 'flex';
 
@@ -109,7 +109,7 @@ export default function Explore() {
 
         <View style={{ marginTop: space[5] }}>
           {events.isLoading ? (
-            <Loading />
+            <ShelfSkeleton />
           ) : events.error ? (
             <ErrorNote message={`Could not load treks. ${events.error.message}`} />
           ) : filtering ? (
@@ -142,8 +142,10 @@ export default function Explore() {
           ) : (
             <View style={{ gap: space[10] }}>
               <Shelf title="Leaving soon" adorn={<Icon name="stars" size={30} />}>
-                {all.slice(0, 10).map((event) => (
-                  <EventCard key={event.id} event={event} width={CARD} />
+                {all.slice(0, 10).map((event, i) => (
+                  <Enter key={event.id} delay={stagger(i)}>
+                    <EventCard event={event} width={CARD} />
+                  </Enter>
                 ))}
               </Shelf>
 
@@ -177,16 +179,34 @@ export default function Explore() {
 function Tab({ label, icon, on, onPress }: { label: string; icon: ReactNode; on: boolean; onPress: () => void }) {
   const t = useTheme();
   return (
-    <Pressable
+    <Tap
       accessibilityRole="tab"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={pstyle(({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primary : t.borderStrong }])}>
+      style={({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primary : t.borderStrong }]}>
       {icon}
       <T v="label" tone={on ? 'onPrimary' : 'text'}>
         {label}
       </T>
-    </Pressable>
+    </Tap>
+  );
+}
+
+/** Stands where the first shelf will be, at the same size, so the page does not jump when treks arrive. */
+function ShelfSkeleton() {
+  return (
+    <View accessibilityLabel="Loading treks" style={{ gap: space[3] }}>
+      <Skeleton style={{ width: 190, height: 32 }} />
+      <View style={{ flexDirection: 'row', gap: space[4], overflow: 'hidden', paddingVertical: 4 }}>
+        {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+          <View key={i} style={{ width: CARD, gap: 8 }}>
+            <Skeleton style={{ width: CARD, height: CARD / 0.8, borderRadius: radius.sheet }} />
+            <Skeleton style={{ width: CARD * 0.8, height: 16 }} />
+            <Skeleton style={{ width: CARD * 0.55, height: 12 }} />
+          </View>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -230,19 +250,20 @@ function Regions({ regions }: { regions: { r: (typeof REGIONS)[number]; n: numbe
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[3] }}>
       {regions.map(({ r, n }) => (
-        <Pressable
+        <Tap
           key={r.id}
           accessibilityRole="link"
           accessibilityLabel={`${r.name}, ${n} treks`}
           onPress={() => open(r.id)}
-          style={pstyle(({ hovered }) => [styles.tile, { width: wide ? 210 : 160, opacity: hovered ? 0.9 : 1 }])}>
+          scale={0.98}
+          style={({ hovered }) => [styles.tile, { width: wide ? 210 : 160, opacity: hovered ? 0.9 : 1 }]}>
           <ExpoImage source={regionPicture(r.id)} style={StyleSheet.absoluteFill} contentFit="cover" />
           <LinearGradient colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.72)']} style={StyleSheet.absoluteFill} />
           <T style={[font.h2, { color: '#FFFFFF' }]}>{r.short}</T>
           <T v="small" style={{ color: '#FFFFFF', opacity: 0.9 }}>
             {n === 1 ? '1 trek' : `${n} treks`}
           </T>
-        </Pressable>
+        </Tap>
       ))}
     </ScrollView>
   );

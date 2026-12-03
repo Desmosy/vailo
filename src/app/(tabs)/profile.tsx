@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Camera } from '@/components/Icon';
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   EmergencyContactFields,
@@ -28,6 +28,7 @@ import { useAuth } from '@/lib/auth';
 import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
 import { space, useTheme } from '@/theme';
+import { Tap } from '@/components/Motion';
 
 export default function MyProfile() {
   const { userId, profile, email, ready, signOut } = useAuth();
@@ -35,7 +36,7 @@ export default function MyProfile() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TopBar />
+      <TopBar tabTitle="Profile" />
       <Page maxWidth={760}>
         {!ready ? (
           <Loading />
@@ -99,7 +100,7 @@ function AvatarEditor({ profile }: { profile: Profile }) {
   }
 
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={change} disabled={busy}>
+    <Tap accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={change} disabled={busy}>
       <View style={{ opacity: busy ? 0.5 : 1 }}>
         <Avatar person={profile} size={88} />
       </View>
@@ -119,7 +120,7 @@ function AvatarEditor({ profile }: { profile: Profile }) {
         }}>
         <Camera size={14} color={t.text} />
       </View>
-    </Pressable>
+    </Tap>
   );
 }
 

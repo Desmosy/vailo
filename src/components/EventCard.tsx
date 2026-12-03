@@ -1,13 +1,14 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { useAuth } from '@/lib/auth';
 import { region } from '@/lib/catalog';
 import { spotsLabel, eventState } from '@/lib/event';
 import type { Event } from '@/lib/types';
-import { lift, useTheme, web } from '@/theme';
+import { dur, ease, lift, useTheme, web } from '@/theme';
 
+import { Tap } from './Motion';
 import { Poster } from './Poster';
 import { SaveButton } from './EventDetails';
 import { AvatarStack, Badge, T } from './ui';
@@ -35,7 +36,8 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
 
   return (
     <Link href={`/t/${event.id}`} asChild>
-      <Pressable
+      <Tap
+        scale={0.985}
         accessibilityRole="link"
         accessibilityLabel={event.title}
         onHoverIn={() => setHovered(true)}
@@ -45,7 +47,7 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
           style={[
             { transform: [{ translateY: hovered ? -3 : 0 }] },
             hovered ? lift : null,
-            web({ transitionProperty: 'transform, box-shadow', transitionDuration: '160ms' }),
+            web({ transitionProperty: 'transform, box-shadow', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: ease.out }),
           ]}>
           <Poster event={event} />
         </View>
@@ -72,7 +74,7 @@ export function EventCard({ event, width }: { event: Event; width?: number }) {
             </View>
           ) : null}
         </View>
-      </Pressable>
+      </Tap>
     </Link>
   );
 }

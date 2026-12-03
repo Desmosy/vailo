@@ -144,6 +144,17 @@ export const routeOf = (key?: string | null) => ROUTES.find((r) => r.key === key
 /** Months (0 = January) usually considered trekking season in most of Nepal. */
 export const SEASON: Record<'good' | 'fair', number[]> = { good: [2, 3, 4, 9, 10], fair: [1, 8, 11] };
 
+// Mustang lies north of the main range, in its rain shadow. The monsoon that closes most
+// of Nepal in summer barely reaches it, and winter is the hard season there instead.
+const SEASON_RAIN_SHADOW: typeof SEASON = { good: [4, 5, 6, 7, 8, 9], fair: [2, 3, 10] };
+
+/** Months (0 = January) that are usually good or fair for trekking in a region. Approximate. */
+export function seasonFor(regionId: string): { months: typeof SEASON; note: string } {
+  return regionId === 'mustang'
+    ? { months: SEASON_RAIN_SHADOW, note: 'Dark green months are the usual season here, light green the shoulder months. Mustang is in the rain shadow of the Himalaya, so summer is usually dry here while the rest of Nepal has the monsoon. Winter is cold and windy, and lodges higher up may close.' }
+    : { months: SEASON, note: 'Dark green months are the usual main seasons in most of Nepal, light green the shoulder months.' };
+}
+
 /** Review tags, the same list as review_tags() in the database. Pick up to 3. */
 export const REVIEW_TAGS = {
   good: ['Reliable', 'Good company', 'Good pace', 'Well prepared', 'Helpful', 'Calm when it got hard', 'Knows the route'],

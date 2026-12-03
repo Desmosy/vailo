@@ -28,6 +28,8 @@ import { useAuth } from '@/lib/auth';
 import { compactRange, timeAgo } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
 import { pstyle, radius, space, useTheme, useWide, web } from '@/theme';
+import { Tap } from '@/components/Motion';
+import { haptic } from '@/lib/haptics';
 
 export default function Feed() {
   const { userId, profile, ready, verified } = useAuth();
@@ -88,7 +90,7 @@ export default function Feed() {
 
   return (
     <View style={{ flex: 1 }}>
-      <TopBar />
+      <TopBar tabTitle="Feed" />
       <Page maxWidth={wide ? 980 : 560} footer={false}>
         {wide ? (
           // Desktop: the feed on the left, events to join on the right, so the page is not half empty.
@@ -213,9 +215,9 @@ function Composer() {
     <Card style={{ padding: space[3], gap: space[3] }}>
       <View>
         <Image source={photo.uri} style={{ width: '100%', aspectRatio: 1, borderRadius: radius.sm }} contentFit="cover" />
-        <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => setPhoto(null)} style={[styles.remove, { backgroundColor: t.bg }]}>
+        <Tap accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => setPhoto(null)} style={[styles.remove, { backgroundColor: t.bg }]}>
           <X size={16} />
-        </Pressable>
+        </Tap>
       </View>
       <Input
         multiline
@@ -355,17 +357,22 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
       <View style={{ padding: space[3], gap: space[2] }}>
         {removed ? null : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
-            <Pressable
+            <Tap
               accessibilityRole="button"
               accessibilityLabel={liked ? 'Unlike' : 'Like'}
               accessibilityState={{ selected: liked }}
-              onPress={() => (verified ? like.mutate({ postId: post.id, liked }) : router.push('/verify'))}
-              style={pstyle(({ pressed }) => [styles.action, liked && { backgroundColor: t.accentBg }, { transform: [{ scale: pressed ? 0.92 : 1 }] }])}>
+              onPress={() => {
+                if (!verified) return router.push('/verify');
+                haptic.tap();
+                like.mutate({ postId: post.id, liked });
+              }}
+              scale={0.9}
+              style={[styles.action, liked && { backgroundColor: t.accentBg }]}>
               <Heart size={20} color={liked ? t.accent : t.text} />
               <T v="label" tone={liked ? 'accent' : 'text'}>
                 {post.likes.length}
               </T>
-            </Pressable>
+            </Tap>
             <View style={styles.action}>
               <MessageCircle size={20} />
               <T v="label">{post.comments.length}</T>
@@ -405,14 +412,14 @@ function PostCard({ post, me, verified }: { post: Post; me: string; verified: bo
               maxLength={600}
               style={{ flex: 1, minHeight: 36, borderRadius: 18, fontSize: 14 }}
             />
-            <Pressable
+            <Tap
               accessibilityRole="button"
               accessibilityLabel="Send comment"
               disabled={!text.trim() || comment.isPending}
               onPress={send}
               style={[styles.send, { backgroundColor: t.primary, opacity: text.trim() ? 1 : 0.3 }]}>
               <Send size={16} color={t.onPrimary} />
-            </Pressable>
+            </Tap>
           </View>
         ) : null}
         <ErrorNote message={comment.error?.message ?? like.error?.message ?? remove.error?.message ?? block.error?.message} />

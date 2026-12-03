@@ -6,6 +6,7 @@ import { parseDay, toDay, today } from '@/lib/format';
 import { sans, useTheme } from '@/theme';
 
 import { T } from './ui';
+import { Tap } from './Motion';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const WEEK = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
@@ -56,21 +57,21 @@ export function Calendar({
           {MONTHS[cursor.m]} {cursor.y}
         </T>
         <View style={{ flexDirection: 'row', gap: 4 }}>
-          <Pressable
+          <Tap
             accessibilityRole="button"
             accessibilityLabel="Previous month"
             disabled={atFirstMonth}
             onPress={() => move(-1)}
             style={[styles.nav, { backgroundColor: t.pill, opacity: atFirstMonth ? 0.35 : 1 }]}>
             <ChevronLeft size={18} color={t.text} />
-          </Pressable>
-          <Pressable
+          </Tap>
+          <Tap
             accessibilityRole="button"
             accessibilityLabel="Next month"
             onPress={() => move(1)}
             style={[styles.nav, { backgroundColor: t.pill }]}>
             <ChevronRight size={18} color={t.text} />
-          </Pressable>
+          </Tap>
         </View>
       </View>
 

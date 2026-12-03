@@ -6,13 +6,14 @@ import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 
 import { useSaved, useToggleSave } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { DIFFICULTY, SEASON, type Route } from '@/lib/catalog';
+import { DIFFICULTY, seasonFor, type Route } from '@/lib/catalog';
 import { durationLabel, metres } from '@/lib/format';
 import type { Event } from '@/lib/types';
 import { font, radius, sans, space, useTheme, useWide } from '@/theme';
 
 import { posterInk } from './Poster';
 import { T } from './ui';
+import { Tap } from './Motion';
 
 /** The numbers people look for first, in one row. */
 export function Stats({ event, going }: { event: Event; going: number }) {
@@ -106,14 +107,15 @@ const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 export function BeforeYouGo({ event, route }: { event: Event; route?: Route }) {
   const t = useTheme();
   const month = Number(event.start_date.slice(5, 7)) - 1;
+  const season = seasonFor(event.region);
   return (
     <View style={{ gap: space[5] }}>
       <View style={{ gap: space[2] }}>
         <T v="h3">Trekking season</T>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           {MONTHS.map((m, i) => {
-            const good = SEASON.good.includes(i);
-            const fair = SEASON.fair.includes(i);
+            const good = season.months.good.includes(i);
+            const fair = season.months.fair.includes(i);
             return (
               <View key={i} style={{ flex: 1, alignItems: 'center', gap: 6 }}>
                 <View style={{ alignSelf: 'stretch', height: 34, borderRadius: 6, backgroundColor: good ? t.green : fair ? t.greenBg : t.pill, borderWidth: i === month ? 3 : 0, borderColor: t.text }} />
@@ -125,7 +127,7 @@ export function BeforeYouGo({ event, route }: { event: Event; route?: Route }) {
           })}
         </View>
         <T v="small" tone="text2">
-          Dark green months are the usual main seasons in most of Nepal, light green the shoulder months. The outlined month is when this trek leaves.
+          {season.note} The outlined month is when this trek leaves.
         </T>
       </View>
       {route && route.permits.length > 0 ? (
@@ -160,7 +162,7 @@ export function SaveButton({ eventId, bare }: { eventId: string; bare?: boolean 
   const on = saved.data?.has(eventId) ?? false;
 
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={on ? 'Remove from saved' : 'Save this trek'}
       accessibilityState={{ selected: on }}
@@ -177,6 +179,6 @@ export function SaveButton({ eventId, bare }: { eventId: string; bare?: boolean 
       }>
       <Heart size={bare ? 17 : 15} color={on ? t.accent : t.text} />
       {bare ? null : <T v="label">{on ? 'Saved' : 'Save'}</T>}
-    </Pressable>
+    </Tap>
   );
 }

@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -12,10 +12,14 @@ import {
   type TextProps,
   type ViewStyle,
 } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { hash, initials } from '@/lib/format';
 import type { Profile } from '@/lib/types';
-import { font, pstyle, radius, sans, space, useTheme, web } from '@/theme';
+import { haptic } from '@/lib/haptics';
+import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
+
+import { Enter, Tap } from './Motion';
 
 // ---------------------------------------------------------------------------
 // Text
@@ -67,12 +71,12 @@ export function Button({
     variant === 'primary' ? t.onPrimary : variant === 'danger' ? t.red : variant === 'ghost' ? t.text2 : t.text;
 
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityState={{ disabled: !!off, busy: !!loading }}
       disabled={off}
       onPress={onPress}
-      style={pstyle(({ pressed, hovered }) => [
+      style={({ hovered }) => [
         styles.button,
         styles[`button_${size}`],
         {
@@ -92,19 +96,17 @@ export function Button({
                     : t.card,
           borderColor: variant === 'secondary' ? t.text : 'transparent',
           opacity: off ? 0.4 : 1,
-          transform: [{ scale: pressed ? 0.97 : 1 }],
         },
         full && { alignSelf: 'stretch' },
-        web({ transitionProperty: 'opacity, background-color, transform', transitionDuration: '120ms' }),
         style,
-      ])}>
+      ]}>
       {loading ? <ActivityIndicator size="small" color={fg} /> : icon}
       <Text
         style={{ color: fg, fontFamily: sans.semibold, fontSize: size === 'lg' ? 16 : size === 'md' ? 14 : 13 }}
         numberOfLines={1}>
         {label}
       </Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -235,7 +237,7 @@ export function Input({ style, ...props }: TextInputProps) {
         styles.input,
         { backgroundColor: t.soft, borderColor: t.soft, color: t.text },
         props.multiline && { minHeight: 104, paddingTop: 12, paddingBottom: 12, textAlignVertical: 'top' },
-        web({ outlineStyle: 'none', transitionProperty: 'border-color', transitionDuration: '140ms' }),
+        web({ outlineStyle: 'none', transitionProperty: 'border-color, background-color', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: 'ease' }),
         style,
       ]}
     />
@@ -269,21 +271,20 @@ export function Chip({
 }) {
   const t = useTheme();
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityState={{ selected: !!selected }}
       onPress={onPress}
-      style={pstyle(({ hovered }) => [
+      style={({ hovered }) => [
         styles.chip,
         {
           backgroundColor: selected ? t.primary : hovered ? t.pill : t.card,
           borderColor: selected ? t.primary : t.borderStrong,
         },
-        web({ transitionProperty: 'background-color', transitionDuration: '140ms' }),
-      ])}>
+      ]}>
       {dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}
       <Text style={[font.label, { fontFamily: sans.medium, color: selected ? t.onPrimary : t.text }]}>{label}</Text>
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -297,8 +298,28 @@ export function Segmented<V extends string>({
   onChange: (v: V) => void;
 }) {
   const t = useTheme();
+  const reduced = useReducedMotion();
+  // Each segment's place in the row, measured once per layout. The white pill slides between them.
+  const [slots, setSlots] = useState<Record<string, { x: number; width: number }>>({});
+  const at = slots[value];
   return (
     <View style={[styles.segmented, { backgroundColor: t.pill }]}>
+      {at ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.segmentPill,
+            { backgroundColor: t.card, width: at.width, transform: [{ translateX: at.x }] },
+            web({ boxShadow: '0 1px 3px rgba(60,45,20,0.16)' }),
+            // The pill is absolutely placed and empty, so animating its width moves nothing else.
+            {
+              transitionProperty: ['transform', 'width'],
+              transitionDuration: `${reduced ? 0 : dur.move}ms`,
+              transitionTimingFunction: ease.inOut,
+            } as object,
+          ]}
+        />
+      ) : null}
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -306,8 +327,15 @@ export function Segmented<V extends string>({
             key={o.value}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
-            onPress={() => onChange(o.value)}
-            style={[styles.segment, on && { backgroundColor: t.card }, on && web({ boxShadow: '0 1px 3px rgba(60,45,20,0.16)' })]}>
+            onLayout={(e) => {
+              const { x, width } = e.nativeEvent.layout;
+              setSlots((prev) => (prev[o.value]?.x === x && prev[o.value]?.width === width ? prev : { ...prev, [o.value]: { x, width } }));
+            }}
+            onPress={() => {
+              if (!on) haptic.select();
+              onChange(o.value);
+            }}
+            style={styles.segment}>
             <Text style={[font.label, { fontFamily: on ? sans.semibold : sans.medium, color: on ? t.text : t.text2 }]} numberOfLines={1}>
               {o.label}
             </Text>
@@ -325,7 +353,7 @@ export function Segmented<V extends string>({
 export function Empty({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
   const t = useTheme();
   return (
-    <View style={[styles.empty, { backgroundColor: t.soft, borderColor: t.soft }]}>
+    <Enter style={[styles.empty, { backgroundColor: t.soft, borderColor: t.soft }]}>
       <T v="h2" style={{ textAlign: 'center' }}>
         {title}
       </T>
@@ -333,16 +361,17 @@ export function Empty({ title, body, action }: { title: string; body: string; ac
         {body}
       </T>
       {action ? <View style={{ marginTop: space[3] }}>{action}</View> : null}
-    </View>
+    </Enter>
   );
 }
 
 export function Loading() {
   const t = useTheme();
   return (
-    <View style={{ padding: space[10], alignItems: 'center' }}>
+    // Held back a beat: most loads finish first, and a spinner that flashes reads as slower.
+    <Enter delay={250} style={{ padding: space[10], alignItems: 'center' }}>
       <ActivityIndicator color={t.text3} />
-    </View>
+    </Enter>
   );
 }
 
@@ -362,15 +391,19 @@ export function ErrorNote({ message }: { message?: string | null }) {
 export function Stepper({ label, disabled, onPress, children }: { label: string; disabled: boolean; onPress: () => void; children: ReactNode }) {
   const t = useTheme();
   return (
-    <Pressable
+    <Tap
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
-      onPress={onPress}
+      onPress={() => {
+        haptic.select();
+        onPress();
+      }}
       hitSlop={6}
-      style={[styles.stepper, { backgroundColor: t.pill, opacity: disabled ? 0.35 : 1 }]}>
+      scale={0.92}
+      style={({ hovered }) => [styles.stepper, { backgroundColor: hovered && !disabled ? t.pillHover : t.pill, opacity: disabled ? 0.35 : 1 }]}>
       {children}
-    </Pressable>
+    </Tap>
   );
 }
 
@@ -408,6 +441,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
   },
   segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4, gap: 2 },
+  segmentPill: { position: 'absolute', left: 0, top: 4, height: 32, borderRadius: 18 },
   segment: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 6 },
   empty: {
     alignItems: 'center',

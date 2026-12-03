@@ -109,5 +109,17 @@ export const pstyle = (fn: (state: { pressed: boolean; hovered?: boolean }) => S
 export const web = (style: Record<string, unknown>) =>
   (Platform.OS === 'web' ? style : {}) as object;
 
+/**
+ * Motion tokens. Curves are the strong custom ones (the built-in CSS easings are too weak):
+ * `out` for anything entering, leaving or answering a press, `inOut` for things moving
+ * across the screen, `sheet` for sheets and drawers. Interface motion stays under 300ms.
+ */
+export const ease = {
+  out: 'cubic-bezier(0.23, 1, 0.32, 1)',
+  inOut: 'cubic-bezier(0.77, 0, 0.175, 1)',
+  sheet: 'cubic-bezier(0.32, 0.72, 0, 1)',
+} as const;
+export const dur = { press: 120, hover: 160, pop: 170, move: 240, enter: 260 } as const;
+
 export const shadow = web({ boxShadow: '0 2px 6px rgba(40,30,15,0.08), 0 16px 40px rgba(40,30,15,0.12)' });
 export const lift = web({ boxShadow: '0 6px 16px rgba(40,30,15,0.22)' });

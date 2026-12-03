@@ -12,6 +12,45 @@ body {
 html {
   background: #ffffff;
   color-scheme: light;
+  /* Phones paint a grey flash over anything tapped. Every control has its own press state instead. */
+  -webkit-tap-highlight-color: transparent;
+  /* No font inflation when a phone is turned sideways. */
+  -webkit-text-size-adjust: 100%;
+}
+
+/* The app scrolls inside its own views, so the page itself should not rubber-band or pull to refresh. */
+html,
+body {
+  overscroll-behavior: none;
+}
+
+/* Controls answer at once (no wait for a possible double tap), and holding a finger on one
+   does not select its label. Ordinary text stays selectable. */
+a,
+button,
+[role='button'],
+[role='link'],
+[role='tab'],
+[role='menuitem'] {
+  touch-action: manipulation;
+}
+
+button,
+[role='button'],
+[role='tab'],
+[role='menuitem'] {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* iOS zooms the whole page into any field with text under 16px and never zooms back out. */
+@media (pointer: coarse) {
+  input,
+  textarea,
+  select {
+    font-size: 16px !important;
+  }
 }
 
 ::selection {
@@ -29,10 +68,13 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* Reduce motion: nothing slides or scales, but fades stay because they explain a change.
+   Components pick the fade-only version themselves (see components/Motion.tsx); this
+   stops the remaining transitions that move things. */
 @media (prefers-reduced-motion: reduce) {
   * {
-    transition-duration: 0ms !important;
-    animation-duration: 0ms !important;
+    transition-property: opacity, background-color, border-color, color !important;
+    scroll-behavior: auto !important;
   }
 }
 

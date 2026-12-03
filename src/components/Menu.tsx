@@ -4,6 +4,7 @@ import { Modal, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { SCALE, radius, shadow, useLayoutWidth, useTheme } from '@/theme';
 
+import { Enter, Tap } from './Motion';
 import { T } from './ui';
 
 /**
@@ -29,7 +30,7 @@ export function Menu<V extends string>({
   const t = useTheme();
   const win = { width: useLayoutWidth() };
   const anchor = useRef<ComponentRef<typeof View>>(null);
-  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [pos, setPos] = useState<{ x: number; y: number; from: 'top left' | 'top right' } | null>(null);
 
   const open = () =>
     anchor.current?.measureInWindow((x: number, y: number, w: number, h: number) => {
@@ -38,18 +39,19 @@ export function Menu<V extends string>({
       const [left, top, wide, tall] = [x / k, y / k, w / k, h / k];
       // Open under the trigger's left edge; if that would run off the right, line up the right edges.
       const fits = left + width <= win.width - 12;
-      setPos({ x: Math.max(12, fits ? left : left + wide - width), y: top + tall + 6 });
+      setPos({ x: Math.max(12, fits ? left : left + wide - width), y: top + tall + 6, from: fits ? 'top left' : 'top right' });
     });
 
   return (
     <>
-      <Pressable ref={anchor} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: !!pos }} onPress={open}>
+      <Tap ref={anchor} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ expanded: !!pos }} onPress={open}>
         {children(!!pos)}
-      </Pressable>
-      <Modal visible={!!pos} transparent animationType="fade" onRequestClose={() => setPos(null)}>
+      </Tap>
+      <Modal visible={!!pos} transparent animationType="none" onRequestClose={() => setPos(null)}>
         <Pressable accessibilityLabel="Close menu" style={StyleSheet.absoluteFill} onPress={() => setPos(null)} />
         {pos ? (
-          <View accessibilityRole="menu" style={[styles.menu, { left: pos.x, top: pos.y, width, backgroundColor: t.bg, borderColor: t.text }, shadow]}>
+          // Grows out of the corner nearest its trigger, so it reads as coming from that control.
+          <Enter pop={pos.from} accessibilityRole="menu" style={[styles.menu, { left: pos.x, top: pos.y, width, backgroundColor: t.bg, borderColor: t.text }, shadow]}>
             {options.map((o) => {
               const on = o.value === value;
               return (
@@ -69,7 +71,7 @@ export function Menu<V extends string>({
                 </Pressable>
               );
             })}
-          </View>
+          </Enter>
         ) : null}
       </Modal>
     </>

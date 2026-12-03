@@ -1,0 +1,40 @@
+import { Block, Prose } from '@/components/Prose';
+import { T } from '@/components/ui';
+
+// A plain-language draft. It has not been reviewed by a lawyer; see HANDOFF.md.
+export default function Privacy() {
+  return (
+    <Prose title="Privacy" intro="What Vailo knows about you, who can see it, and how to have it removed.">
+      <Block title="What we collect">
+        Your email address, so you can sign in. What you put on your profile: name, country, photo, a short bio and your trekking experience. The treks you post, join or save. The messages, questions, photos, comments and reviews you write. Reports you make, and reports made about you.
+      </Block>
+      <Block title="Things we keep private">
+        Some details are never shown on your profile: your gender, whether you are a Nepali citizen, your emergency contact, any identity document you send to verify your account, and the medical notes you choose to add. Identity documents are seen only by the Vailo team member who checks them.
+      </Block>
+      <Block title="Medical notes">
+        Medical notes are optional and are not on your profile. The host and the guide of a trek you are on can read them from 3 days before it starts until it ends, so they know what to do in an emergency. You can hide them from the host, but not from the guide. Outside those days only the Vailo team can release them. Every time someone reads them it is logged, and you can see who read them and when.
+      </Block>
+      <Block title="Your emergency contact">
+        Before a trek we email the person you named as your emergency contact. The email has the route and dates, the first names and countries of the group, the guide's name and licence number, and a link that shows your latest check-in. It never includes anyone's phone number.
+      </Block>
+      <Block title="Who sees what">
+        Anyone, signed in or not, can see trek pages, your profile and who is going. Only people going on a trek can read its group chat. Direct messages are seen by the two people in them. The photo feed is visible to signed-in members only. If you share a status link during a trek, anyone with that link can see your latest check-in until you turn the link off.
+      </Block>
+      <Block title="What we do not do">
+        We do not sell your information, and we do not show adverts. We do not read your messages unless one is reported.
+      </Block>
+      <Block title="Where it is kept">
+        Your information is stored with our hosting provider, Supabase, and sign-in emails are sent through an email service. They handle it only to run Vailo for us.
+      </Block>
+      <Block title="How long we keep it">
+        For as long as you have an account. If you delete your account, your profile, messages and photos are removed. Records of penalties and of reports may be kept longer where that is needed to keep banned people from coming back.
+      </Block>
+      <Block title="Your choices">
+        You can edit your profile and remove your photos and posts in the app. To get a copy of your information, to correct it, or to have your account deleted, write to us and we will do it within 30 days.
+      </Block>
+      <T v="small" tone="text3">
+        Last updated 1 December 2026.
+      </T>
+    </Prose>
+  );
+}
