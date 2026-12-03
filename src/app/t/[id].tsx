@@ -6,7 +6,7 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
 
-import { EmergencyContactPrompt, VerifyNote } from '@/components/AboutYou';
+import { EmergencyContactPrompt } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
@@ -233,7 +233,7 @@ const LEVEL_RANK = { new: 0, some: 1, seasoned: 2 } as const;
 function Ticket({ event }: { event: Event }) {
   const t = useTheme();
   const { invite } = useLocalSearchParams<{ invite?: string }>();
-  const { userId, profile, verified } = useAuth();
+  const { userId, profile } = useAuth();
   const mine = useMyPrivate(userId);
   const requireAuth = useRequireAuth();
   const s = eventState(event, userId);
@@ -266,9 +266,7 @@ function Ticket({ event }: { event: Event }) {
   let blocked: ReactNode = null;
   if (userId && profile) {
     const gender = mine.data?.gender ?? null;
-    if (!verified) {
-      blocked = <VerifyNote what="ask to join" />;
-    } else if (LEVEL_RANK[profile.experience] < LEVEL_RANK[event.min_level]) {
+    if (LEVEL_RANK[profile.experience] < LEVEL_RANK[event.min_level]) {
       blocked = (
         <Note
           title={`${hostName} asks for ${MIN_LEVEL[event.min_level].label.toLowerCase()}`}
@@ -670,9 +668,12 @@ function RequestCard({ request: r, respond, isFull }: { request: JoinRequest; re
         <View style={styles.row}>
           <Avatar person={r.profile} size={40} />
           <View>
-            <T v="strong">
-              {r.profile.name} {flag(r.profile.country)}
-            </T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+              <T v="strong">
+                {r.profile.name} {flag(r.profile.country)}
+              </T>
+              {r.profile.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
+            </View>
             <T v="small" tone="text2">
               {EXPERIENCE[r.profile.experience]}
               {hours != null ? ` · answer within ${timeLeftLabel(hours)}` : ''}

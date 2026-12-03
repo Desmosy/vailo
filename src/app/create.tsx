@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 
-import { VerifyNote } from '@/components/AboutYou';
 import { EventForm } from '@/components/EventForm';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
@@ -11,7 +10,7 @@ import { useCreateEvent } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 
 export default function Create() {
-  const { userId, needsProfile, ready, verified } = useAuth();
+  const { userId, needsProfile, ready } = useAuth();
   const create = useCreateEvent();
 
   useEffect(() => {
@@ -28,9 +27,7 @@ export default function Create() {
           userId={userId}
           submitLabel="Post trek"
           pending={create.isPending}
-          disabled={!verified}
           serverError={create.error?.message}
-          beforeSubmit={() => (verified ? null : <VerifyNote what="host a trek" />)}
           onSubmit={(values) => create.mutate({ ...values, host_id: userId }, { onSuccess: (row) => router.replace(`/t/${row.id}`) })}
         />
       </Page>
