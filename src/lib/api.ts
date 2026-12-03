@@ -44,6 +44,11 @@ function unwrap<T = unknown>(res: { data: unknown; error: { message: string } | 
 // events
 // ---------------------------------------------------------------------------
 
+/**
+ * Treks people can still ask to join: open, and starting after today (joining
+ * closes on the start date). Explore, search, Leaving soon, saved treks and
+ * "More in the region" all use this, so none of them offer a trek underway.
+ */
 export function useEvents() {
   return useQuery({
     queryKey: ['events'],
@@ -53,7 +58,7 @@ export function useEvents() {
           .from('events')
           .select(EVENT_SELECT)
           .eq('status', 'open')
-          .gte('end_date', today())
+          .gt('start_date', today())
           .order('start_date')
           .limit(200),
       ),

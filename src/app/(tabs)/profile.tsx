@@ -29,6 +29,7 @@ import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
 import { space, useTheme } from '@/theme';
 import { Tap } from '@/components/Motion';
+import { SiteLinks } from '@/components/SiteLinks';
 
 export default function MyProfile() {
   const { userId, profile, email, ready, signOut } = useAuth();
@@ -77,6 +78,7 @@ export default function MyProfile() {
             </T>
           </View>
         )}
+        <SiteLinks />
       </Page>
     </View>
   );

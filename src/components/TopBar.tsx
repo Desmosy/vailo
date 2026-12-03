@@ -1,4 +1,4 @@
-import { router, useFocusEffect, usePathname } from 'expo-router';
+import { router, useCanGoBack, useFocusEffect, usePathname } from 'expo-router';
 import { ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
 import { useCallback, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
@@ -87,6 +87,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
   const wide = useWide();
   const insets = useSafeAreaInsets();
   const path = usePathname();
+  const hasHistory = useCanGoBack();
   const { userId, profile, ready } = useAuth();
   const requireAuth = useRequireAuth();
   const host = () => requireAuth(() => router.push('/create'));
@@ -113,21 +114,28 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
     );
   }
 
-  const goBack = () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Someone who opened a shared link has nothing to go back to: show the
+  // wordmark and Sign in, as on a tab, instead of a back arrow.
+  // useCanGoBack re-renders when navigation settles; router.canGoBack() read
+  // during render still sees the screen we came from.
+  const canBack = back && hasHistory;
+  const wordmark = (
+    <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
+      <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
+    </Pressable>
+  );
 
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: t.bg }}>
       <View style={styles.inner}>
-        {back ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={goBack} hitSlop={10} style={{ marginLeft: -6 }}>
+        {canBack ? (
+          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={10} style={{ marginLeft: -6 }}>
             <ChevronLeft size={26} color={t.text} />
           </Pressable>
-        ) : (
-          <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
-          </Pressable>
-        )}
-        {back && title ? (
+        ) : null}
+        {/* With a title, back and the title are enough; otherwise keep the wordmark beside back. */}
+        {canBack && title ? null : wordmark}
+        {canBack && title ? (
           <T v="strong" numberOfLines={1} style={{ flex: 1 }}>
             {title}
           </T>
@@ -135,7 +143,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
           <View style={{ flex: 1 }} />
         )}
         {right}
-        {back ? null : ready && !userId ? <Button label="Sign in" size="sm" variant="secondary" style={{ alignSelf: 'center' }} onPress={() => router.push('/sign-in')} /> : null}
+        {canBack ? null : ready && !userId ? <Button label="Sign in" size="sm" variant="secondary" style={{ alignSelf: 'center' }} onPress={() => router.push('/sign-in')} /> : null}
         {back ? null : <Button label="Host" size="sm" style={{ alignSelf: 'center' }} icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.4} />} onPress={host} />}
       </View>
     </View>

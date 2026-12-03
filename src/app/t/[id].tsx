@@ -8,6 +8,7 @@ import { Image } from 'expo-image';
 
 import { EmergencyContactPrompt, VerifyNote } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
+import { Gallery } from '@/components/Gallery';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
 import { Shelf } from '@/components/Shelf';
@@ -15,6 +16,7 @@ import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
 import { SafetySection } from '@/components/SafetySection';
 import { ShareButton, ShareSheet } from '@/components/ShareSheet';
+import { PhoneTabBar } from '@/components/TabBar';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -162,9 +164,7 @@ export default function EventPage() {
           </View>
         ) : (
           <View style={{ gap: space[6] }}>
-            <View style={{ width: '70%', alignSelf: 'center' }}>
-              <Poster event={t} />
-            </View>
+            <Gallery event={t} photos={photos} />
             <Header event={t} />
             <Ticket event={t} />
             {story}
@@ -189,6 +189,7 @@ export default function EventPage() {
           </View>
         ) : null}
       </Page>
+      <PhoneTabBar />
     </View>
   );
 }
