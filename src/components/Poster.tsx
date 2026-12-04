@@ -6,7 +6,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { region as regionOf } from '@/lib/catalog';
 import { compactRange, durationLabel } from '@/lib/format';
 import type { Region } from '@/lib/types';
-import { ink as inkEdge, sans } from '@/theme';
+import { ink as inkEdge, sans, useScheme, type Scheme } from '@/theme';
 
 import { coverSource } from './Cover';
 
@@ -21,7 +21,20 @@ const INK: Record<Region, { bg: string; fg: string }> = {
   other: { bg: '#6C5CE0', fg: '#FFFFFF' },
 };
 
-export const posterInk = (region: Region) => INK[region] ?? INK.other;
+// The same inks at night, deepened so a wall of posters doesn't glare, with
+// light titles throughout.
+const INK_DARK: Record<Region, { bg: string; fg: string }> = {
+  everest: { bg: '#2339A6', fg: '#FFFFFF' },
+  annapurna: { bg: '#A8341E', fg: '#FFFFFF' },
+  langtang: { bg: '#13513A', fg: '#FFFFFF' },
+  manaslu: { bg: '#111213', fg: '#FFFFFF' },
+  mustang: { bg: '#8A6512', fg: '#FFF8EC' },
+  kathmandu: { bg: '#7A1F35', fg: '#FFF8EC' },
+  other: { bg: '#4A3DA6', fg: '#FFFFFF' },
+};
+
+export const posterInk = (region: Region, scheme: Scheme = 'light') =>
+  (scheme === 'dark' ? INK_DARK : INK)[region] ?? INK.other;
 
 export type PosterEvent = {
   title: string;
@@ -41,7 +54,7 @@ export type PosterEvent = {
  */
 export function Poster({ event, style, layout }: { event: PosterEvent; style?: StyleProp<ViewStyle>; layout?: 0 | 1 | 2 }) {
   const [w, setW] = useState(0);
-  const ink = posterInk(event.region);
+  const ink = posterInk(event.region, useScheme());
   const kind = layout ?? ((Math.abs(event.cover_seed) % 3) as 0 | 1 | 2);
   const src = coverSource(event.region, event.cover_seed, event.cover_url);
   const name = event.title || 'Your trek';

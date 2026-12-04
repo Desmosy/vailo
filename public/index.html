@@ -15,7 +15,7 @@
         var a = localStorage.getItem('vailo.appearance');
         var d = a === 'dark' || (a !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = d ? 'dark' : 'light';
-        if (d) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#15120F');
+        if (d) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#1A1C1E');
       } catch (e) {}
     </script>
     <title>%WEB_TITLE%</title>

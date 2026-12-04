@@ -232,7 +232,7 @@ function Tab({ label, icon, on, onPress }: { label: string; icon: ReactNode; on:
       accessibilityRole="tab"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primary : t.borderStrong }]}>
+      style={({ hovered }) => [styles.tab, { backgroundColor: on ? t.primary : hovered ? t.pill : t.bg, borderColor: on ? t.primaryEdge : t.borderStrong }]}>
       {icon}
       <T v="label" tone={on ? 'onPrimary' : 'text'}>
         {label}
@@ -267,27 +267,33 @@ const MESH = [
   'radial-gradient(45% 130% at 100% 100%, #F7A8C8 0%, rgba(247,168,200,0) 70%)',
   'linear-gradient(#FFE9C9, #FFE9C9)',
 ].join(', ');
+// Night: the same blobs, deepened to old gold, clay and rose.
+const MESH_DARK = [
+  'radial-gradient(60% 120% at 0% 0%, #7A6230 0%, rgba(122,98,48,0) 70%)',
+  'radial-gradient(55% 130% at 38% 100%, #7E4A3A 0%, rgba(126,74,58,0) 70%)',
+  'radial-gradient(50% 120% at 72% 0%, #7A4656 0%, rgba(122,70,86,0) 70%)',
+  'radial-gradient(45% 130% at 100% 100%, #8A4868 0%, rgba(138,72,104,0) 70%)',
+  'linear-gradient(#5E4A3A, #5E4A3A)',
+].join(', ');
 
 /** A short band of soft warm colour with fine grain, carrying the one line that says what this is. */
 function Banner({ onHost }: { onHost: () => void }) {
   const wide = useWide();
-  const t = useTheme();
-  // At night the warm colour is dimmed to an ember glow and the type turns cream.
+  // At night the warm colour deepens and the type turns light.
   const night = useScheme() === 'dark';
   return (
     <View style={[styles.banner, { paddingVertical: wide ? space[8] : space[5], paddingHorizontal: wide ? space[8] : space[4] }]}>
       {Platform.OS === 'web' ? (
-        <View style={[StyleSheet.absoluteFill, { backgroundImage: MESH } as object]} />
+        <View style={[StyleSheet.absoluteFill, { backgroundImage: night ? MESH_DARK : MESH } as object]} />
       ) : (
-        <LinearGradient colors={['#FFD98A', '#FFB199', '#F7A8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={night ? ['#7A6230', '#7E4A3A', '#8A4868'] : ['#FFD98A', '#FFB199', '#F7A8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       )}
-      {night ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(21,18,15,0.7)' }]} /> : null}
       <Grain strength={0.45} />
       <View style={{ flex: 1, gap: 8, minWidth: 240 }}>
         <T accessibilityRole="header" style={[font.display, wide ? null : { fontSize: 28, lineHeight: 33 }]}>
           Find people to hike with
         </T>
-        <T v="small" style={{ color: night ? t.text2 : '#4A3F36' }}>
+        <T v="small" style={{ color: night ? '#E6DCD2' : '#4A3F36' }}>
           Join a group that is already going, or post your own dates and let others join you.
         </T>
       </View>

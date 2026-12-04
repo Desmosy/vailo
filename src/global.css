@@ -15,7 +15,7 @@ html {
 }
 /* Set by public/index.html before the app loads, then kept in step by src/lib/appearance.tsx. */
 html[data-theme='dark'] {
-  background: #15120f;
+  background: #1a1c1e;
   color-scheme: dark;
 }
 

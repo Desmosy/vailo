@@ -291,7 +291,7 @@ export function Chip({
         styles.chip,
         {
           backgroundColor: selected ? t.primary : hovered ? t.pill : t.card,
-          borderColor: selected ? t.primary : t.borderStrong,
+          borderColor: selected ? t.primaryEdge : t.borderStrong,
         },
       ]}>
       {dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}

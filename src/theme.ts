@@ -19,6 +19,8 @@ const light = {
   pillHover: '#E9E3DA',
   primary: '#191613',
   primaryHover: '#3A342E',
+  // The edge of a picked tab. Same as primary in the light; a visible line at night.
+  primaryEdge: '#191613',
   onPrimary: '#FFFFFF',
   accent: '#D9481F',
   accentBg: '#FDE9E1',
@@ -38,37 +40,39 @@ const light = {
 
 export type Theme = typeof light;
 
-// The same warm ink at night: a brown-black page, cream type and a vermilion
-// lifted just enough to read on it. Tinted backgrounds become deep, quiet
-// versions of their hue so a badge never glows.
+// Night: a soft neutral charcoal with off-white type, the way a well-made
+// browser dark mode reads. Nothing large is bright: buttons and picked tabs are
+// near-black with light type rather than cream blocks, and tinted backgrounds
+// are deep, quiet versions of their hue so a badge never glows.
 const dark: Theme = {
-  bg: '#15120F',
-  card: '#1D1915',
-  raised: '#3D3630',
-  soft: '#211D19',
-  border: '#2E2823',
-  borderStrong: '#443C35',
-  text: '#F3EEE7',
-  text2: '#B3A99D',
-  text3: '#7F766C',
-  pill: '#29241F',
-  pillHover: '#342E28',
-  primary: '#F3EEE7',
-  primaryHover: '#D9D1C6',
-  onPrimary: '#15120F',
+  bg: '#1A1C1E',
+  card: '#202326',
+  raised: '#383C40',
+  soft: '#232629',
+  border: '#2F3236',
+  borderStrong: '#45494E',
+  text: '#E8E6E3',
+  text2: '#A9A6A1',
+  text3: '#7F7C77',
+  pill: '#272A2D',
+  pillHover: '#313438',
+  primary: '#0F1011',
+  primaryHover: '#26292C',
+  primaryEdge: '#4A4E53',
+  onPrimary: '#E8E6E3',
   accent: '#EF6A43',
-  accentBg: '#3A1F15',
+  accentBg: '#3A2219',
   sun: '#FFD84D',
   green: '#7CC487',
-  greenBg: '#1C2C1E',
+  greenBg: '#1B2B1F',
   amber: '#E8B94A',
-  amberBg: '#2F2612',
+  amberBg: '#2E2614',
   red: '#F0806F',
-  redBg: '#3A1C18',
+  redBg: '#3A1E1B',
   blue: '#86AEEA',
-  blueBg: '#17253A',
-  thumb: '#B3A99D',
-  thumbOn: '#15120F',
+  blueBg: '#18253A',
+  thumb: '#A9A6A1',
+  thumbOn: '#1A1C1E',
 };
 
 export type Scheme = 'light' | 'dark';
