@@ -3,6 +3,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { creditShare } from './share';
 import { supabase } from './supabase';
 import type { Profile } from './types';
 
@@ -50,6 +51,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return data as Profile;
     },
   });
+
+  // Signed up after following a shared link: credit the person who shared it.
+  const createdAt = profile.data?.created_at;
+  useEffect(() => {
+    if (userId && createdAt) creditShare('signup', { accountCreatedAt: createdAt });
+  }, [userId, createdAt]);
 
   const value: AuthState = {
     ready: ready && (!userId || !profile.isLoading),

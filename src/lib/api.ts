@@ -3,6 +3,7 @@ import { useEffect } from 'react';
 
 import { today } from './format';
 import { supabase } from './supabase';
+import { creditShare } from './share';
 import type {
   Event,
   EventEdit,
@@ -192,7 +193,10 @@ export function useJoinEvent(id: string) {
   return useMutation({
     mutationFn: async (v: { note: string; invite?: string | null }) =>
       unwrap<string>(await supabase.rpc('join_event', { p_event: id, p_note: v.note, p_invite: v.invite ?? null })),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      invalidate();
+      creditShare('join_request', { eventId: id });
+    },
   });
 }
 
@@ -1401,6 +1405,26 @@ export function useStaffLog(enabled: boolean) {
       unwrap<StaffAction[]>(
         await supabase.from('staff_actions').select('*, staff:profiles!staff_id(id, name)').order('created_at', { ascending: false }).limit(100),
       ),
+  });
+}
+
+export type ShareTotal = {
+  sharer_id: string | null;
+  sharer_name: string | null;
+  channel: 'ig_story' | 'fb_story' | 'fb_group' | 'link' | 'other';
+  links: number;
+  visits: number;
+  signups: number;
+  join_requests: number;
+  last_at: string;
+};
+
+/** Staff only: what shared links brought in, by sharer and channel. */
+export function useShareTotals(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'share-totals'],
+    enabled,
+    queryFn: async () => unwrap<ShareTotal[]>(await supabase.rpc('share_totals')),
   });
 }
 

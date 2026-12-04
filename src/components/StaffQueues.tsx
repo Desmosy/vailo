@@ -18,10 +18,12 @@ import {
   useRemoveMessage,
   useReviewId,
   useStaffBan,
+  useShareTotals,
   useStaffLog,
   useVoidStrike,
   type IdReview,
   type OtherReport,
+  type ShareTotal,
   type StaffAppeal,
   type StaffSanction,
 } from '@/lib/api';
@@ -497,6 +499,59 @@ export function StaffLog() {
           </View>
         ))}
       </View>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// sharing
+// ---------------------------------------------------------------------------
+
+const CHANNEL_NAME: Record<ShareTotal['channel'], string> = {
+  ig_story: 'Instagram story',
+  fb_story: 'Facebook story',
+  fb_group: 'Facebook group',
+  link: 'Copied link',
+  other: 'Other apps',
+};
+
+const count = (n: number | string, one: string, many: string) => `${n} ${Number(n) === 1 ? one : many}`;
+
+export function ShareTotals() {
+  const totals = useShareTotals(true);
+  const rows = totals.data ?? [];
+  // Opening the share sheet makes a link for every channel, so most rows are
+  // links nobody has followed yet. Show the ones that brought someone in.
+  const active = rows.filter((r) => Number(r.visits) + Number(r.signups) + Number(r.join_requests) > 0);
+  const quiet = rows.length - active.length;
+  const sum = (k: 'visits' | 'signups' | 'join_requests') => rows.reduce((n, r) => n + Number(r[k]), 0);
+  const line = (v: number | string, s: number | string, j: number | string) =>
+    `${count(v, 'visit', 'visits')} · ${count(s, 'sign-up', 'sign-ups')} · ${count(j, 'request to join', 'requests to join')}`;
+  return (
+    <>
+      <QueueTitle
+        title="Sharing"
+        sub="What each person's shared links brought in. Visits are people opening a link (not link previews). Sign-ups and requests count once per person."
+      />
+      <States loading={totals.isLoading} error={totals.error?.message} empty={rows.length === 0} emptyText="Nobody has shared a trek yet." />
+      {rows.length ? <T tone="text2">{line(sum('visits'), sum('signups'), sum('join_requests'))}</T> : null}
+      <View style={{ gap: space[3] }}>
+        {active.map((r) => (
+          <View key={`${r.sharer_id ?? 'anon'}-${r.channel}`} style={{ gap: 2 }}>
+            <T v="strong">
+              {r.sharer_name || (r.sharer_id ? 'Someone' : 'Signed-out visitors')} · {CHANNEL_NAME[r.channel]}
+            </T>
+            <T v="small" tone="text2">
+              {line(r.visits, r.signups, r.join_requests)} · last {timeAgo(r.last_at)}
+            </T>
+          </View>
+        ))}
+      </View>
+      {quiet ? (
+        <T v="small" tone="text3">
+          {count(quiet, 'other link', 'other links')} made but not opened yet.
+        </T>
+      ) : null}
     </>
   );
 }
