@@ -5,7 +5,9 @@ import { View } from 'react-native';
 
 import { artSource } from '@/components/Cover';
 import { Page } from '@/components/Page';
-import { Appeals, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, ShareTotals, StaffLog, Tabs } from '@/components/StaffQueues';
+import { StaffPorters, StaffStays } from '@/components/StaffStays';
+import { StaffTeahouses } from '@/components/StaffTeahouses';
+import { Appeals, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, RoutePackTrial, ShareTotals, StaffLog, Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
 import {
@@ -22,9 +24,10 @@ import {
 } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
+import { usePorterQueue, useStayQueue } from '@/lib/stays';
 import { space } from '@/theme';
 
-type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'log';
+type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'packs' | 'teahouses' | 'stays' | 'porters' | 'log';
 
 /** Staff only: every queue the team works from. The database refuses anyone else, and logs every action. */
 export default function Staff() {
@@ -36,6 +39,8 @@ export default function Staff() {
   const others = useOtherReports(staff);
   const appeals = useOpenAppeals(staff);
   const ids = useIdQueue(staff);
+  const stays = useStayQueue(staff);
+  const porters = usePorterQueue(staff);
   const tabs: { key: Queue; label: string; badge?: number }[] = [
     { key: 'reports', label: 'Treks, people, messages', badge: others.data?.length },
     { key: 'content', label: 'Posts and comments', badge: content.data?.length },
@@ -45,6 +50,10 @@ export default function Staff() {
     { key: 'penalties', label: 'Strikes and bans' },
     { key: 'medical', label: 'Medical info' },
     { key: 'sharing', label: 'Sharing' },
+    { key: 'packs', label: 'Route Packs' },
+    { key: 'teahouses', label: 'Teahouses' },
+    { key: 'stays', label: 'Beds to ring', badge: stays.data?.length },
+    { key: 'porters', label: 'Porters to find', badge: porters.data?.length },
     { key: 'log', label: 'Log' },
   ];
 
@@ -71,6 +80,10 @@ export default function Staff() {
             {queue === 'penalties' ? <Penalties /> : null}
             {queue === 'medical' ? <MedicalRelease /> : null}
             {queue === 'sharing' ? <ShareTotals /> : null}
+            {queue === 'packs' ? <RoutePackTrial /> : null}
+            {queue === 'teahouses' ? <StaffTeahouses /> : null}
+            {queue === 'stays' ? <StaffStays /> : null}
+            {queue === 'porters' ? <StaffPorters /> : null}
             {queue === 'log' ? <StaffLog /> : null}
           </View>
         )}

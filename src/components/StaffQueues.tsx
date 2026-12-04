@@ -7,6 +7,7 @@ import { Avatar, Badge, Button, Card, Chip, ErrorNote, Input, Loading, T } from 
 import {
   useActiveSanctions,
   useCloseReport,
+  useEvents,
   useDecideAppeal,
   useDismissReport,
   useIdQueue,
@@ -27,7 +28,9 @@ import {
   type StaffAppeal,
   type StaffSanction,
 } from '@/lib/api';
-import { shortDate, timeAgo } from '@/lib/format';
+import { routeOf } from '@/lib/catalog';
+import { shortDate, timeAgo, today } from '@/lib/format';
+import { PACK_ROUTES, hasPack, useRoutePackTrial, useSetRoutePack } from '@/lib/routePack';
 import type { Profile } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
@@ -552,6 +555,58 @@ export function ShareTotals() {
           {count(quiet, 'other link', 'other links')} made but not opened yet.
         </T>
       ) : null}
+    </>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Route Packs (trial)
+// ---------------------------------------------------------------------------
+
+export function RoutePackTrial() {
+  const events = useEvents();
+  const trial = useRoutePackTrial(true);
+  const set = useSetRoutePack();
+  const eligible = (events.data ?? []).filter((e) => hasPack(e.route_key) && e.start_date > today());
+  const usage = new Map((trial.data ?? []).map((r) => [r.event_id, r]));
+  return (
+    <>
+      <QueueTitle
+        title="Route Packs"
+        sub="A trial. Switch a Route Pack on for a trek on a route that has one. Its group can then open the map and the teahouses; everyone sees the warnings. Each switch is logged."
+      />
+      <States loading={events.isLoading} error={events.error?.message ?? set.error?.message} empty={eligible.length === 0} emptyText={`No upcoming treks on a route with a pack (${PACK_ROUTES.join(', ')}).`} />
+      <View style={{ gap: space[3] }}>
+        {eligible.map((e) => {
+          const u = usage.get(e.id);
+          return (
+            <Card key={e.id} style={{ padding: space[4], gap: space[2] }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Link href={`/t/${e.id}`}>
+                    <T v="strong">{e.title}</T>
+                  </Link>
+                  <T v="small" tone="text2">
+                    {routeOf(e.route_key)?.name ?? e.route_key} · starts {shortDate(e.start_date)}
+                  </T>
+                </View>
+                <Button
+                  label={e.route_pack ? 'Switch off' : 'Switch on'}
+                  size="sm"
+                  variant={e.route_pack ? 'secondary' : 'primary'}
+                  loading={set.isPending && set.variables?.eventId === e.id}
+                  onPress={() => set.mutate({ eventId: e.id, on: !e.route_pack })}
+                />
+              </View>
+              {e.route_pack ? (
+                <T v="small" tone="text2">
+                  {u ? `${u.opened} of ${u.going} going opened it · ${u.saved_offline} saved the map offline · ${u.stay_requests} asked for beds · ${u.porter_requests} for porters` : 'On. Nobody has opened it yet.'}
+                </T>
+              ) : null}
+            </Card>
+          );
+        })}
+      </View>
     </>
   );
 }

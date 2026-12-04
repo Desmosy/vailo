@@ -109,7 +109,7 @@ function CheckIns({ event }: { event: Event }) {
                   </T>{' '}
                   <T v="small" tone="text2">
                     {c
-                      ? `${ago(c.created_at)}, ${clock(c.created_at)} · ${c.by_role === 'self' ? 'themselves' : `by the ${c.by_role}`}${c.note ? ` · ${c.note}` : ''}`
+                      ? `${ago(c.created_at)}, ${clock(c.created_at)} · ${c.by_role === 'self' ? 'themselves' : `by the ${c.by_role}`}${c.place ? ` · ${c.place}` : ''}${c.note ? ` · ${c.note}` : ''}`
                       : 'no check-in yet'}
                   </T>
                 </T>
@@ -132,7 +132,7 @@ function StatusLink({ eventId }: { eventId: string }) {
     <Card style={{ padding: space[4], gap: space[2] }}>
       <T v="strong">Your status link</T>
       <T v="small" tone="text2">
-        We email it to your emergency contact with the plan. It shows your latest check-in, and never your phone number. Anyone with the link can see it.
+        Your emergency contact gets it by email. It shows your check-ins, never your number.
       </T>
       <Button
         label={copied ? 'Copied' : 'Copy status link'}
@@ -160,7 +160,7 @@ function GroupMedical({ eventId }: { eventId: string }) {
     <Card style={{ padding: space[4], gap: space[3] }}>
       <T v="strong">Medical info</T>
       <T v="small" tone="text2">
-        Shared with the host and guide from 3 days before the start until the end. Each time you open it, the person can see it was read.
+        Shared with the host and guide around the trek. People see when it was read.
       </T>
       {medical.data ? (
         medical.data.length === 0 ? (

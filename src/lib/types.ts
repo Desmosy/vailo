@@ -144,6 +144,16 @@ export type Event = {
   cover_url: string | null;
   cover_seed: number;
   route_key: string | null;
+  /** Staff switched on the Route Pack trial for this Event. */
+  route_pack: boolean;
+  /** The Trek Plan's Pace and numbers, worked out by the server. Null: no plan. */
+  pace: 'relaxed' | 'steady' | 'fast' | null;
+  plan_days: import('./trekPlan').SavedPlan | null;
+  plan_reasons: string[] | null;
+  plan_warnings: number;
+  /** The Variant the group takes, or null for the main way. */
+  route_variant?: string | null;
+  plan_updated_at: string | null;
   status: 'open' | 'cancelled';
   created_at: string;
   cancelled_at: string | null;
@@ -212,6 +222,8 @@ export type NotificationKind =
   | 'cancelled'
   | 'member_left'
   | 'place_free'
+  | 'plan_suggested'
+  | 'suggestion_decided'
   | 'request_new'
   | 'request_approved'
   | 'request_declined';
@@ -309,6 +321,11 @@ export type CheckIn = {
   by_role: 'self' | 'host' | 'guide';
   note: string;
   created_at: string;
+  lat: number | null;
+  lng: number | null;
+  accuracy_m: number | null;
+  /** "near Deurali, 3,200 m", worked out from the Route Pack. */
+  place: string | null;
 };
 
 /** What the status link shows an Emergency Contact. */
@@ -320,7 +337,7 @@ export type StatusView = {
   start_point: string;
   region: Region;
   status: 'open' | 'cancelled';
-  check_ins: { at: string; by_role: CheckIn['by_role']; by_name: string | null; note: string }[];
+  check_ins: { at: string; by_role: CheckIn['by_role']; by_name: string | null; note: string; place: string | null; lat: number | null; lng: number | null; accuracy_m: number | null }[];
 };
 
 export type MedicalInfo = { user_id: string; notes: string; hide_from_host: boolean; updated_at: string };

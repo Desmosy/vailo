@@ -10,6 +10,9 @@ import { EmergencyContactPrompt, VerifyNote } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
+import { RoutePackSection } from '@/components/RoutePackSection';
+import { PortersSection } from '@/components/Porters';
+import { PaceBadge, PlanCheck, WhereWeSleep } from '@/components/TrekPlan';
 import { Shelf } from '@/components/Shelf';
 import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
@@ -48,6 +51,7 @@ import { countryName, flag } from '@/lib/countries';
 import { daysBetween, durationLabel, metres, rangeLabel, timeAgo, today } from '@/lib/format';
 import { hoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
 import { canShare, markPromptedShare, rememberVia, shouldPromptShare } from '@/lib/share';
+import { acknowledgePlan, belowPace, usePlanAcknowledgements } from '@/lib/trekPlan';
 import type { JoinRequest, Membership, Event } from '@/lib/types';
 import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
 
@@ -109,10 +113,12 @@ export default function EventPage() {
       <GuideSection event={t} />
       {t.description ? (
         <View>
-          <SectionTitle>The plan</SectionTitle>
+          <SectionTitle>About this trek</SectionTitle>
           <T v="lead">{t.description}</T>
         </View>
       ) : null}
+      <WhereWeSleep event={t} isHost={s.isHost} isGuide={s.guideInChat} inGroup={s.isHost || s.isGoing || s.guideInChat} groupSize={s.going.length} />
+      <PortersSection event={t} isHost={s.isHost} inGroup={s.isHost || s.isGoing || s.guideInChat} />
       {route && route.stops.length > 1 ? (
         <View>
           <SectionTitle sub={`From ${metres(route.stops[0][1])} up to ${metres(route.max_altitude_m)}`}>Altitude along the way</SectionTitle>
@@ -124,6 +130,7 @@ export default function EventPage() {
         <SectionTitle>Before you go</SectionTitle>
         <BeforeYouGo event={t} route={route} />
       </View>
+      <RoutePackSection event={t} />
       <Going event={t} members={s.going} spotsLeft={s.spotsLeft} isHost={s.isHost} />
       <SafetySection event={t} />
       <AfterTrek event={t} />
@@ -242,7 +249,15 @@ function Ticket({ event }: { event: Event }) {
   const withdraw = useWithdrawRequest(event.id);
   const reconfirm = useReconfirm(event.id);
   const [note, setNote] = useState('');
+  const [planRead, setPlanRead] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // A Fast or warned plan has to be read and ticked before asking.
+  const mustReadPlan = !!event.plan_days && (event.pace === 'fast' || event.plan_warnings > 0);
+  const ask = () =>
+    requireAuth(async () => {
+      if (mustReadPlan) await acknowledgePlan(event.id);
+      join.mutate({ note: note.trim(), invite: invite ?? null });
+    });
   const spots = spotsLabel(s.spotsLeft);
   const error = join.error?.message ?? leave.error?.message ?? withdraw.error?.message ?? reconfirm.error?.message;
   const hostName = event.host.name.split(' ')[0];
@@ -300,6 +315,7 @@ function Ticket({ event }: { event: Event }) {
       {blocked ?? (
         <>
           {needsContact ? <EmergencyContactPrompt /> : null}
+      <PlanCheck event={event} experience={profile?.experience} checked={planRead} onChange={setPlanRead} />
       <Input
         multiline
         accessibilityLabel="Note to the host"
@@ -312,9 +328,9 @@ function Ticket({ event }: { event: Event }) {
       <Button
         label={s.isFull ? 'Join the waitlist' : 'Request to join'}
         size="lg"
-        onPress={() => requireAuth(() => join.mutate({ note: note.trim(), invite: invite ?? null }))}
+        onPress={ask}
         loading={join.isPending}
-        disabled={needsContact}
+        disabled={needsContact || (mustReadPlan && !planRead)}
         full
       />
       <T v="small" tone="text3" style={{ textAlign: 'center' }}>
@@ -470,8 +486,9 @@ function Ticket({ event }: { event: Event }) {
                 event.guide_slot === 'open' ? ', one place kept for a guide' : s.guideHeld ? ', counting the guide' : ''
               }.`}
         </Line>
-        {event.women_only || event.min_level !== 'new' ? (
+        {event.women_only || event.min_level !== 'new' || event.pace ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+            <PaceBadge pace={event.pace} />
             {event.women_only ? <Badge label={event.female_guide_only ? 'Women only, female guide' : 'Women only'} tone="accent" /> : null}
             {event.min_level !== 'new' ? <Badge label={`Needs ${MIN_LEVEL[event.min_level].label.toLowerCase()}`} tone="neutral" /> : null}
           </View>
@@ -628,6 +645,8 @@ function Note({ title, body, tone }: { title: string; body: string; tone?: 'gree
 
 function Requests({ event, pending, waitlist, isFull }: { event: Event; pending: JoinRequest[]; waitlist: JoinRequest[]; isFull: boolean }) {
   const respond = useRespond(event.id);
+  const acks = usePlanAcknowledgements(event.id, !!event.pace);
+  const readPlan = new Set((acks.data ?? []).map((a) => a.user_id));
 
   if (pending.length === 0 && waitlist.length === 0) {
     return <Note title="You are hosting this trek" body="No requests waiting. Share the link to find people." />;
@@ -639,7 +658,7 @@ function Requests({ event, pending, waitlist, isFull }: { event: Event; pending:
         <>
           <T v="label">{pending.length === 1 ? '1 person wants to join' : `${pending.length} people want to join`}</T>
           {pending.map((r) => (
-            <RequestCard key={r.id} request={r} respond={respond} isFull={isFull} />
+            <RequestCard key={r.id} request={r} respond={respond} isFull={isFull} event={event} readPlan={readPlan.has(r.user_id)} />
           ))}
         </>
       ) : null}
@@ -652,7 +671,7 @@ function Requests({ event, pending, waitlist, isFull }: { event: Event; pending:
               : 'In the order they asked. There is room now, so you can let someone in.'}
           </T>
           {waitlist.map((r) => (
-            <RequestCard key={r.id} request={r} respond={respond} isFull={isFull} />
+            <RequestCard key={r.id} request={r} respond={respond} isFull={isFull} event={event} readPlan={readPlan.has(r.user_id)} />
           ))}
         </>
       ) : null}
@@ -661,7 +680,19 @@ function Requests({ event, pending, waitlist, isFull }: { event: Event; pending:
   );
 }
 
-function RequestCard({ request: r, respond, isFull }: { request: JoinRequest; respond: ReturnType<typeof useRespond>; isFull: boolean }) {
+function RequestCard({
+  request: r,
+  respond,
+  isFull,
+  event,
+  readPlan,
+}: {
+  request: JoinRequest;
+  respond: ReturnType<typeof useRespond>;
+  isFull: boolean;
+  event: Event;
+  readPlan: boolean;
+}) {
   const t = useTheme();
   const hours = r.status === 'pending' ? hoursLeft(r) : null;
   return (
@@ -680,6 +711,14 @@ function RequestCard({ request: r, respond, isFull }: { request: JoinRequest; re
           </View>
         </View>
       </Link>
+      {event.pace && (belowPace(r.profile.experience, event.pace) || readPlan) ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
+          {belowPace(r.profile.experience, event.pace) ? (
+            <Badge label={`${EXPERIENCE[r.profile.experience]} on a ${event.pace} plan`} tone="amber" />
+          ) : null}
+          {readPlan ? <Badge label="Read the plan and confirmed" tone="green" /> : null}
+        </View>
+      ) : null}
       {r.note ? (
         <T v="h3" style={{ fontSize: 19, lineHeight: 25 }}>
           “{r.note}”

@@ -434,3 +434,8 @@ enabled = true
 [functions.share]
 verify_jwt = false
 static_files = ["./functions/share/fonts/*", "./functions/share/photos/*.jpg"]
+
+[functions.route-pack]
+# Anyone may ask for the preview; the full pack is checked against the caller's token.
+verify_jwt = false
+static_files = ["./functions/route-pack/packs/*.json"]

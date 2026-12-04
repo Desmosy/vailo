@@ -132,7 +132,7 @@ async function load(link: Link): Promise<CardData | null> {
   const id = link.eventId;
   const { data: e } = await db
     .from('events')
-    .select('id, title, region, start_date, end_date, max_altitude_m, capacity, guide_slot, women_only, status, cover_url, cover_seed, host_id')
+    .select('id, title, region, start_date, end_date, max_altitude_m, capacity, guide_slot, women_only, status, cover_url, cover_seed, host_id, route_key, route_pack, pace')
     .eq('id', id)
     .maybeSingle();
   if (!e) return null;
@@ -163,6 +163,8 @@ async function load(link: Link): Promise<CardData | null> {
     spotsLeft,
     closed: e.status !== 'open' || started,
     member: !!sharer && (goingIds.includes(sharer) || guideProfile === sharer),
+    routePack: !!e.route_pack && e.route_key === 'abc',
+    pace: e.route_pack ? (e.pace ?? null) : null,
     photo: await photo(e.region, e.cover_seed, e.cover_url),
     link: `${SHARE_BASE.replace(/^https?:\/\//, '')}/s/${link.code ?? e.id}`,
   };
