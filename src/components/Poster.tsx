@@ -52,7 +52,7 @@ export function Poster({ event, style, layout }: { event: PosterEvent; style?: S
   const pad = w * 0.06;
 
   const title = (color: string, lines: number) => (
-    <Text numberOfLines={lines} style={[{ fontFamily: 'DelaGothicOne_400Regular', fontSize: size, lineHeight: size * 1.12, letterSpacing: -size * 0.02, color, textTransform: 'lowercase' }, inkEdge(size)]}>
+    <Text numberOfLines={lines} style={[{ fontFamily: 'DelaGothicOne_400Regular', fontSize: size, lineHeight: size * 1.2, letterSpacing: -size * 0.005, color, textTransform: 'lowercase' }, inkEdge(size)]}>
       {name}
     </Text>
   );

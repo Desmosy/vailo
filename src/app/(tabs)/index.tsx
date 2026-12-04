@@ -55,6 +55,10 @@ export default function Explore() {
   // The map: on a wide screen it sits beside any search; on a phone it swaps with the list.
   const [mapOpen, setMapOpen] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
+  // The tags scroll sideways when they don't fit. Fade the right edge while
+  // there is more to scroll to, so the last chip doesn't look cut off.
+  const [tagsBox, setTagsBox] = useState({ view: 0, content: 0, x: 0 });
+  const tagsMore = tagsBox.content - tagsBox.view - tagsBox.x > 2;
   const width = useLayoutWidth();
   const { height } = useWindowDimensions();
 
@@ -129,7 +133,15 @@ export default function Explore() {
 
         {/* One line on desktop: if space runs out the tags scroll sideways and the dropdowns stay put. */}
         <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            onLayout={(e) => setTagsBox((b) => ({ ...b, view: e.nativeEvent.layout.width }))}
+            onContentSizeChange={(width) => setTagsBox((b) => ({ ...b, content: width }))}
+            onScroll={(e) => setTagsBox((b) => ({ ...b, x: e.nativeEvent.contentOffset.x }))}
+            scrollEventThrottle={32}
+            style={[{ flexGrow: 0, flexShrink: 1, minWidth: 0 }, tagsMore ? fadeRight : null]}
+            contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
             {TAGS.map((k) => (
               <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
             ))}
@@ -317,6 +329,10 @@ function Regions({ regions }: { regions: { r: (typeof REGIONS)[number]; n: numbe
     </ScrollView>
   );
 }
+
+const fadeRight = (Platform.OS === 'web'
+  ? { maskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)', WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)' }
+  : {}) as object;
 
 const styles = StyleSheet.create({
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
