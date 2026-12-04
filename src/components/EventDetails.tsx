@@ -82,7 +82,7 @@ export function AltitudeProfile({ route, event }: { route: Route; event: Event }
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
         {stops.map((s, i) => (
           <View key={s[0]} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: t.soft, borderRadius: radius.pill, paddingLeft: 6, paddingRight: 14, height: 36 }}>
-            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: t.text, alignItems: 'center', justifyContent: 'center' }}>
+            <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: t.primary, alignItems: 'center', justifyContent: 'center' }}>
               <T v="micro" tone="onPrimary">
                 {i + 1}
               </T>

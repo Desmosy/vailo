@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Camera } from '@/components/Icon';
 import { useState } from 'react';
-import { Linking, Switch, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import {
   EmergencyContactFields,
@@ -22,13 +22,14 @@ import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
+import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, Segmented, T, Toggle } from '@/components/ui';
 import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
+import { useAppearance, type Appearance } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { contactUrl } from '@/lib/contact';
 import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
-import { space, useTheme, web } from '@/theme';
+import { space, useTheme } from '@/theme';
 import { Tap } from '@/components/Motion';
 
 export default function MyProfile() {
@@ -79,7 +80,30 @@ export default function MyProfile() {
             </T>
           </View>
         )}
+        {ready && !editing ? <AppearanceRow /> : null}
       </Page>
+    </View>
+  );
+}
+
+/** Light, dark or the phone's own setting. Saved on this device, so it works signed out too. */
+function AppearanceRow() {
+  const { appearance, setAppearance } = useAppearance();
+  return (
+    <View style={{ marginTop: space[8], flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
+      <T v="strong">Appearance</T>
+      {/* Segments share the width equally, so the control needs a width of its own. */}
+      <View style={{ width: 260, maxWidth: '100%' }}>
+        <Segmented<Appearance>
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+          value={appearance}
+          onChange={setAppearance}
+        />
+      </View>
     </View>
   );
 }
@@ -161,7 +185,6 @@ function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void
 }
 
 function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: ProfilePrivate | null; onDone: () => void }) {
-  const t = useTheme();
   const update = useUpdateProfile(profile.id);
   const updatePrivate = useUpdatePrivate(profile.id);
   const [name, setName] = useState(profile.name);
@@ -241,14 +264,7 @@ function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: Pr
             Join requests, approvals, changes and reminders.
           </T>
         </View>
-        <Switch
-          accessibilityLabel="Email me about my treks"
-          value={emails}
-          onValueChange={setEmails}
-          trackColor={{ true: t.text, false: t.borderStrong }}
-          thumbColor="#FFFCF5"
-          {...web({ activeThumbColor: '#FFFCF5' })}
-        />
+        <Toggle label="Email me about my treks" value={emails} onChange={setEmails} />
       </View>
       <ErrorNote message={error} />
       <View style={{ flexDirection: 'row', gap: space[2] }}>

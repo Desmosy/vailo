@@ -7,7 +7,7 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -17,8 +17,9 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import '@/global.css';
 import { Rail } from '@/components/Rail';
 import { useNotificationsLive } from '@/lib/api';
+import { AppearanceProvider } from '@/lib/appearance';
 import { AuthProvider, useAuth } from '@/lib/auth';
-import { useTheme, useWide } from '@/theme';
+import { useScheme, useTheme, useWide } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -30,7 +31,17 @@ function NotificationsLive() {
 }
 
 export default function RootLayout() {
+  return (
+    <AppearanceProvider>
+      <Root />
+    </AppearanceProvider>
+  );
+}
+
+function Root() {
   const t = useTheme();
+  const scheme = useScheme();
+  const nav = scheme === 'dark' ? DarkTheme : DefaultTheme;
   const wide = useWide();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 20_000, retry: 1 } } }),
@@ -76,8 +87,8 @@ export default function RootLayout() {
       <QueryClientProvider client={client}>
         <AuthProvider>
           <NotificationsLive />
-          <ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: t.bg, card: t.bg } }}>
-            <StatusBar style="dark" />
+          <ThemeProvider value={{ ...nav, colors: { ...nav.colors, background: t.bg, card: t.bg, text: t.text, border: t.border } }}>
+            <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
             <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
               {wide ? <Rail /> : null}
               <View style={{ flex: 1 }}>

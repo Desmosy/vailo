@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 // White page, warm ink. Colour comes from the photographs and paintings, so the
@@ -6,6 +7,8 @@ import { Platform, useWindowDimensions, type StyleProp, type ViewStyle } from 'r
 const light = {
   bg: '#FFFFFF',
   card: '#FFFFFF',
+  // Something lifted above its surroundings, like the picked segment in a Segmented row.
+  raised: '#FFFFFF',
   soft: '#F7F4EF',
   border: '#ECE7DF',
   borderStrong: '#D6CFC3',
@@ -15,6 +18,9 @@ const light = {
   pill: '#F3EFE9',
   pillHover: '#E9E3DA',
   primary: '#191613',
+  primaryHover: '#3A342E',
+  // The edge of a picked tab. Same as primary in the light; a visible line at night.
+  primaryEdge: '#191613',
   onPrimary: '#FFFFFF',
   accent: '#D9481F',
   accentBg: '#FDE9E1',
@@ -27,12 +33,58 @@ const light = {
   redBg: '#FBE2DD',
   blue: '#2B63AD',
   blueBg: '#DEEAF8',
+  // The sliding knob of a Toggle.
+  knob: '#FFFFFF',
 };
 
 export type Theme = typeof light;
 
+// Night: a soft neutral charcoal with off-white type, the way a well-made
+// browser dark mode reads. Nothing large is bright: buttons and picked tabs are
+// near-black with light type rather than cream blocks, and tinted backgrounds
+// are deep, quiet versions of their hue so a badge never glows.
+const dark: Theme = {
+  bg: '#1A1C1E',
+  card: '#202326',
+  raised: '#383C40',
+  soft: '#232629',
+  border: '#2F3236',
+  borderStrong: '#45494E',
+  text: '#E8E6E3',
+  text2: '#A9A6A1',
+  text3: '#7F7C77',
+  pill: '#272A2D',
+  pillHover: '#313438',
+  primary: '#0F1011',
+  primaryHover: '#26292C',
+  primaryEdge: '#4A4E53',
+  onPrimary: '#E8E6E3',
+  accent: '#EF6A43',
+  accentBg: '#3A2219',
+  sun: '#FFD84D',
+  green: '#7CC487',
+  greenBg: '#1B2B1F',
+  amber: '#E8B94A',
+  amberBg: '#2E2614',
+  red: '#F0806F',
+  redBg: '#3A1E1B',
+  blue: '#86AEEA',
+  blueBg: '#18253A',
+  knob: '#F3F1EE',
+};
+
+export type Scheme = 'light' | 'dark';
+export const palettes: Record<Scheme, Theme> = { light, dark };
+
+/** Which palette is showing. Set by AppearanceProvider (lib/appearance.tsx). */
+export const SchemeContext = createContext<Scheme>('light');
+
+export function useScheme(): Scheme {
+  return useContext(SchemeContext);
+}
+
 export function useTheme(): Theme {
-  return light;
+  return palettes[useContext(SchemeContext)];
 }
 
 /** Tablet and desktop: side rail, search in the header, carousels with arrows. */

@@ -1,13 +1,13 @@
 import { CalendarDays, ImagePlus, Minus, Plus } from '@/components/Icon';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { Calendar } from '@/components/Calendar';
 import { Image } from 'expo-image';
 
 import { LIBRARY } from '@/components/Cover';
 import { Poster } from '@/components/Poster';
-import { Button, Card, Chip, Divider, ErrorNote, Input, Segmented, Stepper, T } from '@/components/ui';
+import { Button, Card, Chip, Divider, ErrorNote, Input, Segmented, Stepper, T, Toggle } from '@/components/ui';
 import { uploadImage, useMyPrivate } from '@/lib/api';
 import { DIFFICULTY, GUIDE_CHOICE, MIN_LEVEL, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { addDays, durationLabel, rangeLabel } from '@/lib/format';
@@ -438,7 +438,6 @@ function ToggleLine({
   value: boolean;
   onChange: (v: boolean) => void;
 }) {
-  const t = useTheme();
   return (
     <View style={[styles.line, styles.between]}>
       <View style={{ flex: 1 }}>
@@ -447,14 +446,7 @@ function ToggleLine({
           {hint}
         </T>
       </View>
-      <Switch
-        accessibilityLabel={label}
-        value={value}
-        onValueChange={onChange}
-        trackColor={{ true: t.text, false: t.borderStrong }}
-        thumbColor="#FFFCF5"
-        {...web({ activeThumbColor: '#FFFCF5' })}
-      />
+      <Toggle label={label} value={value} onChange={onChange} />
     </View>
   );
 }

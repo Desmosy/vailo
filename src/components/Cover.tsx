@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
 import type { Region } from '@/lib/types';
-import { radius as r } from '@/theme';
+import { radius as r, useTheme } from '@/theme';
 
 /**
  * The poster library. Every picture is a real photograph of the region,
@@ -80,8 +80,9 @@ export function Cover({
   aspect?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const t = useTheme();
   return (
-    <View style={[{ aspectRatio: aspect, borderRadius: radius, overflow: 'hidden', backgroundColor: '#ECE7DF' }, style]}>
+    <View style={[{ aspectRatio: aspect, borderRadius: radius, overflow: 'hidden', backgroundColor: t.border }, style]}>
       <Image source={coverSource(region, seed, url)} style={{ width: '100%', height: '100%' }} contentFit="cover" transition={200} />
     </View>
   );

@@ -17,7 +17,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { hash, initials } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
-import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
+import { dur, ease, font, radius, sans, space, useScheme, useTheme, web } from '@/theme';
 
 import { Enter, Tap, Trail } from './Motion';
 
@@ -83,7 +83,7 @@ export function Button({
           backgroundColor:
             variant === 'primary'
               ? hovered
-                ? '#3A342E'
+                ? t.primaryHover
                 : t.primary
               : variant === 'ghost'
                 ? hovered
@@ -129,7 +129,7 @@ export function Badge({
   tone: 'green' | 'amber' | 'red' | 'blue' | 'accent' | 'neutral' | 'paper';
 }) {
   const t = useTheme();
-  const bg = tone === 'neutral' ? t.pill : tone === 'paper' ? '#FFFFFF' : t[`${tone}Bg`];
+  const bg = tone === 'neutral' ? t.pill : tone === 'paper' ? t.card : t[`${tone}Bg`];
   const fg = tone === 'neutral' || tone === 'paper' ? t.text : t[tone];
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
@@ -172,6 +172,17 @@ const AVATARS: [bg: string, fg: string][] = [
   ['#F2C6CF', '#8A2E45'],
   ['#D8D5EE', '#3F3A85'],
 ];
+// The same hues at night: a deep chalk with light initials, so a face never glows.
+const AVATARS_DARK: [bg: string, fg: string][] = [
+  ['#4A2A1E', '#FFC9B1'],
+  ['#1F3349', '#BBD3EE'],
+  ['#2C3A1E', '#CFE0AE'],
+  ['#3A2840', '#E6C8E6'],
+  ['#3D3214', '#F3DF9F'],
+  ['#1C3A33', '#B7E0D3'],
+  ['#432430', '#F2C0CB'],
+  ['#2D2A4A', '#D2CEF0'],
+];
 
 export function Avatar({
   person,
@@ -182,6 +193,7 @@ export function Avatar({
   size?: number;
   ring?: string;
 }) {
+  const scheme = useScheme();
   const base: ViewStyle = {
     width: size,
     height: size,
@@ -193,7 +205,7 @@ export function Avatar({
   if (person.avatar_url) {
     return <Image source={person.avatar_url} style={base as never} contentFit="cover" accessibilityLabel={person.name} />;
   }
-  const [bg, fg] = AVATARS[hash(person.id) % AVATARS.length];
+  const [bg, fg] = (scheme === 'dark' ? AVATARS_DARK : AVATARS)[hash(person.id) % AVATARS.length];
   return (
     <View accessibilityLabel={person.name} style={[base, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }]}>
       <Text style={{ color: fg, fontSize: size * 0.36, fontFamily: sans.semibold }}>{initials(person.name || '?')}</Text>
@@ -279,12 +291,63 @@ export function Chip({
         styles.chip,
         {
           backgroundColor: selected ? t.primary : hovered ? t.pill : t.card,
-          borderColor: selected ? t.primary : t.borderStrong,
+          borderColor: selected ? t.primaryEdge : t.borderStrong,
         },
       ]}>
       {dot ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: dot }} /> : null}
       <Text style={[font.label, { fontFamily: sans.medium, color: selected ? t.onPrimary : t.text }]}>{label}</Text>
     </Tap>
+  );
+}
+
+/**
+ * An on/off switch. The knob sits inside the track and slides across; on
+ * turns the track vermilion. Replaces React Native's Switch, whose web knob
+ * is bigger than its track and hangs over the edges.
+ */
+export function Toggle({
+  value,
+  onChange,
+  label,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  /** Read by screen readers; the visible label sits beside the toggle. */
+  label: string;
+}) {
+  const t = useTheme();
+  const reduced = useReducedMotion();
+  const motion = {
+    transitionDuration: `${reduced ? 0 : dur.move}ms`,
+    transitionTimingFunction: ease.out,
+  };
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      // react-native-web does not turn the checked state into aria-checked.
+      aria-checked={value}
+      hitSlop={8}
+      onPress={() => {
+        haptic.select();
+        onChange(!value);
+      }}
+      style={[
+        styles.toggle,
+        { backgroundColor: value ? t.accent : t.borderStrong },
+        { transitionProperty: ['background-color'], ...motion } as object,
+      ]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.toggleKnob,
+          { backgroundColor: t.knob, transform: [{ translateX: value ? 18 : 0 }] },
+          web({ boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }),
+          { transitionProperty: ['transform'], ...motion } as object,
+        ]}
+      />
+    </Pressable>
   );
 }
 
@@ -309,7 +372,7 @@ export function Segmented<V extends string>({
           pointerEvents="none"
           style={[
             styles.segmentPill,
-            { backgroundColor: t.card, width: at.width, transform: [{ translateX: at.x }] },
+            { backgroundColor: t.raised, width: at.width, transform: [{ translateX: at.x }] },
             web({ boxShadow: '0 1px 3px rgba(60,45,20,0.16)' }),
             // The pill is absolutely placed and empty, so animating its width moves nothing else.
             {
@@ -439,6 +502,8 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     borderWidth: 1.5,
   },
+  toggle: { width: 44, height: 26, borderRadius: 13, padding: 2, flexShrink: 0 },
+  toggleKnob: { width: 22, height: 22, borderRadius: 11 },
   segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4, gap: 2 },
   segmentPill: { position: 'absolute', left: 0, top: 4, height: 32, borderRadius: 18 },
   segment: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 6 },
