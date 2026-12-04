@@ -254,11 +254,11 @@ otp_expiry = 3600
 # sender_name = "Admin"
 
 [auth.email.template.magic_link]
-subject = "Your Vailo sign-in code"
+subject = "Your Synoh sign-in code"
 content_path = "./supabase/templates/otp.html"
 
 [auth.email.template.confirmation]
-subject = "Your Vailo sign-in code"
+subject = "Your Synoh sign-in code"
 content_path = "./supabase/templates/otp.html"
 
 # Uncomment to customize email template
