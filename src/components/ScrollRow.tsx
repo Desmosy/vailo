@@ -6,18 +6,21 @@ import { useTheme } from '@/theme';
 
 import { Tap } from './Motion';
 
-const FADE = 48;
+// The fade runs over FADE px and is fully clear for the last GUTTER px, where
+// the chevron sits, so the chevron never lands on a chip's text.
+const FADE = 64;
+const GUTTER = 20;
 
 // Web only: fade the edge(s) that have more to scroll to.
 const mask = (left: boolean, right: boolean) => {
   if (Platform.OS !== 'web' || (!left && !right)) return null;
-  const g = `linear-gradient(to right, ${left ? `transparent, #000 ${FADE}px` : '#000'}, ${right ? `#000 calc(100% - ${FADE}px), transparent` : '#000'})`;
+  const g = `linear-gradient(to right, ${left ? `transparent ${GUTTER}px, #000 ${FADE}px` : '#000'}, ${right ? `#000 calc(100% - ${FADE}px), transparent calc(100% - ${GUTTER}px)` : '#000'})`;
   return { maskImage: g, WebkitMaskImage: g } as object;
 };
 
 /**
  * A row of chips that scrolls sideways, and shows that it does: the edge with
- * more fades out and gets a round arrow that scrolls it along.
+ * more fades out, with a quiet chevron in the fade that scrolls it along.
  */
 export function ScrollRow({ children, style, gap = 6 }: { children: ReactNode; style?: StyleProp<ViewStyle>; gap?: number }) {
   const t = useTheme();
@@ -39,8 +42,9 @@ export function ScrollRow({ children, style, gap = 6 }: { children: ReactNode; s
       accessibilityLabel={dir === 1 ? 'Show more filters' : 'Show previous filters'}
       onPress={() => go(dir)}
       scale={0.92}
-      style={({ hovered }) => [styles.arrow, dir === 1 ? { right: 0 } : { left: 0 }, { borderColor: t.border, backgroundColor: hovered ? t.pill : t.bg }]}>
-      {dir === 1 ? <ChevronRight size={16} color={t.text} /> : <ChevronLeft size={16} color={t.text} />}
+      hitSlop={10}
+      style={({ hovered }) => [styles.arrow, dir === 1 ? { right: -4 } : { left: -4 }, { opacity: hovered ? 1 : 0.55 }]}>
+      {dir === 1 ? <ChevronRight size={18} color={t.text} /> : <ChevronLeft size={18} color={t.text} />}
     </Tap>
   );
 
@@ -65,5 +69,5 @@ export function ScrollRow({ children, style, gap = 6 }: { children: ReactNode; s
 }
 
 const styles = StyleSheet.create({
-  arrow: { position: 'absolute', width: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  arrow: { position: 'absolute', width: 24, height: 32, alignItems: 'center', justifyContent: 'center' },
 });
