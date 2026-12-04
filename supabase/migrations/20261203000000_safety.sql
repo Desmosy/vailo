@@ -313,7 +313,7 @@ end $$;
 -- ---------------------------------------------------------------------------
 
 create table public.status_links (
-  token text primary key default encode(gen_random_bytes(18), 'hex'),
+  token text primary key default encode(extensions.gen_random_bytes(18), 'hex'),
   event_id text not null references public.events (id) on delete cascade,
   user_id uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now(),
