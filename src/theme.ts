@@ -79,7 +79,7 @@ const low = (size: number, line: number) => ({
   textTransform: 'lowercase' as const,
   fontSize: size,
   lineHeight: line,
-  letterSpacing: -size * 0.02,
+  letterSpacing: -size * 0.005,
   ...ink(size),
 });
 export const font = {

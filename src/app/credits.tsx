@@ -10,7 +10,7 @@ export default function Credits() {
   return (
     <Prose
       title="Photo credits"
-      intro="The pictures on Vailo are real photographs of Nepal and one painting, all shared by their authors under open licences on Wikimedia Commons. Thank you to each of them.">
+      intro="The pictures on Synoh are real photographs of Nepal and one painting, all shared by their authors under open licences on Wikimedia Commons. Thank you to each of them.">
       <View>
         {credits.map((c) => (
           <Pressable

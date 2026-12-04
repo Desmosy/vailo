@@ -54,7 +54,7 @@ export default function MyProfile() {
                 <>
                   <Button label="Edit profile" size="sm" variant="secondary" onPress={() => setEditing(true)} />
                   <Button label="Sign out" size="sm" variant="ghost" onPress={signOut} />
-                  <Button label="Report a problem" size="sm" variant="ghost" onPress={() => Linking.openURL(contactUrl('Problem with Vailo'))} />
+                  <Button label="Report a problem" size="sm" variant="ghost" onPress={() => Linking.openURL(contactUrl('Problem with Synoh'))} />
                 </>
               }
             />

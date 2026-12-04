@@ -137,7 +137,7 @@ function story(d: CardData): Node {
       ),
     ),
     // The trek's name.
-    h('div', { marginTop: 64, fontFamily: 'Dela', fontSize: titleSize, lineHeight: 1.08, letterSpacing: -1, textTransform: 'lowercase' }, d.title),
+    h('div', { marginTop: 64, fontFamily: 'Dela', fontSize: titleSize, lineHeight: 1.2, letterSpacing: -0.5, textTransform: 'lowercase' }, d.title),
     // How high, and when.
     h(
       'div',
@@ -178,7 +178,7 @@ function story(d: CardData): Node {
           { backgroundColor: PAPER, color: INK_DARK, borderRadius: 18, paddingLeft: 30, paddingRight: 30, paddingTop: 20, paddingBottom: 20, fontSize: d.link.length > 34 ? 24 : 36, fontWeight: 700 },
           d.link,
         ),
-        h('div', { fontFamily: 'Dela', fontSize: 44, letterSpacing: -1 }, 'vailo'),
+        h('div', { fontFamily: 'Dela', fontSize: 44, letterSpacing: -1 }, 'synoh'),
       ),
     ),
     ),
@@ -199,7 +199,7 @@ function preview(d: CardData): Node {
       'div',
       { flexDirection: 'column', width: 680 - 112, height: 630 - 112, margin: 56 },
       h('div', { fontFamily: 'Dela', fontSize: 64, lineHeight: 1.02, letterSpacing: -2, whiteSpace: 'pre-wrap' }, d.member ? "i'm going.\ncome with us?" : "who's coming?"),
-      h('div', { marginTop: 22, fontFamily: 'Dela', fontSize: titleSize, lineHeight: 1.1, textTransform: 'lowercase', opacity: 0.92 }, d.title),
+      h('div', { marginTop: 22, fontFamily: 'Dela', fontSize: titleSize, lineHeight: 1.2, textTransform: 'lowercase', opacity: 0.92 }, d.title),
       h('div', { flexGrow: 1 }),
       h(
         'div',

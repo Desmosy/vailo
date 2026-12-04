@@ -1,15 +1,15 @@
 {
   "expo": {
-    "name": "Vailo",
-    "slug": "vailo",
+    "name": "Synoh",
+    "slug": "synoh",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "vailo",
+    "scheme": "synoh",
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "app.vailo",
+      "bundleIdentifier": "app.synoh",
       "supportsTablet": true
     },
     "android": {
@@ -20,7 +20,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "app.vailo"
+      "package": "app.synoh"
     },
     "web": {
       "output": "single",
@@ -40,7 +40,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Vailo uses your photos so you can add a profile picture or a trek cover."
+          "photosPermission": "Synoh uses your photos so you can add a profile picture or a trek cover."
         }
       ],
       "expo-font",

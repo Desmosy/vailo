@@ -309,7 +309,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
 
       {removed ? (
         <View style={[styles.removed, { backgroundColor: t.soft }]}>
-          <T v="strong">Removed by the Vailo team</T>
+          <T v="strong">Removed by the Synoh team</T>
           <T v="small" tone="text2">
             Only you can see this post now. It broke the community rules.
           </T>
@@ -433,7 +433,7 @@ function CommentLine({ comment: c, me, onReport }: { comment: PostComment; me: s
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[2] }}>
       <T v="small" style={{ flex: 1 }} tone={c.removed_at ? 'text3' : 'text'}>
         <T v="label">{c.profile.name.split(' ')[0]}</T> {c.body}
-        {c.removed_at ? ' (Removed by the Vailo team. Only you can see it.)' : ''}
+        {c.removed_at ? ' (Removed by the Synoh team. Only you can see it.)' : ''}
       </T>
       {mine ? null : (
         <Pressable accessibilityRole="button" accessibilityLabel="Report comment" onPress={onReport} hitSlop={6}>

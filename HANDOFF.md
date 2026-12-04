@@ -1,10 +1,10 @@
-# Vailo handoff
+# Synoh handoff
 
 Read this before you change anything. It covers what the product is, how the design works and why, what is built, what was tested, and what is still missing.
 
 **Note, 1 December 2026:** sections 5, 7 and 9 were written before join requests, guides, event editing, reviews, penalties, safety and the staff area were added. For those, read `GLOSSARY.md`, `docs/adr/` and the comment at the top of each migration. Treks are called `events` in code and in the database. Sections 6 (design, now including motion), 8 and 10 are current.
 
-"Vailo" is a working name. It has not been checked for trademarks or domains. The folder and the npm package are still called `sathi`, the first working name.
+The product is called **Synoh** (renamed from Vailo on 4 December 2026). Internal names such as the `vailo.guide_internal` setting, the `vailo-*` cron jobs, the `.vailo-pin` class and `vailo.share.*` storage keys keep the old name on purpose. The folder and the npm package are still called `sathi`, the first working name.
 
 ## 1. What this is
 
@@ -261,7 +261,6 @@ Native work:
 
 ## 12. Open questions for the owner
 
-- Is "Vailo" the name?
 - Can guides and agencies post paid treks, or is this only for people sharing costs?
 - How should the first region outside Nepal be added: more hard-coded regions, or regions as data?
 

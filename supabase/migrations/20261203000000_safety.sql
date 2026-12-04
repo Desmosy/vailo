@@ -294,7 +294,7 @@ begin
       select net.http_post(
         url := url,
         body := jsonb_build_object(
-          'From', jsonb_build_object('Email', sender, 'Name', 'Vailo safety'),
+          'From', jsonb_build_object('Email', sender, 'Name', 'Synoh safety'),
           'To', jsonb_build_array(jsonb_build_object('Email', m.to_email, 'Name', m.to_name)),
           'Subject', m.subject,
           'Text', m.body
@@ -471,24 +471,24 @@ begin
   where m.event_id = p_event and m.status = 'going';
 
   select g.name || ', licence ' || g.licence_number
-         || case when g.licence_status = 'verified' and g.suspended_at is null then ' (checked by Vailo)' else ' (not yet checked by Vailo)' end
+         || case when g.licence_status = 'verified' and g.suspended_at is null then ' (checked by Synoh)' else ' (not yet checked by Synoh)' end
   into guide_line
   from guide_assignments a join guides g on g.id = a.guide_id where a.event_id = p_event;
 
   link := coalesce(setting('app_url'), 'https://vailo.app') || '/status/' || status_token(p_event, p_user);
 
   return 'Hi ' || coalesce(nullif(split_part(btrim(p_contact), ' ', 1), ''), 'there') || E',\n\n'
-    || who || E' named you as their emergency contact on Vailo. This is the plan for their trek.\n\n'
+    || who || E' named you as their emergency contact on Synoh. This is the plan for their trek.\n\n'
     || 'Trek: ' || e.title || E'\n'
     || 'Where: ' || initcap(e.region) || ', starting at ' || e.start_point || E'\n'
     || 'Dates: ' || day_range(e.start_date, e.end_date) || ' ' || to_char(e.end_date, 'YYYY') || E'\n'
     || 'Group: ' || coalesce(group_line, who) || E'\n'
     || 'Guide: ' || coalesce(guide_line, 'no licensed guide on this trek') || E'\n\n'
     || 'Check-ins: ' || link || E'\n'
-    || who || ' checks in on Vailo whenever there is signal. Days without signal are normal on the trail, '
+    || who || ' checks in on Synoh whenever there is signal. Days without signal are normal on the trail, '
     || E'so a quiet day or two is not by itself a reason to worry.\n\n'
     || E'If the plan changes, we send you the new one. If you are worried and can''t reach them, reply to this email.\n\n'
-    || 'Vailo';
+    || 'Synoh';
 end $$;
 
 -- Queue the plan for every Emergency Contact with an email in the group.

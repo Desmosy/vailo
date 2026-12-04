@@ -1,7 +1,7 @@
 -- Launch-blocking fixes from scenario testing (Desmosy/vailo#19).
 -- Tests: supabase/tests/launch_fixes.test.sql (`supabase test db`).
 --
---   G04  A new account can't take over a licence number that is already on Vailo.
+--   G04  A new account can't take over a licence number that is already on Synoh.
 --        Staff link it by hand once they've checked the person owns it.
 --   G12  remove_guide: `a.guide_id = my_guide_id()` was null for people with no
 --   R10  guide record, and `not (false or null)` never raised. Same in file_appeal.
@@ -34,10 +34,10 @@ begin
     raise exception 'Your account already has a guide licence.';
   end if;
 
-  -- A licence already on Vailo (added by a host, or by Staff) is linked to an
+  -- A licence already on Synoh (added by a host, or by Staff) is linked to an
   -- account only by Staff, after they've checked it belongs to that person.
   if exists (select 1 from guides where licence_number = lic) then
-    raise exception 'This licence number is already on Vailo. Contact us and we''ll link it to your account.';
+    raise exception 'This licence number is already on Synoh. Contact us and we''ll link it to your account.';
   end if;
 
   insert into guides (licence_number, name, gender, profile_id, created_by)

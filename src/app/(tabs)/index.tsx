@@ -9,6 +9,7 @@ import { Grain } from '@/components/Grain';
 import { BadgeCheck, Icon, CalendarDays, Gauge, Map as MapIcon, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
 import { FilterPill, Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
+import { ScrollRow } from '@/components/ScrollRow';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
 import { EventCard } from '@/components/EventCard';
@@ -127,14 +128,24 @@ export default function Explore() {
 
         {results ? null : <Banner onHost={host} />}
 
-        {/* One line on desktop: if space runs out the tags scroll sideways and the dropdowns stay put. */}
-        <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-            {TAGS.map((k) => (
-              <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
-            ))}
-          </ScrollView>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+        {/* Desktop: tags on the left (wrapping if needed), Map and the dropdowns stay together on the right. */}
+        <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap', alignItems: wide ? 'flex-start' : 'center' }]}>
+          {/* Desktop: every tag stays in view, wrapping onto a second line if needed.
+              Phones: the tags scroll sideways under the thumb. */}
+          {wide ? (
+            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {TAGS.map((k) => (
+                <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
+              ))}
+            </View>
+          ) : (
+            <ScrollRow style={{ flexShrink: 1, maxWidth: '100%' }}>
+              {TAGS.map((k) => (
+                <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
+              ))}
+            </ScrollRow>
+          )}
+          <ScrollRow style={wide ? { flexShrink: 0 } : { flexShrink: 1, maxWidth: '100%' }}>
             {hasMap && !(wide && filtering) ? (
               <Tab
                 label={mapOpen && !wide ? 'List' : 'Map'}
@@ -152,7 +163,7 @@ export default function Explore() {
             <Menu label="Difficulty" options={LEVELS} value={f.level} onChange={(level) => setFilters({ level })}>
               {(open) => <FilterPill icon={<Gauge size={16} />} label={LEVELS.find((w) => w.value === f.level)!.label} active={f.level !== 'any'} open={open} />}
             </Menu>
-          </ScrollView>
+          </ScrollRow>
         </View>
 
         <View style={{ marginTop: space[5] }}>

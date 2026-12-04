@@ -51,7 +51,7 @@ export default function SignIn() {
         {/* A modal arrives from the centre: it belongs to no control on the page. */}
         <Enter pop="center" style={[styles.card, { backgroundColor: t.card }, shadow]}>
           <View style={styles.head}>
-            <T v="h1">vailo</T>
+            <T v="h1">synoh</T>
             {step !== 'profile' ? (
               <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={12}>
                 <X size={20} color={t.text3} />

@@ -57,7 +57,7 @@ export default function Staff() {
         ) : !staff ? (
           <Empty
             title="Only staff can see this"
-            body="This page is for the Vailo team."
+            body="This page is for the Synoh team."
             action={<Button label="Go to explore" onPress={() => router.replace('/')} />}
           />
         ) : (

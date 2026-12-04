@@ -83,10 +83,10 @@ async function linkPage(req: Request, key: string) {
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · Vailo</title>
+<title>${esc(title)} · Synoh</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Vailo">
+<meta property="og:site_name" content="Synoh">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(`${SHARE_BASE}/s/${key}`)}">
@@ -98,7 +98,7 @@ async function linkPage(req: Request, key: string) {
 <meta http-equiv="refresh" content="0; url=${esc(target)}">
 <link rel="canonical" href="${esc(`${APP_URL}/t/${link.eventId}`)}">
 </head><body style="font-family:system-ui,sans-serif;padding:24px">
-<p><a href="${esc(target)}">Open ${esc(data.title)} on Vailo</a></p>
+<p><a href="${esc(target)}">Open ${esc(data.title)} on Synoh</a></p>
 <script>location.replace(${JSON.stringify(target)})</script>
 </body></html>`;
   return new Response(html, {
@@ -123,7 +123,7 @@ async function cardImage(url: URL, key: string) {
       // Places left change, so don't keep it long.
       'cache-control': 'public, max-age=300',
       'access-control-allow-origin': '*',
-      'content-disposition': `inline; filename="vailo-${link.eventId}${size === 'story' ? '-story' : ''}.png"`,
+      'content-disposition': `inline; filename="synoh-${link.eventId}${size === 'story' ? '-story' : ''}.png"`,
     },
   });
 }
@@ -173,7 +173,7 @@ function describe(d: CardData) {
   if (d.altitude) bits.push(`up to ${d.altitude.toLocaleString('en-US')} m`);
   if (d.closed) return `${bits.join(' · ')}. This trek is no longer taking people.`;
   const places = d.spotsLeft == null ? '' : d.spotsLeft === 0 ? ' Full, waitlist open.' : ` ${d.spotsLeft} ${d.spotsLeft === 1 ? 'place' : 'places'} left.`;
-  return `${bits.join(' · ')}. ${d.going} going.${places} See who's in and ask to join on Vailo.`;
+  return `${bits.join(' · ')}. ${d.going} going.${places} See who's in and ask to join on Synoh.`;
 }
 
 // --- Cover photo -----------------------------------------------------------

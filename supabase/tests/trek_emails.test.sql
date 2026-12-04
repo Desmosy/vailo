@@ -3,7 +3,7 @@
 --
 -- Seed: Jules ...08 (jules@sathi.test, hosts abc-share), Aiko ...04
 -- (aiko@sathi.test, pending on mardi as request 2, host ...05),
--- Vailo Team ...09 is Staff (team@sathi.test).
+-- Synoh Team ...09 is Staff (team@sathi.test).
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -75,8 +75,8 @@ select is((select count(*)::int from email_outbox where sent_at is null), 0,
 select ok(exists (select 1 from net.http_request_queue
                   where url = 'https://api.resend.com/emails'
                     and headers ->> 'Authorization' = 'Bearer re_test_key'
-                    and convert_from(body, 'utf8')::jsonb ->> 'from' like 'Vailo <%'),
-  'the request goes to Resend with the key and a Vailo sender');
+                    and convert_from(body, 'utf8')::jsonb ->> 'from' like 'Synoh <%'),
+  'the request goes to Resend with the key and a Synoh sender');
 
 select * from finish();
 rollback;

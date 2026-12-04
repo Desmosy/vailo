@@ -40,8 +40,8 @@ export function Rail() {
 
   return (
     <View style={[styles.rail, { backgroundColor: t.bg, borderRightColor: t.border }]}>
-      <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-        <T style={[font.h2, { fontSize: 19, lineHeight: 24 }]}>vailo</T>
+      <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={() => router.navigate('/')} style={styles.brand}>
+        <T style={[font.h2, { fontSize: 16, lineHeight: 22 }]}>synoh</T>
       </Pressable>
       <View style={{ gap: 4 }}>
         {item('Explore', 'globe', path === '/', () => router.navigate('/'))}
