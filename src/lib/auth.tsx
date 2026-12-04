@@ -64,7 +64,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     email: session?.user.email ?? null,
     profile: profile.data ?? null,
     needsProfile: !!userId && !!profile.data && profile.data.name.trim() === '',
-    verified: !!profile.data?.phone_verified_at && !!profile.data?.id_verified_at,
+    // Staff checked their ID by hand. A badge only: nothing needs it at launch.
+    verified: !!profile.data?.id_verified_at,
     signOut: async () => {
       await supabase.auth.signOut();
       qc.clear();

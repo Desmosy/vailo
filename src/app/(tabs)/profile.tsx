@@ -126,7 +126,7 @@ function AvatarEditor({ profile }: { profile: Profile }) {
   );
 }
 
-/** Reminders for what someone needs before they can ask to join a trek. */
+/** What someone needs before they can ask to join, and the optional Verified badge. */
 function AccountChecks({ userId, onEdit }: { userId: string; onEdit: () => void }) {
   const { verified } = useAuth();
   const mine = useMyPrivate(userId);
@@ -135,7 +135,7 @@ function AccountChecks({ userId, onEdit }: { userId: string; onEdit: () => void 
   if (verified && !needsContact) return null;
   return (
     <Card style={{ padding: space[5], gap: space[3] }}>
-      <T v="h3">Before you join a trek</T>
+      <T v="h3">{needsContact ? 'Before you join a trek' : 'Get a Verified badge'}</T>
       {needsContact ? (
         <T v="small" tone="text2">
           Add an emergency contact: someone at home we can reach if something goes wrong. Only you and our team can see it.
@@ -143,12 +143,12 @@ function AccountChecks({ userId, onEdit }: { userId: string; onEdit: () => void 
       ) : null}
       {!verified ? (
         <T v="small" tone="text2">
-          Verify your phone and ID. It is needed to join, host, post and send messages.
+          Optional: our team checks your ID so hosts see a Verified badge.
         </T>
       ) : null}
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
         {needsContact ? <Button label="Add emergency contact" size="sm" variant="secondary" onPress={onEdit} /> : null}
-        {!verified ? <Button label="How verification works" size="sm" variant="secondary" onPress={() => router.push('/verify')} /> : null}
+        {!verified ? <Button label="Get verified" size="sm" variant="secondary" onPress={() => router.push('/verify')} /> : null}
       </View>
     </Card>
   );

@@ -14,7 +14,6 @@ import {
   useSendEventMessage,
   useEvent,
   useEventMessages, useBlocked } from '@/lib/api';
-import { VerifyNote } from '@/components/AboutYou';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
 import { eventState } from '@/lib/event';
@@ -92,7 +91,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
         showNames
         messages={messages.data}
         loading={messages.isLoading}
-        onSend={(body) => send.mutate(body)}
+        onSend={(body) => send.mutateAsync(body)}
         sending={send.isPending}
         error={send.error?.message}
         emptyText="This is the start of the group chat. Say hi and sort out where to meet."
@@ -103,7 +102,6 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
 
 function DirectChat({ me, other }: { me: string; other: string }) {
   const t = useTheme();
-  const { verified } = useAuth();
   const wide = useWide();
   const person = useProfile(other);
   const messages = useDirectMessages(me, other);
@@ -153,16 +151,14 @@ function DirectChat({ me, other }: { me: string; other: string }) {
         showNames={false}
         messages={messages.data}
         loading={messages.isLoading}
-        onSend={(body) => send.mutate(body)}
+        onSend={(body) => send.mutateAsync(body)}
         sending={send.isPending}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}
         blocked={
           iBlocked ? (
             <T tone="text2">You blocked {person.data.name.split(' ')[0]}. Unblock them from their profile to send a message.</T>
-          ) : verified ? undefined : (
-            <VerifyNote what="send direct messages" />
-          )
+          ) : undefined
         }
       />
     </View>

@@ -30,7 +30,7 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[1] }}>
             <Badge label={EXPERIENCE[person.experience]} tone="neutral" />
             {person.fitness ? <Badge label={FITNESS[person.fitness]} tone="neutral" /> : null}
-            {person.phone_verified_at && person.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
+            {person.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
           </View>
           <T v="micro" tone="text3">
             {[

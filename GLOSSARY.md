@@ -109,7 +109,7 @@ New, Some or Seasoned, worked out from how many multi-day treks a person has don
 _Avoid_: Fitness level, skill, rank
 
 **Verified**:
-Said of a person whose phone and ID have been checked. Only Verified people can join, host or take part in the Feed beyond reading.
+Said of a person whose ID Staff have checked by hand. Shown as a badge for Hosts to weigh when they answer a Join Request. Being Verified is not needed to join, host or take part in the Feed.
 _Avoid_: Approved, trusted, confirmed
 
 ## Safety
