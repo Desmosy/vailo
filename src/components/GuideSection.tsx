@@ -278,7 +278,7 @@ function InviteGuide({ event }: { event: Event }) {
       <View style={{ gap: 2 }}>
         <T v="strong">Invite a guide</T>
         <T v="small" tone="text2">
-          Pick a guide on Vailo, or enter the licence of a guide you know. A guide with an account has to accept. One without an account is added
+          Pick a guide on Synoh, or enter the licence of a guide you know. A guide with an account has to accept. One without an account is added
           straight away, and we check the licence.
         </T>
       </View>

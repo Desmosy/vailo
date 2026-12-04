@@ -178,7 +178,7 @@ function story(d: CardData): Node {
           { backgroundColor: PAPER, color: INK_DARK, borderRadius: 18, paddingLeft: 30, paddingRight: 30, paddingTop: 20, paddingBottom: 20, fontSize: d.link.length > 34 ? 24 : 36, fontWeight: 700 },
           d.link,
         ),
-        h('div', { fontFamily: 'Dela', fontSize: 44, letterSpacing: -1 }, 'vailo'),
+        h('div', { fontFamily: 'Dela', fontSize: 44, letterSpacing: -1 }, 'synoh'),
       ),
     ),
     ),

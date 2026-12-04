@@ -1,4 +1,4 @@
-# Vailo
+# Synoh
 
 A place to find people to trek with and a licensed guide to take you, starting with Nepal's main trekking regions.
 
@@ -101,7 +101,7 @@ Anyone who is not a Local.
 _Avoid_: Foreigner, tourist, international user
 
 **Staff**:
-A member of the Vailo team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
+A member of the Synoh team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
 _Avoid_: Admin, moderator, ops
 
 **Experience level**:
@@ -143,7 +143,7 @@ _Avoid_: Poster, flyer, share image
 ## Route Packs
 
 **Route Pack**:
-Everything Vailo's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
+Everything Synoh's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
 _Avoid_: Trek guide, route guide, premium map
 
 **Teahouse**:

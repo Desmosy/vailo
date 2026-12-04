@@ -1,6 +1,6 @@
-# Vailo
+# Synoh
 
-Vailo (a working name) is a place to find people to hike and trek with, starting in Nepal: join a group that is already going, or post your own dates and let others ask to join.
+Synoh is a place to find people to hike and trek with, starting in Nepal: join a group that is already going, or post your own dates and let others ask to join.
 
 One codebase (Expo + React Native) runs as a website now and builds to iOS and Android later. The backend is Supabase (Postgres, auth, realtime, storage).
 

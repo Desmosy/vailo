@@ -56,7 +56,7 @@ begin
   end if;
 
   for m in select * from email_outbox where sent_at is null order by created_at limit 50 for update skip locked loop
-    from_name := case m.kind when 'plan' then 'Vailo safety' when 'staff' then 'Vailo Staff' else 'Vailo' end;
+    from_name := case m.kind when 'plan' then 'Synoh safety' when 'staff' then 'Synoh Staff' else 'Synoh' end;
     if provider = 'mailpit' then
       select net.http_post(
         url := url,

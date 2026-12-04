@@ -80,7 +80,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
   const name = tabTitle ?? title;
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS === 'web') document.title = name ? `${name} · Vailo` : 'Vailo: find people to hike and trek with';
+      if (Platform.OS === 'web') document.title = name ? `${name} · Synoh` : 'Synoh: find people to hike and trek with';
     }, [name]),
   );
   const t = useTheme();
@@ -123,8 +123,8 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
             <ChevronLeft size={26} color={t.text} />
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
+          <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={() => router.navigate('/')} style={styles.brand}>
+            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>synoh</T>
           </Pressable>
         )}
         {back && title ? (

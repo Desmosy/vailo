@@ -23,7 +23,7 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
             {person.name || 'New trekker'}
           </T>
           <T v="small" tone="text2">
-            {[person.country ? `${flag(person.country)} ${countryName(person.country)}` : null, `On Vailo since ${joined}`]
+            {[person.country ? `${flag(person.country)} ${countryName(person.country)}` : null, `On Synoh since ${joined}`]
               .filter(Boolean)
               .join(' · ')}
           </T>

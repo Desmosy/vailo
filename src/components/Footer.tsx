@@ -31,7 +31,7 @@ export function Footer() {
     <View style={{ borderTopWidth: 1, borderTopColor: t.border, marginTop: space[16], paddingVertical: space[10], gap: space[8] }}>
       <View style={{ flexDirection: wide ? 'row' : 'column', gap: space[10], justifyContent: 'space-between' }}>
         <View style={{ maxWidth: 320, gap: space[2] }}>
-          <T v="h1">vailo</T>
+          <T v="h1">synoh</T>
           <T tone="text2">Find people to hike and trek with. Starting in Nepal, from a morning on the valley rim to three weeks around Manaslu.</T>
         </View>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[10] }}>
@@ -53,7 +53,7 @@ export function Footer() {
             ))}
           </View>
           <Column
-            title="Vailo"
+            title="Synoh"
             links={[
               { label: 'How it works', href: '/about' },
               { label: 'Host a trek', href: '/create' },
@@ -67,7 +67,7 @@ export function Footer() {
             <T v="eyebrow" tone="text3">
               Contact
             </T>
-            <ContactLink subject="Problem with Vailo" tone="text2">
+            <ContactLink subject="Problem with Synoh" tone="text2">
               Report a problem
             </ContactLink>
             <ContactLink tone="text2" />

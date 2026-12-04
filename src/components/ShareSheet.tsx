@@ -83,8 +83,8 @@ export function ShareSheet({
     if (!codes) return;
     let live = true;
     Promise.all([
-      prepareCard(storyCard(codes.ig_story), `vailo-${event.id}-instagram`),
-      prepareCard(storyCard(codes.fb_story), `vailo-${event.id}-facebook`),
+      prepareCard(storyCard(codes.ig_story), `synoh-${event.id}-instagram`),
+      prepareCard(storyCard(codes.fb_story), `synoh-${event.id}-facebook`),
     ])
       .then(([ig, fb]) => {
         if (live) setCards({ ig_story: ig, fb_story: fb });
@@ -111,7 +111,7 @@ export function ShareSheet({
       // Normally made when the sheet opened; if that failed, try again now.
       let card = cards[channel];
       if (!card) {
-        card = await prepareCard(storyCard(codes[channel]), `vailo-${event.id}-${channel === 'ig_story' ? 'instagram' : 'facebook'}`);
+        card = await prepareCard(storyCard(codes[channel]), `synoh-${event.id}-${channel === 'ig_story' ? 'instagram' : 'facebook'}`);
         setCards((c) => ({ ...c, [channel]: card }));
       }
       const how = await shareCard(card, event.title);
@@ -139,9 +139,9 @@ export function ShareSheet({
   async function more() {
     if (!codes) return;
     const url = shareLink(codes.other);
-    const message = `${event.title} on Vailo. Who's coming? ${url}`;
+    const message = `${event.title} on Synoh. Who's coming? ${url}`;
     try {
-      if (Platform.OS === 'web') await navigator.share({ title: event.title, text: `${event.title} on Vailo. Who's coming?`, url });
+      if (Platform.OS === 'web') await navigator.share({ title: event.title, text: `${event.title} on Synoh. Who's coming?`, url });
       else await Share.share({ message });
     } catch {
       // Closed the sheet.

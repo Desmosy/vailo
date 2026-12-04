@@ -22,7 +22,7 @@ from (values
   ('a0000000-0000-4000-8000-000000000006', 'anish@sathi.test', 'Anish Gurung', 'NP'),
   ('a0000000-0000-4000-8000-000000000007', 'maya@sathi.test', 'Maya Cohen', 'US'),
   ('a0000000-0000-4000-8000-000000000008', 'jules@sathi.test', 'Jules Martin', 'FR'),
-  ('a0000000-0000-4000-8000-000000000009', 'team@sathi.test', 'Vailo Team', 'NP')
+  ('a0000000-0000-4000-8000-000000000009', 'team@sathi.test', 'Synoh Team', 'NP')
 ) as u(id, email, name, country);
 
 update public.profiles set multiday_treks = 40, max_altitude_m = 5550, fitness = 5,
