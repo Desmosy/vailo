@@ -131,21 +131,31 @@ export default function Explore() {
 
         {results ? null : <Banner onHost={host} />}
 
-        {/* One line on desktop: if space runs out the tags scroll sideways and the dropdowns stay put. */}
-        <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            onLayout={(e) => setTagsBox((b) => ({ ...b, view: e.nativeEvent.layout.width }))}
-            onContentSizeChange={(width) => setTagsBox((b) => ({ ...b, content: width }))}
-            onScroll={(e) => setTagsBox((b) => ({ ...b, x: e.nativeEvent.contentOffset.x }))}
-            scrollEventThrottle={32}
-            style={[{ flexGrow: 0, flexShrink: 1, minWidth: 0 }, tagsMore ? fadeRight : null]}
-            contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
-            {TAGS.map((k) => (
-              <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
-            ))}
-          </ScrollView>
+        {/* Desktop: tags on the left (wrapping if needed), Map and the dropdowns stay together on the right. */}
+        <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap', alignItems: wide ? 'flex-start' : 'center' }]}>
+          {/* Desktop: every tag stays in view, wrapping onto a second line if needed.
+              Phones: the tags scroll sideways under the thumb. */}
+          {wide ? (
+            <View style={{ flex: 1, minWidth: 0, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+              {TAGS.map((k) => (
+                <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
+              ))}
+            </View>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              onLayout={(e) => setTagsBox((b) => ({ ...b, view: e.nativeEvent.layout.width }))}
+              onContentSizeChange={(width) => setTagsBox((b) => ({ ...b, content: width }))}
+              onScroll={(e) => setTagsBox((b) => ({ ...b, x: e.nativeEvent.contentOffset.x }))}
+              scrollEventThrottle={32}
+              style={[{ flexGrow: 0, flexShrink: 1, minWidth: 0 }, tagsMore ? fadeRight : null]}
+              contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+              {TAGS.map((k) => (
+                <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
+              ))}
+            </ScrollView>
+          )}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
             {hasMap && !(wide && filtering) ? (
               <Tab
