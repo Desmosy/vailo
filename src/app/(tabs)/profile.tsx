@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { Camera } from '@/components/Icon';
 import { useState } from 'react';
-import { Linking, Switch, View } from 'react-native';
+import { Linking, View } from 'react-native';
 
 import {
   EmergencyContactFields,
@@ -22,14 +22,14 @@ import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, Segmented, T } from '@/components/ui';
+import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, Segmented, T, Toggle } from '@/components/ui';
 import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAppearance, type Appearance } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { contactUrl } from '@/lib/contact';
 import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
-import { space, useTheme, web } from '@/theme';
+import { space, useTheme } from '@/theme';
 import { Tap } from '@/components/Motion';
 
 export default function MyProfile() {
@@ -185,7 +185,6 @@ function EditProfile({ profile, onDone }: { profile: Profile; onDone: () => void
 }
 
 function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: ProfilePrivate | null; onDone: () => void }) {
-  const t = useTheme();
   const update = useUpdateProfile(profile.id);
   const updatePrivate = useUpdatePrivate(profile.id);
   const [name, setName] = useState(profile.name);
@@ -265,14 +264,7 @@ function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: Pr
             Join requests, approvals, changes and reminders.
           </T>
         </View>
-        <Switch
-          accessibilityLabel="Email me about my treks"
-          value={emails}
-          onValueChange={setEmails}
-          trackColor={{ true: t.text, false: t.borderStrong }}
-          thumbColor={t.thumb}
-          {...web({ activeThumbColor: t.thumbOn })}
-        />
+        <Toggle label="Email me about my treks" value={emails} onChange={setEmails} />
       </View>
       <ErrorNote message={error} />
       <View style={{ flexDirection: 'row', gap: space[2] }}>

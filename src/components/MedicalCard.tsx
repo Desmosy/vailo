@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { View } from 'react-native';
 
-import { Button, Card, ErrorNote, Input, T } from '@/components/ui';
+import { Button, Card, ErrorNote, Input, T, Toggle } from '@/components/ui';
 import { useMedicalReads, useMyMedical, useSaveMedical } from '@/lib/api';
 import { shortDate } from '@/lib/format';
 import type { MedicalInfo } from '@/lib/types';
-import { space, useTheme, web } from '@/theme';
+import { space } from '@/theme';
 
 /** The signed-in person's Medical Info: private, shared only around trek dates. */
 export function MedicalCard({ userId }: { userId: string }) {
@@ -16,7 +16,6 @@ export function MedicalCard({ userId }: { userId: string }) {
 }
 
 function MedicalForm({ userId, stored }: { userId: string; stored: MedicalInfo | null }) {
-  const t = useTheme();
   const save = useSaveMedical(userId);
   const reads = useMedicalReads(userId);
   const [notes, setNotes] = useState(stored?.notes ?? '');
@@ -51,16 +50,13 @@ function MedicalForm({ userId, stored }: { userId: string; stored: MedicalInfo |
             The guide still sees it, so they can help in an emergency.
           </T>
         </View>
-        <Switch
-          accessibilityLabel="Hide from the host"
+        <Toggle
+          label="Hide from the host"
           value={hide}
-          onValueChange={(v) => {
+          onChange={(v) => {
             setHide(v);
             setSaved(false);
           }}
-          trackColor={{ true: t.text, false: t.borderStrong }}
-          thumbColor={t.thumb}
-          {...web({ activeThumbColor: t.thumbOn })}
         />
       </View>
       <ErrorNote message={save.error?.message} />

@@ -33,9 +33,8 @@ const light = {
   redBg: '#FBE2DD',
   blue: '#2B63AD',
   blueBg: '#DEEAF8',
-  // Switch knobs: off, and on (web can colour them separately; native uses the first).
-  thumb: '#FFFCF5',
-  thumbOn: '#FFFCF5',
+  // The sliding knob of a Toggle.
+  knob: '#FFFFFF',
 };
 
 export type Theme = typeof light;
@@ -71,8 +70,7 @@ const dark: Theme = {
   redBg: '#3A1E1B',
   blue: '#86AEEA',
   blueBg: '#18253A',
-  thumb: '#A9A6A1',
-  thumbOn: '#1A1C1E',
+  knob: '#F3F1EE',
 };
 
 export type Scheme = 'light' | 'dark';

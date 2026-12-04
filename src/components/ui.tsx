@@ -300,6 +300,57 @@ export function Chip({
   );
 }
 
+/**
+ * An on/off switch. The knob sits inside the track and slides across; on
+ * turns the track vermilion. Replaces React Native's Switch, whose web knob
+ * is bigger than its track and hangs over the edges.
+ */
+export function Toggle({
+  value,
+  onChange,
+  label,
+}: {
+  value: boolean;
+  onChange: (v: boolean) => void;
+  /** Read by screen readers; the visible label sits beside the toggle. */
+  label: string;
+}) {
+  const t = useTheme();
+  const reduced = useReducedMotion();
+  const motion = {
+    transitionDuration: `${reduced ? 0 : dur.move}ms`,
+    transitionTimingFunction: ease.out,
+  };
+  return (
+    <Pressable
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{ checked: value }}
+      // react-native-web does not turn the checked state into aria-checked.
+      aria-checked={value}
+      hitSlop={8}
+      onPress={() => {
+        haptic.select();
+        onChange(!value);
+      }}
+      style={[
+        styles.toggle,
+        { backgroundColor: value ? t.accent : t.borderStrong },
+        { transitionProperty: ['background-color'], ...motion } as object,
+      ]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          styles.toggleKnob,
+          { backgroundColor: t.knob, transform: [{ translateX: value ? 18 : 0 }] },
+          web({ boxShadow: '0 1px 2px rgba(0,0,0,0.25)' }),
+          { transitionProperty: ['transform'], ...motion } as object,
+        ]}
+      />
+    </Pressable>
+  );
+}
+
 export function Segmented<V extends string>({
   options,
   value,
@@ -451,6 +502,8 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     borderWidth: 1.5,
   },
+  toggle: { width: 44, height: 26, borderRadius: 13, padding: 2, flexShrink: 0 },
+  toggleKnob: { width: 22, height: 22, borderRadius: 11 },
   segmented: { flexDirection: 'row', borderRadius: radius.pill, padding: 4, gap: 2 },
   segmentPill: { position: 'absolute', left: 0, top: 4, height: 32, borderRadius: 18 },
   segment: { flex: 1, height: 32, alignItems: 'center', justifyContent: 'center', borderRadius: 18, paddingHorizontal: 6 },
