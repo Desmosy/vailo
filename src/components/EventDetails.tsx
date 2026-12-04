@@ -132,13 +132,14 @@ export function BeforeYouGo({ event, route }: { event: Event; route?: Route }) {
       </View>
       {route && route.permits.length > 0 ? (
         <View style={{ gap: space[2] }}>
-          <T v="h3">Permits this route normally needs</T>
+          <T v="h3">Permits and guides</T>
           {route.permits.map((p) => (
             <View key={p} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.accent }} />
               <T>{p}</T>
             </View>
           ))}
+          <T style={{ marginTop: space[1] }}>{route.guide}</T>
           <T v="small" tone="text2">
             Permit and guide rules change. Check the current ones with the Nepal Tourism Board or a registered agency before you go.
           </T>

@@ -8,6 +8,8 @@ import { Footer } from './Footer';
 
 /**
  * Scrolling page with a centered column and, unless turned off, the site footer.
+ * Phones never get the footer: the tab bar does its job, and its Synoh links
+ * live on the Profile tab instead (SiteLinks).
  * On wide screens the header floats over the top of the page, so the page
  * leaves room for it and scrolling works with the pointer anywhere.
  */
@@ -37,10 +39,10 @@ export function Page({
       ref={ref}
       style={{ flex: 1, backgroundColor: t.bg }}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingTop: wide ? HEADER : 0, paddingBottom: (footer ? 0 : space[12]) + insets.bottom, alignItems: 'center' }}>
+      contentContainerStyle={{ paddingTop: wide ? HEADER : 0, paddingBottom: (footer && wide ? 0 : space[12]) + insets.bottom, alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth, paddingHorizontal: wide ? space[6] : space[4], paddingTop: wide ? space[3] : space[2] }}>
         {children}
-        {footer ? <Footer /> : null}
+        {footer && wide ? <Footer /> : null}
       </View>
     </ScrollView>
   );
