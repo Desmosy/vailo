@@ -9,6 +9,7 @@ import { Grain } from '@/components/Grain';
 import { BadgeCheck, Icon, CalendarDays, Gauge, Map as MapIcon, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
 import { FilterPill, Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
+import { ScrollRow } from '@/components/ScrollRow';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
 import { EventCard } from '@/components/EventCard';
@@ -55,10 +56,6 @@ export default function Explore() {
   // The map: on a wide screen it sits beside any search; on a phone it swaps with the list.
   const [mapOpen, setMapOpen] = useState(false);
   const [hoverId, setHoverId] = useState<string | null>(null);
-  // The tags scroll sideways when they don't fit. Fade the right edge while
-  // there is more to scroll to, so the last chip doesn't look cut off.
-  const [tagsBox, setTagsBox] = useState({ view: 0, content: 0, x: 0 });
-  const tagsMore = tagsBox.content - tagsBox.view - tagsBox.x > 2;
   const width = useLayoutWidth();
   const { height } = useWindowDimensions();
 
@@ -142,21 +139,13 @@ export default function Explore() {
               ))}
             </View>
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              onLayout={(e) => setTagsBox((b) => ({ ...b, view: e.nativeEvent.layout.width }))}
-              onContentSizeChange={(width) => setTagsBox((b) => ({ ...b, content: width }))}
-              onScroll={(e) => setTagsBox((b) => ({ ...b, x: e.nativeEvent.contentOffset.x }))}
-              scrollEventThrottle={32}
-              style={[{ flexGrow: 0, flexShrink: 1, minWidth: 0 }, tagsMore ? fadeRight : null]}
-              contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+            <ScrollRow style={{ flexShrink: 1, maxWidth: '100%' }}>
               {TAGS.map((k) => (
                 <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
               ))}
-            </ScrollView>
+            </ScrollRow>
           )}
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+          <ScrollRow style={wide ? { flexShrink: 0 } : { flexShrink: 1, maxWidth: '100%' }}>
             {hasMap && !(wide && filtering) ? (
               <Tab
                 label={mapOpen && !wide ? 'List' : 'Map'}
@@ -174,7 +163,7 @@ export default function Explore() {
             <Menu label="Difficulty" options={LEVELS} value={f.level} onChange={(level) => setFilters({ level })}>
               {(open) => <FilterPill icon={<Gauge size={16} />} label={LEVELS.find((w) => w.value === f.level)!.label} active={f.level !== 'any'} open={open} />}
             </Menu>
-          </ScrollView>
+          </ScrollRow>
         </View>
 
         <View style={{ marginTop: space[5] }}>
@@ -339,10 +328,6 @@ function Regions({ regions }: { regions: { r: (typeof REGIONS)[number]; n: numbe
     </ScrollView>
   );
 }
-
-const fadeRight = (Platform.OS === 'web'
-  ? { maskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)', WebkitMaskImage: 'linear-gradient(to right, #000 calc(100% - 40px), transparent)' }
-  : {}) as object;
 
 const styles = StyleSheet.create({
   filterRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
