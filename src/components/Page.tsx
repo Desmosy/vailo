@@ -8,7 +8,7 @@ import { Footer } from './Footer';
 
 /**
  * Scrolling page with a centered column and, unless turned off, the site footer.
- * Phones never get the footer: the tab bar does its job, and its Vailo links
+ * Phones never get the footer: the tab bar does its job, and its Synoh links
  * live on the Profile tab instead (SiteLinks).
  * On wide screens the header floats over the top of the page, so the page
  * leaves room for it and scrolling works with the pointer anywhere.

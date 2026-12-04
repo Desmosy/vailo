@@ -14,7 +14,7 @@ const LINKS: { label: string; href: Href }[] = [
 ];
 
 /**
- * The footer's Vailo links, for phones, where the footer is not shown. The
+ * The footer's Synoh links, for phones, where the footer is not shown. The
  * Profile tab carries them so the info pages and the photo credits (which the
  * licences require) stay one tap away.
  */
@@ -25,7 +25,7 @@ export function SiteLinks() {
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: t.border, marginTop: space[10], paddingTop: space[6], gap: space[4] }}>
       <T v="eyebrow" tone="text3">
-        About Vailo
+        About Synoh
       </T>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space[5], rowGap: space[3] }}>
         {LINKS.map((l) => (

@@ -119,22 +119,24 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
   // useCanGoBack re-renders when navigation settles; router.canGoBack() read
   // during render still sees the screen we came from.
   const canBack = back && hasHistory;
-  const wordmark = (
-    <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-      <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
+  const backButton = (
+    <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={10} style={{ marginLeft: -6 }}>
+      <ChevronLeft size={26} color={t.text} />
     </Pressable>
   );
 
   return (
     <View style={{ paddingTop: insets.top, backgroundColor: t.bg }}>
       <View style={styles.inner}>
-        {canBack ? (
-          <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={() => router.back()} hitSlop={10} style={{ marginLeft: -6 }}>
-            <ChevronLeft size={26} color={t.text} />
-          </Pressable>
-        ) : null}
         {/* With a title, back and the title are enough; otherwise keep the wordmark beside back. */}
-        {canBack && title ? null : wordmark}
+        {canBack && !title ? backButton : null}
+        {canBack && title ? (
+          backButton
+        ) : (
+          <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
+            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
+          </Pressable>
+        )}
         {canBack && title ? (
           <T v="strong" numberOfLines={1} style={{ flex: 1 }}>
             {title}
