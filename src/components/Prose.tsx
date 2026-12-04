@@ -30,7 +30,7 @@ export function Prose({ title, intro, children }: { title: string; intro: string
   );
 }
 
-export function Block({ title, children }: { title: string; children: string }) {
+export function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View style={{ gap: space[2] }}>
       <T v="h2">{title}</T>
