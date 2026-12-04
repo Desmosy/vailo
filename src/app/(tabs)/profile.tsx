@@ -22,8 +22,9 @@ import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
+import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, Segmented, T } from '@/components/ui';
 import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
+import { useAppearance, type Appearance } from '@/lib/appearance';
 import { useAuth } from '@/lib/auth';
 import { contactUrl } from '@/lib/contact';
 import { pickSquareImage } from '@/lib/pick';
@@ -79,7 +80,30 @@ export default function MyProfile() {
             </T>
           </View>
         )}
+        {ready && !editing ? <AppearanceRow /> : null}
       </Page>
+    </View>
+  );
+}
+
+/** Light, dark or the phone's own setting. Saved on this device, so it works signed out too. */
+function AppearanceRow() {
+  const { appearance, setAppearance } = useAppearance();
+  return (
+    <View style={{ marginTop: space[8], flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
+      <T v="strong">Appearance</T>
+      {/* Segments share the width equally, so the control needs a width of its own. */}
+      <View style={{ width: 260, maxWidth: '100%' }}>
+        <Segmented<Appearance>
+          options={[
+            { value: 'system', label: 'System' },
+            { value: 'light', label: 'Light' },
+            { value: 'dark', label: 'Dark' },
+          ]}
+          value={appearance}
+          onChange={setAppearance}
+        />
+      </View>
     </View>
   );
 }
@@ -246,8 +270,8 @@ function EditProfileForm({ profile, mine, onDone }: { profile: Profile; mine: Pr
           value={emails}
           onValueChange={setEmails}
           trackColor={{ true: t.text, false: t.borderStrong }}
-          thumbColor="#FFFCF5"
-          {...web({ activeThumbColor: '#FFFCF5' })}
+          thumbColor={t.thumb}
+          {...web({ activeThumbColor: t.thumbOn })}
         />
       </View>
       <ErrorNote message={error} />

@@ -7,7 +7,17 @@
          Zoom is left on: pinch to zoom is an accessibility need. -->
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
     <meta name="theme-color" content="#ffffff" />
-    <meta name="color-scheme" content="light" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- Dark mode before the app loads: the saved choice (src/lib/appearance.tsx) or the
+         system setting picks the page colour, so a dark phone never flashes white. -->
+    <script>
+      try {
+        var a = localStorage.getItem('vailo.appearance');
+        var d = a === 'dark' || (a !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = d ? 'dark' : 'light';
+        if (d) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#15120F');
+      } catch (e) {}
+    </script>
     <title>%WEB_TITLE%</title>
     <meta name="description" content="Find people to hike and trek with. Join a group that is already going, or post your own dates and let others join you." />
 

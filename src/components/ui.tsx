@@ -17,7 +17,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { hash, initials } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
-import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
+import { dur, ease, font, radius, sans, space, useScheme, useTheme, web } from '@/theme';
 
 import { Enter, Tap, Trail } from './Motion';
 
@@ -83,7 +83,7 @@ export function Button({
           backgroundColor:
             variant === 'primary'
               ? hovered
-                ? '#3A342E'
+                ? t.primaryHover
                 : t.primary
               : variant === 'ghost'
                 ? hovered
@@ -129,7 +129,7 @@ export function Badge({
   tone: 'green' | 'amber' | 'red' | 'blue' | 'accent' | 'neutral' | 'paper';
 }) {
   const t = useTheme();
-  const bg = tone === 'neutral' ? t.pill : tone === 'paper' ? '#FFFFFF' : t[`${tone}Bg`];
+  const bg = tone === 'neutral' ? t.pill : tone === 'paper' ? t.card : t[`${tone}Bg`];
   const fg = tone === 'neutral' || tone === 'paper' ? t.text : t[tone];
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
@@ -172,6 +172,17 @@ const AVATARS: [bg: string, fg: string][] = [
   ['#F2C6CF', '#8A2E45'],
   ['#D8D5EE', '#3F3A85'],
 ];
+// The same hues at night: a deep chalk with light initials, so a face never glows.
+const AVATARS_DARK: [bg: string, fg: string][] = [
+  ['#4A2A1E', '#FFC9B1'],
+  ['#1F3349', '#BBD3EE'],
+  ['#2C3A1E', '#CFE0AE'],
+  ['#3A2840', '#E6C8E6'],
+  ['#3D3214', '#F3DF9F'],
+  ['#1C3A33', '#B7E0D3'],
+  ['#432430', '#F2C0CB'],
+  ['#2D2A4A', '#D2CEF0'],
+];
 
 export function Avatar({
   person,
@@ -182,6 +193,7 @@ export function Avatar({
   size?: number;
   ring?: string;
 }) {
+  const scheme = useScheme();
   const base: ViewStyle = {
     width: size,
     height: size,
@@ -193,7 +205,7 @@ export function Avatar({
   if (person.avatar_url) {
     return <Image source={person.avatar_url} style={base as never} contentFit="cover" accessibilityLabel={person.name} />;
   }
-  const [bg, fg] = AVATARS[hash(person.id) % AVATARS.length];
+  const [bg, fg] = (scheme === 'dark' ? AVATARS_DARK : AVATARS)[hash(person.id) % AVATARS.length];
   return (
     <View accessibilityLabel={person.name} style={[base, { backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }]}>
       <Text style={{ color: fg, fontSize: size * 0.36, fontFamily: sans.semibold }}>{initials(person.name || '?')}</Text>
@@ -309,7 +321,7 @@ export function Segmented<V extends string>({
           pointerEvents="none"
           style={[
             styles.segmentPill,
-            { backgroundColor: t.card, width: at.width, transform: [{ translateX: at.x }] },
+            { backgroundColor: t.raised, width: at.width, transform: [{ translateX: at.x }] },
             web({ boxShadow: '0 1px 3px rgba(60,45,20,0.16)' }),
             // The pill is absolutely placed and empty, so animating its width moves nothing else.
             {

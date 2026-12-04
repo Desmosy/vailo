@@ -59,8 +59,8 @@ function MedicalForm({ userId, stored }: { userId: string; stored: MedicalInfo |
             setSaved(false);
           }}
           trackColor={{ true: t.text, false: t.borderStrong }}
-          thumbColor="#FFFCF5"
-          {...web({ activeThumbColor: '#FFFCF5' })}
+          thumbColor={t.thumb}
+          {...web({ activeThumbColor: t.thumbOn })}
         />
       </View>
       <ErrorNote message={save.error?.message} />

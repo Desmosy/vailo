@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react';
 import { Platform, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 // White page, warm ink. Colour comes from the photographs and paintings, so the
@@ -6,6 +7,8 @@ import { Platform, useWindowDimensions, type StyleProp, type ViewStyle } from 'r
 const light = {
   bg: '#FFFFFF',
   card: '#FFFFFF',
+  // Something lifted above its surroundings, like the picked segment in a Segmented row.
+  raised: '#FFFFFF',
   soft: '#F7F4EF',
   border: '#ECE7DF',
   borderStrong: '#D6CFC3',
@@ -15,6 +18,7 @@ const light = {
   pill: '#F3EFE9',
   pillHover: '#E9E3DA',
   primary: '#191613',
+  primaryHover: '#3A342E',
   onPrimary: '#FFFFFF',
   accent: '#D9481F',
   accentBg: '#FDE9E1',
@@ -27,12 +31,58 @@ const light = {
   redBg: '#FBE2DD',
   blue: '#2B63AD',
   blueBg: '#DEEAF8',
+  // Switch knobs: off, and on (web can colour them separately; native uses the first).
+  thumb: '#FFFCF5',
+  thumbOn: '#FFFCF5',
 };
 
 export type Theme = typeof light;
 
+// The same warm ink at night: a brown-black page, cream type and a vermilion
+// lifted just enough to read on it. Tinted backgrounds become deep, quiet
+// versions of their hue so a badge never glows.
+const dark: Theme = {
+  bg: '#15120F',
+  card: '#1D1915',
+  raised: '#3D3630',
+  soft: '#211D19',
+  border: '#2E2823',
+  borderStrong: '#443C35',
+  text: '#F3EEE7',
+  text2: '#B3A99D',
+  text3: '#7F766C',
+  pill: '#29241F',
+  pillHover: '#342E28',
+  primary: '#F3EEE7',
+  primaryHover: '#D9D1C6',
+  onPrimary: '#15120F',
+  accent: '#EF6A43',
+  accentBg: '#3A1F15',
+  sun: '#FFD84D',
+  green: '#7CC487',
+  greenBg: '#1C2C1E',
+  amber: '#E8B94A',
+  amberBg: '#2F2612',
+  red: '#F0806F',
+  redBg: '#3A1C18',
+  blue: '#86AEEA',
+  blueBg: '#17253A',
+  thumb: '#B3A99D',
+  thumbOn: '#15120F',
+};
+
+export type Scheme = 'light' | 'dark';
+export const palettes: Record<Scheme, Theme> = { light, dark };
+
+/** Which palette is showing. Set by AppearanceProvider (lib/appearance.tsx). */
+export const SchemeContext = createContext<Scheme>('light');
+
+export function useScheme(): Scheme {
+  return useContext(SchemeContext);
+}
+
 export function useTheme(): Theme {
-  return light;
+  return palettes[useContext(SchemeContext)];
 }
 
 /** Tablet and desktop: side rail, search in the header, carousels with arrows. */

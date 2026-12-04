@@ -452,8 +452,8 @@ function ToggleLine({
         value={value}
         onValueChange={onChange}
         trackColor={{ true: t.text, false: t.borderStrong }}
-        thumbColor="#FFFCF5"
-        {...web({ activeThumbColor: '#FFFCF5' })}
+        thumbColor={t.thumb}
+        {...web({ activeThumbColor: t.thumbOn })}
       />
     </View>
   );

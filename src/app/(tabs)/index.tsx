@@ -22,7 +22,7 @@ import { LENGTH, WHEN, clearFilters, isFiltering, matches, setFilters, useFilter
 import { eventState } from '@/lib/event';
 import { nearest } from '@/lib/places';
 import type { Difficulty, Region, Event } from '@/lib/types';
-import { HEADER, SCALE, font, pstyle, radius, space, useLayoutWidth, useTheme, useWide, web } from '@/theme';
+import { HEADER, SCALE, font, pstyle, radius, space, useLayoutWidth, useScheme, useTheme, useWide, web } from '@/theme';
 import { Enter, Skeleton, Tap, stagger } from '@/components/Motion';
 
 type Tag = 'all' | 'guide' | 'booked' | 'beginners' | 'women' | 'high' | 'flex';
@@ -271,6 +271,9 @@ const MESH = [
 /** A short band of soft warm colour with fine grain, carrying the one line that says what this is. */
 function Banner({ onHost }: { onHost: () => void }) {
   const wide = useWide();
+  const t = useTheme();
+  // At night the warm colour is dimmed to an ember glow and the type turns cream.
+  const night = useScheme() === 'dark';
   return (
     <View style={[styles.banner, { paddingVertical: wide ? space[8] : space[5], paddingHorizontal: wide ? space[8] : space[4] }]}>
       {Platform.OS === 'web' ? (
@@ -278,12 +281,13 @@ function Banner({ onHost }: { onHost: () => void }) {
       ) : (
         <LinearGradient colors={['#FFD98A', '#FFB199', '#F7A8C8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       )}
+      {night ? <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(21,18,15,0.7)' }]} /> : null}
       <Grain strength={0.45} />
       <View style={{ flex: 1, gap: 8, minWidth: 240 }}>
         <T accessibilityRole="header" style={[font.display, wide ? null : { fontSize: 28, lineHeight: 33 }]}>
           Find people to hike with
         </T>
-        <T v="small" style={{ color: '#4A3F36' }}>
+        <T v="small" style={{ color: night ? t.text2 : '#4A3F36' }}>
           Join a group that is already going, or post your own dates and let others join you.
         </T>
       </View>
