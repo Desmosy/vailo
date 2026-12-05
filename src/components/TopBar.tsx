@@ -1,11 +1,12 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import { ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
 import { useCallback, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { REGIONS } from '@/lib/catalog';
+import { contactUrl } from '@/lib/contact';
 import { setFilters, useFilters } from '@/lib/filters';
 import { HEADER, font, sans, space, useTheme, useWide, web } from '@/theme';
 
@@ -70,6 +71,31 @@ export function SearchPill() {
   );
 }
 
+const ACCOUNT = [
+  { value: 'profile', label: 'Your profile' },
+  { value: 'trips', label: 'My treks' },
+  { value: 'inbox', label: 'Messages' },
+  { value: 'about', label: 'How it works' },
+  { value: 'problem', label: 'Report a problem' },
+  { value: 'out', label: 'Sign out' },
+];
+
+/** Your photo in the header opens the account menu. */
+function AccountMenu() {
+  const { profile, signOut } = useAuth();
+  if (!profile) return null;
+  const pick = (v: string) => {
+    if (v === 'out') signOut().then(() => router.navigate('/'));
+    else if (v === 'problem') Linking.openURL(contactUrl('Problem with Synoh'));
+    else router.navigate(`/${v}` as never);
+  };
+  return (
+    <Menu options={ACCOUNT} value="" onChange={pick} label="Your account" width={220}>
+      {() => <Avatar person={profile} size={38} />}
+    </Menu>
+  );
+}
+
 /**
  * Header for every screen.
  * Wide: search on the left, host and account on the right (the rail has the sections).
@@ -80,7 +106,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
   const name = tabTitle ?? title;
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS === 'web') document.title = name ? `${name} · Vailo` : 'Vailo: find people to hike and trek with';
+      if (Platform.OS === 'web') document.title = name ? `${name} · Synoh` : 'Synoh: find people to hike and trek with';
     }, [name]),
   );
   const t = useTheme();
@@ -101,11 +127,9 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
         </View>
         <View style={{ flex: 1 }} pointerEvents="none" />
         {right}
-        {path.startsWith('/create') ? null : <Button label="Host a trek" icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.6} />} onPress={host} />}
+        {path.startsWith('/create') ? null : <Button label="Host" icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.6} />} onPress={host} />}
         {!ready ? null : userId && profile ? (
-          <Tap accessibilityRole="link" accessibilityLabel="Your profile" onPress={() => router.navigate('/profile')}>
-            <Avatar person={profile} size={38} />
-          </Tap>
+          <AccountMenu />
         ) : (
           <Button label="Sign in" variant="secondary" onPress={() => router.push('/sign-in')} />
         )}
@@ -123,8 +147,8 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
             <ChevronLeft size={26} color={t.text} />
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
+          <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={() => router.navigate('/')} style={styles.brand}>
+            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>synoh</T>
           </Pressable>
         )}
         {back && title ? (

@@ -81,12 +81,15 @@ export function Enter({
   children,
   delay = 0,
   pop,
+  fade,
   style,
   ...props
 }: {
   children: ReactNode;
   delay?: number;
   pop?: 'top left' | 'top right' | 'center';
+  /** Fade only, with no travel: for backdrops. */
+  fade?: boolean;
   style?: StyleProp<ViewStyle>;
   accessibilityRole?: 'menu';
 }) {
@@ -98,7 +101,7 @@ export function Enter({
         style,
         pop ? { transformOrigin: pop } : null,
         {
-          animationName: reduced ? FADE : pop ? POP : RISE,
+          animationName: reduced || fade ? FADE : pop ? POP : RISE,
           animationDuration: `${pop ? dur.pop : dur.enter}ms`,
           animationDelay: `${delay}ms`,
           animationTimingFunction: ease.out,

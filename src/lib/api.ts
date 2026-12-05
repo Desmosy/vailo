@@ -1,4 +1,4 @@
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
 import { today } from './format';
@@ -25,7 +25,7 @@ import type {
 } from './types';
 
 const EVENT_SELECT =
-  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
+  '*, host:profiles!host_id(*), memberships(user_id, status, created_at, reconfirm, reconfirm_reason, reconfirm_asked_at, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), member_invites(user_id, created_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
 
 /**
  * supabase.channel(name) returns the existing channel when the name is already in use, and adding
@@ -240,6 +240,23 @@ export function useRespond(id: string) {
   return useMutation({
     mutationFn: async (v: { requestId: number; approve: boolean }) =>
       unwrap(await supabase.rpc('respond_to_request', { p_request: v.requestId, p_approve: v.approve })),
+    onSuccess: invalidate,
+  });
+}
+
+/** The host invites someone with a profile. They join with one tap, no approval. */
+export function useInviteMember(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async (userId: string) => unwrap(await supabase.rpc('invite_member', { p_event: id, p_user: userId })),
+    onSuccess: invalidate,
+  });
+}
+
+export function useCancelMemberInvite(id: string) {
+  const invalidate = useInvalidateEvent(id);
+  return useMutation({
+    mutationFn: async (userId: string) => unwrap(await supabase.rpc('cancel_member_invite', { p_event: id, p_user: userId })),
     onSuccess: invalidate,
   });
 }
@@ -548,6 +565,31 @@ export const hasEmergencyContact = (p: ProfilePrivate | null | undefined) =>
 // messages
 // ---------------------------------------------------------------------------
 
+// Chat is live. A message you send shows at once, before the server answers, and a message from
+// someone else is put straight into the list when it arrives instead of loading the list again.
+
+type MessageRow = { id: number; user_id: string; body: string; created_at: string };
+
+/** Add or replace one message in a cached list, keeping it in time order with no repeats. */
+function putMessage(qc: QueryClient, key: unknown[], msg: Message, replaceId?: number) {
+  qc.setQueryData<Message[]>(key, (old) => {
+    const rest = (old ?? []).filter((m) => m.id !== msg.id && m.id !== replaceId);
+    // The sender's profile came with the first load; reuse it for a row that arrived on its own.
+    const profile = msg.profile ?? (old ?? []).find((m) => m.user_id === msg.user_id && m.profile)?.profile;
+    return [...rest, { ...msg, profile }].sort((x, y) => Number(!!x.pending) - Number(!!y.pending) || x.created_at.localeCompare(y.created_at));
+  });
+}
+
+/** Temporary ids are negative so they can never meet a real one. */
+let pendingSeq = 0;
+const pendingMessage = (userId: string, body: string): Message => ({
+  id: -++pendingSeq,
+  user_id: userId,
+  body,
+  created_at: new Date().toISOString(),
+  pending: true,
+});
+
 export function useEventMessages(eventId: string, channel: 'public' | 'group', enabled = true) {
   const qc = useQueryClient();
   const key = ['messages', eventId, channel];
@@ -556,7 +598,15 @@ export function useEventMessages(eventId: string, channel: 'public' | 'group', e
     if (!enabled) return;
     const ch = supabase
       .channel(uniqueTopic(`msg:${eventId}:${channel}`))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `event_id=eq.${eventId}` }, () =>
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: `event_id=eq.${eventId}` }, (change) => {
+        const row = change.new as MessageRow & { channel: string };
+        if (row.channel !== channel) return;
+        const known = qc.getQueryData<Message[]>(['messages', eventId, channel])?.some((m) => m.user_id === row.user_id && m.profile);
+        putMessage(qc, ['messages', eventId, channel], { id: row.id, user_id: row.user_id, body: row.body, created_at: row.created_at });
+        // Someone who has not written here before: load once more to get their name and photo.
+        if (!known) qc.invalidateQueries({ queryKey: ['messages', eventId, channel] });
+      })
+      .on('postgres_changes', { event: 'DELETE', schema: 'public', table: 'messages', filter: `event_id=eq.${eventId}` }, () =>
         qc.invalidateQueries({ queryKey: ['messages', eventId] }),
       )
       .subscribe();
@@ -584,12 +634,31 @@ export function useEventMessages(eventId: string, channel: 'public' | 'group', e
 
 export function useSendEventMessage(eventId: string, channel: 'public' | 'group', userId: string | null) {
   const qc = useQueryClient();
+  const key = ['messages', eventId, channel];
   return useMutation({
     mutationFn: async (body: string) =>
-      unwrap(await supabase.from('messages').insert({ event_id: eventId, channel, user_id: userId!, body })),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['messages', eventId] });
+      unwrap<MessageRow>(
+        await supabase
+          .from('messages')
+          .insert({ event_id: eventId, channel, user_id: userId!, body })
+          .select('id, user_id, body, created_at')
+          .single(),
+      ),
+    // The list may still be loading or refreshing. That load is left to finish (it carries the
+    // history); if it lands over the waiting message, onSuccess puts the sent one back.
+    onMutate: (body) => {
+      const temp = pendingMessage(userId!, body);
+      putMessage(qc, key, temp);
+      return { tempId: temp.id };
+    },
+    onSuccess: (row, _body, ctx) => {
+      putMessage(qc, key, row, ctx?.tempId);
+      // First message here from this person: load once to get their name and photo.
+      if (!qc.getQueryData<Message[]>(key)?.find((m) => m.id === row.id)?.profile) qc.invalidateQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: ['inbox'] });
+    },
+    onError: (_e, _body, ctx) => {
+      qc.setQueryData<Message[]>(key, (old) => (old ?? []).filter((m) => m.id !== ctx?.tempId));
     },
   });
 }
@@ -601,9 +670,12 @@ export function useDirectMessages(me: string | null, other: string) {
     if (!me) return;
     const ch = supabase
       .channel(uniqueTopic(`dm:${me}:${other}`))
-      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, () =>
-        qc.invalidateQueries({ queryKey: ['dm', other] }),
-      )
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, (change) => {
+        const row = change.new as { id: number; sender_id: string; recipient_id: string; body: string; created_at: string };
+        // Only rows of this conversation; the database already hides other people's.
+        const here = (row.sender_id === me && row.recipient_id === other) || (row.sender_id === other && row.recipient_id === me);
+        if (here) putMessage(qc, ['dm', other], { id: row.id, user_id: row.sender_id, body: row.body, created_at: row.created_at });
+      })
       .subscribe();
     return () => {
       supabase.removeChannel(ch);
@@ -629,21 +701,51 @@ export function useDirectMessages(me: string | null, other: string) {
 
 export function useSendDirectMessage(me: string | null, other: string) {
   const qc = useQueryClient();
+  const key = ['dm', other];
   return useMutation({
     mutationFn: async (body: string) => {
-      const res = await supabase.from('direct_messages').insert({ sender_id: me!, recipient_id: other, body });
+      const res = await supabase
+        .from('direct_messages')
+        .insert({ sender_id: me!, recipient_id: other, body })
+        .select('id, sender_id, body, created_at')
+        .single();
       // A block either way refuses the message. Say so plainly without saying who blocked whom.
       if (res.error?.message.includes('row-level security')) throw new Error('This message could not be sent.');
-      unwrap(res);
+      const row = unwrap<{ id: number; sender_id: string; body: string; created_at: string }>(res);
+      return { id: row.id, user_id: row.sender_id, body: row.body, created_at: row.created_at } as Message;
     },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['dm', other] });
+    onMutate: (body) => {
+      const temp = pendingMessage(me!, body);
+      putMessage(qc, key, temp);
+      return { tempId: temp.id };
+    },
+    onSuccess: (row, _body, ctx) => {
+      putMessage(qc, key, row, ctx?.tempId);
       qc.invalidateQueries({ queryKey: ['inbox'] });
+    },
+    onError: (_e, _body, ctx) => {
+      qc.setQueryData<Message[]>(key, (old) => (old ?? []).filter((m) => m.id !== ctx?.tempId));
     },
   });
 }
 
 export function useInbox(userId: string | null) {
+  const qc = useQueryClient();
+
+  // The list of conversations moves as messages arrive. The slow refetch is only a safety net.
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => qc.invalidateQueries({ queryKey: ['inbox'] });
+    const ch = supabase
+      .channel(uniqueTopic(`inbox:${userId}`))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'channel=eq.group' }, refresh)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [userId, qc]);
+
   return useQuery({
     queryKey: ['inbox', userId],
     enabled: !!userId,
@@ -1318,7 +1420,7 @@ export function useOpenAppeals(enabled: boolean) {
   });
 }
 
-/** Find someone by name, for a ban or a Medical Info release. */
+/** Find someone by name: for a host's invite, a ban or a Medical Info release. */
 export function usePeopleSearch(q: string, enabled: boolean) {
   return useQuery({
     queryKey: ['staff', 'people', q],

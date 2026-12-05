@@ -98,7 +98,7 @@ export default function Explore() {
           action={
             <View style={{ flexDirection: 'row', gap: space[2] }}>
               <Button label="Clear filters" variant="secondary" onPress={reset} />
-              <Button label="Host a trek" onPress={host} />
+              <Button label="Host" onPress={host} />
             </View>
           }
         />
@@ -188,6 +188,12 @@ export default function Explore() {
                 list()
               )}
             </View>
+          ) : all.length === 0 ? (
+            <Empty
+              title="No treks yet"
+              body="Nobody has posted a trek yet. Post yours and be the first."
+              action={<Button label="Host" onPress={host} />}
+            />
           ) : (
             <View style={{ gap: space[10] }}>
               <Shelf title="Leaving soon" adorn={<Icon name="stars" size={30} />}>
@@ -287,7 +293,7 @@ function Banner({ onHost }: { onHost: () => void }) {
           Join a group that is already going, or post your own dates and let others join you.
         </T>
       </View>
-      <Button label="Host a trek" size={wide ? 'lg' : 'md'} onPress={onHost} />
+      <Button label="Host" size={wide ? 'lg' : 'md'} onPress={onHost} />
     </View>
   );
 }

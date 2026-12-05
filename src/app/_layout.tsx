@@ -7,7 +7,7 @@ import {
 } from '@expo-google-fonts/instrument-sans';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useFonts } from 'expo-font';
-import { DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, router, usePathname } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -18,6 +18,7 @@ import '@/global.css';
 import { Rail } from '@/components/Rail';
 import { useNotificationsLive } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
+import { rememberPage } from '@/lib/signin';
 import { useTheme, useWide } from '@/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -29,9 +30,33 @@ function NotificationsLive() {
   return null;
 }
 
+/** Pages a person can read before their profile is set up. Everything else sends them to /welcome. */
+const OPEN = ['/welcome', '/terms', '/privacy'];
+
+/** Signed in but no profile yet: finish that first, on its own page. */
+function Gate() {
+  const { ready, needsProfile } = useAuth();
+  const path = usePathname();
+  const go = ready && needsProfile && !OPEN.includes(path);
+  useEffect(() => rememberPage(path), [path]);
+  useEffect(() => {
+    if (!go) return;
+    // From the sign-in dialog, take its place so Back does not reopen it.
+    if (path === '/sign-in') router.replace('/welcome');
+    else router.push('/welcome');
+  }, [go, path]);
+  return null;
+}
+
+/** The side rail, on wide screens, except while setting up a profile. */
+function Side() {
+  const wide = useWide();
+  const path = usePathname();
+  return wide && path !== '/welcome' ? <Rail /> : null;
+}
+
 export default function RootLayout() {
   const t = useTheme();
-  const wide = useWide();
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { staleTime: 20_000, retry: 1 } } }),
   );
@@ -76,14 +101,15 @@ export default function RootLayout() {
       <QueryClientProvider client={client}>
         <AuthProvider>
           <NotificationsLive />
+          <Gate />
           <ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: t.bg, card: t.bg } }}>
             <StatusBar style="dark" />
             <View style={{ flex: 1, flexDirection: 'row', backgroundColor: t.bg }}>
-              {wide ? <Rail /> : null}
+              <Side />
               <View style={{ flex: 1 }}>
                 <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg } }}>
                   <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="sign-in" options={{ presentation: 'modal' }} />
+                  <Stack.Screen name="sign-in" options={{ presentation: 'transparentModal', animation: 'none', contentStyle: { backgroundColor: 'transparent' } }} />
                 </Stack>
               </View>
             </View>

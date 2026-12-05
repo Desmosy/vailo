@@ -27,7 +27,6 @@ export function Chat({
   me,
   showNames,
   onSend,
-  sending,
   error,
   emptyText,
   blocked,
@@ -38,7 +37,6 @@ export function Chat({
   showNames: boolean;
   /** Rejects when the message wasn't saved, so the text can go back in the box. */
   onSend: (body: string) => Promise<unknown>;
-  sending: boolean;
   error?: string | null;
   emptyText: string;
   /** Shown instead of the message box, for people who can't send here. */
@@ -51,13 +49,14 @@ export function Chat({
 
   async function submit() {
     const body = text.trim();
-    if (!body || sending) return;
+    // No waiting for the last one to land: each message shows at once and sends on its own.
+    if (!body) return;
     setText('');
     try {
       await onSend(body);
     } catch {
-      // Not sent (often no signal on the trail): put it back unless they've started typing again.
-      setText((now) => (now ? now : body));
+      // Not sent (often no signal on the trail): put it back, after anything already put back or typed.
+      setText((now) => (now ? `${now} ${body}` : body));
     }
   }
 
@@ -101,7 +100,7 @@ export function Chat({
                         {m.profile?.name} · {clock(m.created_at)}
                       </T>
                     ) : null}
-                    <View style={[styles.bubble, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : t.border }]}>
+                    <View style={[styles.bubble, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : t.border, opacity: m.pending ? 0.6 : 1 }]}>
                       <T tone={mine ? 'onPrimary' : 'text'}>{m.body}</T>
                     </View>
                   </View>

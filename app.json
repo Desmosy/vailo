@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Vailo",
+    "name": "Synoh",
     "slug": "vailo",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -40,7 +40,7 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Vailo uses your photos so you can add a profile picture or a trek cover."
+          "photosPermission": "Synoh uses your photos so you can add a profile picture or a trek cover."
         }
       ],
       "expo-font",

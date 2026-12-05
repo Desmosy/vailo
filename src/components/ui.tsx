@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -227,7 +227,7 @@ export function AvatarStack({
 // Inputs
 // ---------------------------------------------------------------------------
 
-export function Input({ style, ...props }: TextInputProps) {
+export function Input({ style, ...props }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const t = useTheme();
   return (
     <TextInput

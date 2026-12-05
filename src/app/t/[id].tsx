@@ -46,7 +46,8 @@ import { DIFFICULTY, EXPERIENCE, MIN_LEVEL, region as regionOf, routeOf } from '
 import { clearFilters, setFilters } from '@/lib/filters';
 import { countryName, flag } from '@/lib/countries';
 import { daysBetween, durationLabel, metres, rangeLabel, timeAgo, today } from '@/lib/format';
-import { hoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
+import { InvitePeople } from '@/components/InvitePeople';
+import { hoursLeft, reconfirmHoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
 import { canShare, markPromptedShare, rememberVia, shouldPromptShare } from '@/lib/share';
 import type { JoinRequest, Membership, Event } from '@/lib/types';
 import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
@@ -155,7 +156,13 @@ export default function EventPage() {
             </View>
             <View style={{ flexDirection: 'row', gap: 48 }}>
               <View style={{ flex: 1, gap: space[8] }}>{story}</View>
-              <View style={[{ width: 360, alignSelf: 'flex-start' }, web({ position: 'sticky', top: 76 })]}>
+              {/* Stays in view while the page scrolls. On a short window it scrolls inside itself, so the
+                  buttons at its foot can always be reached. The page is zoomed 1.15 on desktop. */}
+              <View
+                style={[
+                  { width: 360, alignSelf: 'flex-start' },
+                  web({ position: 'sticky', top: 76, maxHeight: 'calc(100vh / 1.15 - 88px)', overflowY: 'auto', scrollbarWidth: 'none' }),
+                ]}>
                 <Ticket event={t} />
               </View>
             </View>
@@ -230,6 +237,13 @@ function Header({ event }: { event: Event }) {
 
 const LEVEL_RANK = { new: 0, some: 1, seasoned: 2 } as const;
 
+/** "4 going", and once people have been asked to reconfirm, how many have. The host counts as confirmed. */
+function confirmedLabel(event: Event, going: { user_id: string; reconfirm: string | null }[]) {
+  if (!going.some((m) => m.reconfirm)) return `${going.length} going`;
+  const confirmed = going.filter((m) => m.reconfirm === 'done' || m.user_id === event.host_id).length;
+  return `${going.length} going, ${confirmed} confirmed`;
+}
+
 function Ticket({ event }: { event: Event }) {
   const t = useTheme();
   const { invite } = useLocalSearchParams<{ invite?: string }>();
@@ -292,9 +306,11 @@ function Ticket({ event }: { event: Event }) {
 
   // The ask form, shown when there is no open request. On a full group it puts
   // people on the waitlist instead.
+  // The host invited this person: joining is one tap, no approval.
+  const invited = !!userId && (event.member_invites ?? []).some((i) => i.user_id === userId);
   const askForm = (lead?: ReactNode) => (
     <>
-      {lead}
+      {lead ?? (invited ? <Note tone="green" title={`${hostName} invited you`} body="Join now. You do not need to wait for approval." /> : null)}
       {blocked ?? (
         <>
           {needsContact ? <EmergencyContactPrompt /> : null}
@@ -308,7 +324,7 @@ function Ticket({ event }: { event: Event }) {
         style={{ minHeight: 84, backgroundColor: t.bg }}
       />
       <Button
-        label={s.isFull ? 'Join the waitlist' : 'Request to join'}
+        label={s.isFull ? 'Join the waitlist' : invited ? 'Join the group' : 'Request to join'}
         size="lg"
         onPress={() => requireAuth(() => join.mutate({ note: note.trim(), invite: invite ?? null }))}
         loading={join.isPending}
@@ -318,7 +334,9 @@ function Ticket({ event }: { event: Event }) {
       <T v="small" tone="text3" style={{ textAlign: 'center' }}>
         {s.isFull
           ? `The group is full. If a place opens up, ${hostName} can let you in.`
-          : 'The host approves each person and has 3 days to answer.'}
+          : invited
+            ? 'Three days before the start you confirm you are coming, or your place is released.'
+            : 'The host has 3 days to answer. Three days before the start you confirm you are coming, or your place is released.'}
       </T>
         </>
       )}
@@ -368,6 +386,9 @@ function Ticket({ event }: { event: Event }) {
     );
   } else if (s.isGoing && s.needsReconfirm) {
     const bigChange = s.membership?.reconfirm_reason === 'big_change';
+    // 24 hours from the ask, then the place goes back to the group.
+    const left = reconfirmHoursLeft(s.membership?.reconfirm_asked_at);
+    const deadline = left == null ? 'Answer within 24 hours' : `You have ${timeLeftLabel(left)} to answer`;
     action = (
       <>
         <Note
@@ -375,8 +396,8 @@ function Ticket({ event }: { event: Event }) {
           title={bigChange ? 'The trek changed. Are you still in?' : 'Are you still coming?'}
           body={
             bigChange
-              ? `${event.big_change_summary ?? `${hostName} made a big change.`} You can drop out now with no penalty.`
-              : `The trek starts on ${rangeLabel(event.start_date, event.end_date)}. Reconfirm, or drop out now with no penalty. Once you reconfirm, dropping out counts as a no-show.`
+              ? `${event.big_change_summary ?? `${hostName} made a big change.`} ${deadline}, or your place is released. Dropping out has no penalty.`
+              : `The trek starts on ${rangeLabel(event.start_date, event.end_date)}. ${deadline}, or your place is released. Once you reconfirm, dropping out counts as a no-show.`
           }
         />
         <Button label="I am still in" size="lg" onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
@@ -461,7 +482,7 @@ function Ticket({ event }: { event: Event }) {
         <Line icon={<MapPin size={20} color={t.text} />} title={`Starts at ${event.start_point}`}>
           {regionOf(event.region).name}, Nepal
         </Line>
-        <Line icon={<Users size={20} color={t.text} />} title={`${s.going.length} going`}>
+        <Line icon={<Users size={20} color={t.text} />} title={confirmedLabel(event, s.going)}>
           {event.capacity == null
             ? 'No limit on group size'
             : `${s.isFull ? 'The group is full' : spots}. Group of ${event.capacity}${
@@ -627,8 +648,14 @@ function Note({ title, body, tone }: { title: string; body: string; tone?: 'gree
 function Requests({ event, pending, waitlist, isFull }: { event: Event; pending: JoinRequest[]; waitlist: JoinRequest[]; isFull: boolean }) {
   const respond = useRespond(event.id);
 
+  const canInvite = event.status === 'open' && !eventState(event, null).hasStarted;
   if (pending.length === 0 && waitlist.length === 0) {
-    return <Note title="You are hosting this trek" body="No requests waiting. Share the link to find people." />;
+    return (
+      <View style={{ gap: space[3] }}>
+        <Note title="You are hosting this trek" body="No requests waiting. Share the link, or add people you know." />
+        {canInvite ? <InvitePeople event={event} /> : null}
+      </View>
+    );
   }
 
   return (
@@ -655,6 +682,7 @@ function Requests({ event, pending, waitlist, isFull }: { event: Event; pending:
         </>
       ) : null}
       <ErrorNote message={respond.error?.message} />
+      {canInvite ? <InvitePeople event={event} /> : null}
     </View>
   );
 }

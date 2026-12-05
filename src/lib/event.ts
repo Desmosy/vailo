@@ -18,6 +18,12 @@ export function hoursLeft(r: JoinRequest) {
   return Math.max(0, Math.ceil((new Date(r.expires_at).getTime() - Date.now()) / 3600000));
 }
 
+/** Hours left to reconfirm: 24 from the ask. Null when the ask time is unknown. */
+export function reconfirmHoursLeft(askedAt: string | null | undefined) {
+  if (!askedAt) return null;
+  return Math.max(0, Math.ceil(24 - (Date.now() - new Date(askedAt).getTime()) / 3600000));
+}
+
 export function timeLeftLabel(hours: number) {
   if (hours <= 1) return 'less than an hour';
   if (hours < 24) return `${hours} hours`;

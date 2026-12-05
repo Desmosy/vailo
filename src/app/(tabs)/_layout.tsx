@@ -18,8 +18,11 @@ function TabButton({
   isFocused,
   t,
   badge,
+  hidden,
   ...props
-}: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme; badge?: number }) {
+}: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme; badge?: number; hidden?: boolean }) {
+  // The route still has to be listed for the tabs to know it, so a hidden tab is only not drawn.
+  if (hidden) return <View style={{ display: 'none' }} />;
   return (
     <Tap
       {...(props as Omit<PressableProps, 'style' | 'ref'>)}
@@ -46,9 +49,9 @@ export default function TabsLayout() {
   const { userId } = useAuth();
   const unread = useUnreadCount(userId);
 
-  const trigger = (name: string, href: string, icon: IconType, label: string, badge?: number): ReactNode => (
+  const trigger = (name: string, href: string, icon: IconType, label: string, badge?: number, hidden?: boolean): ReactNode => (
     <TabTrigger name={name} href={href as never} asChild>
-      <TabButton icon={icon} label={label} t={t} badge={badge} />
+      <TabButton icon={icon} label={label} t={t} badge={badge} hidden={hidden} />
     </TabTrigger>
   );
 
@@ -63,10 +66,11 @@ export default function TabsLayout() {
           wide && { display: 'none' },
         ])}>
         {trigger('index', '/', Compass, 'Explore')}
-        {trigger('feed', '/feed', Camera, 'Feed')}
-        {trigger('trips', '/trips', Map, 'My treks')}
-        {trigger('inbox', '/inbox', MessageCircle, 'Messages', unread)}
-        {trigger('profile', '/profile', User, 'Profile')}
+        {/* Signed out, only Explore and Sign in mean anything. */}
+        {trigger('feed', '/feed', Camera, 'Feed', 0, !userId)}
+        {trigger('trips', '/trips', Map, 'My treks', 0, !userId)}
+        {trigger('inbox', '/inbox', MessageCircle, 'Messages', unread, !userId)}
+        {trigger('profile', '/profile', User, userId ? 'Profile' : 'Sign in')}
       </TabList>
     </Tabs>
   );

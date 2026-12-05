@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
-import { Camera } from '@/components/Icon';
+import { AvatarEditor } from '@/components/AvatarEditor';
 import { useState } from 'react';
-import { Linking, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 
 import {
   EmergencyContactFields,
@@ -22,14 +22,11 @@ import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
-import { hasEmergencyContact, uploadImage, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
+import { Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
+import { hasEmergencyContact, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { contactUrl } from '@/lib/contact';
-import { pickSquareImage } from '@/lib/pick';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
 import { space, useTheme, web } from '@/theme';
-import { Tap } from '@/components/Motion';
 
 export default function MyProfile() {
   const { userId, profile, email, ready, signOut } = useAuth();
@@ -49,12 +46,11 @@ export default function MyProfile() {
           <View style={{ gap: space[8] }}>
             <ProfileHeader
               person={profile}
-              avatar={<AvatarEditor profile={profile} />}
+              avatar={<AvatarEditor profile={profile} size={112} />}
               actions={
                 <>
                   <Button label="Edit profile" size="sm" variant="secondary" onPress={() => setEditing(true)} />
                   <Button label="Sign out" size="sm" variant="ghost" onPress={signOut} />
-                  <Button label="Report a problem" size="sm" variant="ghost" onPress={() => Linking.openURL(contactUrl('Problem with Vailo'))} />
                 </>
               }
             />
@@ -74,55 +70,16 @@ export default function MyProfile() {
             {profile.is_staff ? <StaffCard /> : null}
             <ReviewsAbout userId={userId} />
             <Hosted userId={userId} />
-            <T v="small" tone="text3">
-              Signed in as {email}
-            </T>
+            <Card style={{ padding: space[5], gap: 2 }}>
+              <T v="small" tone="text2">
+                Email · only visible to you
+              </T>
+              <T v="strong">{email}</T>
+            </Card>
           </View>
         )}
       </Page>
     </View>
-  );
-}
-
-function AvatarEditor({ profile }: { profile: Profile }) {
-  const t = useTheme();
-  const update = useUpdateProfile(profile.id);
-  const [busy, setBusy] = useState(false);
-
-  async function change() {
-    const img = await pickSquareImage();
-    if (!img) return;
-    setBusy(true);
-    try {
-      const url = await uploadImage('avatars', profile.id, img.uri, img.mime);
-      await update.mutateAsync({ avatar_url: url });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Tap accessibilityRole="button" accessibilityLabel="Change profile photo" onPress={change} disabled={busy}>
-      <View style={{ opacity: busy ? 0.5 : 1 }}>
-        <Avatar person={profile} size={88} />
-      </View>
-      <View
-        style={{
-          position: 'absolute',
-          right: -2,
-          bottom: -2,
-          width: 28,
-          height: 28,
-          borderRadius: 14,
-          backgroundColor: t.card,
-          borderWidth: 1,
-          borderColor: t.borderStrong,
-          alignItems: 'center',
-          justifyContent: 'center',
-        }}>
-        <Camera size={14} color={t.text} />
-      </View>
-    </Tap>
   );
 }
 

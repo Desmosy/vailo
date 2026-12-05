@@ -105,6 +105,8 @@ export type Membership = {
   reconfirm: Reconfirm | null;
   /** Why they were asked: a big change, or the trek starts in 3 days. */
   reconfirm_reason: 'big_change' | 'starting_soon' | null;
+  /** They have 24 hours from here, then the place is released. */
+  reconfirm_asked_at: string | null;
   reconfirmed_at: string | null;
   /** Marked by the host after the start (or the guide after 7 days). Null: not recorded. */
   attendance: 'completed' | 'no_show' | null;
@@ -157,6 +159,8 @@ export type Event = {
   host: Profile;
   memberships: Membership[];
   join_requests: JoinRequest[];
+  /** People the host invited who have not joined yet. Only the host and the invited person see these. */
+  member_invites?: { user_id: string; created_at: string; profile: Profile }[];
   guide_assignment: GuideAssignment | null;
 };
 
@@ -188,6 +192,8 @@ export type Message = {
   body: string;
   created_at: string;
   profile?: Profile;
+  /** Shown already, still on its way to the server. */
+  pending?: boolean;
 };
 
 export type InboxRow = {
@@ -216,7 +222,8 @@ export type NotificationKind =
   | 'place_free'
   | 'request_new'
   | 'request_approved'
-  | 'request_declined';
+  | 'request_declined'
+  | 'invited';
 
 /** An in-app notification. Push, email and SMS come later. */
 export type Notification = {
@@ -300,7 +307,8 @@ export type Review = {
 };
 
 /** Public numbers on a profile or guide record. */
-export type TrekRecord = { treks: number; no_shows: number; reviews: number; yes: number };
+/** drop_outs: places given up before the start (left, or released for not reconfirming). */
+export type TrekRecord = { treks: number; no_shows: number; drop_outs?: number; reviews: number; yes: number };
 
 /** "I'm OK" at a moment, made by the person or by the host or guide for the group. */
 export type CheckIn = {

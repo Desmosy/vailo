@@ -1,3 +1,4 @@
+import { InvitePeople } from '@/components/InvitePeople';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
@@ -86,13 +87,19 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
           </View>
         </Pressable>
       </Link>
+      {event.data.host_id === me && event.data.status === 'open' && !eventState(event.data, me).hasStarted ? (
+        <View style={{ paddingHorizontal: space[4], paddingVertical: space[2], borderBottomWidth: 1, borderBottomColor: t.border, alignItems: 'center' }}>
+          <View style={{ width: '100%', maxWidth: 420 }}>
+            <InvitePeople event={event.data} />
+          </View>
+        </View>
+      ) : null}
       <Chat
         me={me}
         showNames
         messages={messages.data}
         loading={messages.isLoading}
         onSend={(body) => send.mutateAsync(body)}
-        sending={send.isPending}
         error={send.error?.message}
         emptyText="This is the start of the group chat. Say hi and sort out where to meet."
       />
@@ -152,7 +159,6 @@ function DirectChat({ me, other }: { me: string; other: string }) {
         messages={messages.data}
         loading={messages.isLoading}
         onSend={(body) => send.mutateAsync(body)}
-        sending={send.isPending}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}
         blocked={

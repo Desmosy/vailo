@@ -1,4 +1,4 @@
-# Vailo
+# Synoh
 
 A place to find people to trek with and a licensed guide to take you, starting with Nepal's main trekking regions.
 
@@ -37,12 +37,16 @@ A change to an Event that alters what a member pays, where, when or who with: th
 _Avoid_: Major edit, material change
 
 **Reconfirm**:
-A member or the Guide saying they are still coming, asked after a Big change and 3 days before the start. Dropping out before reconfirming has no penalty; after reconfirming it counts as a no-show.
+A member or the Guide saying they are still coming, asked after a Big change and 3 days before the start (or on approval, if that is closer than 3 days). A member has 24 hours to answer; after that their place is released with no Strike. Dropping out before reconfirming has no penalty; after reconfirming it counts as a no-show.
 _Avoid_: RSVP, check in, confirm attendance
 
 **Join Request**:
 A person's ask to join an Event, waiting on the Host. It is waitlisted, approved, declined, expired or withdrawn.
 _Avoid_: Application, pending membership
+
+**Member Invite**:
+A Host's offer of a place to a named person who has a profile. The person is told and joins with one tap, with no Join Request, but every joining check still runs. Stored as `member_invites`.
+_Avoid_: Add member, invite link (that is the women-only Event Invite)
 
 **Waitlist**:
 The Join Requests on an Event that arrived while its group was full.
@@ -101,7 +105,7 @@ Anyone who is not a Local.
 _Avoid_: Foreigner, tourist, international user
 
 **Staff**:
-A member of the Vailo team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
+A member of the Synoh team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
 _Avoid_: Admin, moderator, ops
 
 **Experience level**:
@@ -143,7 +147,7 @@ _Avoid_: Poster, flyer, share image
 ## Route Packs
 
 **Route Pack**:
-Everything Vailo's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
+Everything Synoh's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
 _Avoid_: Trek guide, route guide, premium map
 
 **Teahouse**:

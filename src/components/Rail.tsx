@@ -40,15 +40,15 @@ export function Rail() {
 
   return (
     <View style={[styles.rail, { backgroundColor: t.bg, borderRightColor: t.border }]}>
-      <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-        <T style={[font.h2, { fontSize: 19, lineHeight: 24 }]}>vailo</T>
+      <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={() => router.navigate('/')} style={styles.brand}>
+        <T style={[font.h2, { fontSize: 16, lineHeight: 22 }]}>synoh</T>
       </Pressable>
       <View style={{ gap: 4 }}>
         {item('Explore', 'globe', path === '/', () => router.navigate('/'))}
-        {item('Feed', 'camera', path.startsWith('/feed'), () => router.navigate('/feed'))}
-        {item('My treks', 'map', path.startsWith('/trips'), () => router.navigate('/trips'))}
+        {userId ? item('Feed', 'camera', path.startsWith('/feed'), () => router.navigate('/feed')) : null}
+        {userId ? item('My treks', 'map', path.startsWith('/trips'), () => router.navigate('/trips')) : null}
         {item('Host', 'flag', path.startsWith('/create'), () => requireAuth(() => router.push('/create')))}
-        {item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), () => router.navigate('/inbox'), unread)}
+        {userId ? item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), () => router.navigate('/inbox'), unread) : null}
       </View>
       <View style={{ flex: 1 }} />
       {item(userId ? 'Profile' : 'Sign in', profile ? <Avatar person={profile} size={28} /> : 'user', path.startsWith('/profile'), () =>

@@ -3,7 +3,7 @@
 --
 -- Seed: Jules ...08 (jules@sathi.test, hosts abc-share), Aiko ...04
 -- (aiko@sathi.test, pending on mardi as request 2, host ...05),
--- Vailo Team ...09 is Staff (team@sathi.test).
+-- Synoh Team ...09 is Staff (team@sathi.test).
 
 begin;
 create extension if not exists pgtap with schema extensions;
@@ -36,6 +36,8 @@ select is((select count(*)::int from email_outbox where to_email = 'jules@sathi.
   'someone who turned emails off gets none');
 
 -- The real approval path: the host approves Aiko's request on mardi.
+-- In the seed she is also on a trek that overlaps mardi by a day, which approval now refuses.
+update memberships set status = 'left' where event_id = 'abc-share' and user_id = 'a0000000-0000-4000-8000-000000000004';
 select set_config('request.jwt.claims', '{"sub":"a0000000-0000-4000-8000-000000000005","role":"authenticated"}', true);
 set local role authenticated;
 select respond_to_request(2, true);
@@ -75,8 +77,8 @@ select is((select count(*)::int from email_outbox where sent_at is null), 0,
 select ok(exists (select 1 from net.http_request_queue
                   where url = 'https://api.resend.com/emails'
                     and headers ->> 'Authorization' = 'Bearer re_test_key'
-                    and convert_from(body, 'utf8')::jsonb ->> 'from' like 'Vailo <%'),
-  'the request goes to Resend with the key and a Vailo sender');
+                    and convert_from(body, 'utf8')::jsonb ->> 'from' like 'Synoh <%'),
+  'the request goes to Resend with the key and a Synoh sender');
 
 select * from finish();
 rollback;

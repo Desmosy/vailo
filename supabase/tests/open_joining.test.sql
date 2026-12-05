@@ -4,7 +4,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 -- Neither seed setting nor Staff has verified this account.
 delete from dev_settings where key = 'auto_verify';
@@ -22,6 +22,9 @@ select is(join_event('ebc12day', 'Keen to come', null), 'pending', 'an unverifie
 select lives_ok($$insert into events (host_id, title, region, start_point, start_date, end_date, difficulty)
   values ('c0000000-0000-4000-8000-000000000021', 'Shivapuri day hike', 'kathmandu', 'Budhanilkantha', current_date + 10, current_date + 10, 'easy')$$,
   'an unverified account can host');
+select throws_ok($$insert into events (id, host_id, title, region, start_point, start_date, end_date, difficulty)
+  values ('staff', 'c0000000-0000-4000-8000-000000000021', 'Picked my own id', 'kathmandu', 'Thamel', current_date + 40, current_date + 40, 'easy')$$,
+  '42501', null, 'a host cannot set columns the form never sends');
 select lives_ok($$insert into posts (user_id, image_url) values ('c0000000-0000-4000-8000-000000000021', 'feed/fresh/1.jpg')$$,
   'an unverified account can post in the Feed');
 select lives_ok($$insert into post_likes (user_id, post_id) values ('c0000000-0000-4000-8000-000000000021', (select min(id) from posts))$$,

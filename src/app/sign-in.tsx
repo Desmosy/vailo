@@ -1,20 +1,22 @@
-import { Link, router } from 'expo-router';
 import { Image } from 'expo-image';
-import { Check, X } from '@/components/Icon';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Link, router } from 'expo-router';
+import { X } from '@/components/Icon';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ExperienceFields, GenderField, LocalField, parseAltitude, type ExperienceAnswers } from '@/components/AboutYou';
-import { CountryPicker } from '@/components/CountryPicker';
-import { Button, ErrorNote, Field, Input, T } from '@/components/ui';
-import { useAcceptTerms, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
+import { Button, ErrorNote, Input, Loading, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
+import { SIGN_IN, signInWithGoogle } from '@/lib/signin';
 import { supabase } from '@/lib/supabase';
-import type { Gender } from '@/lib/types';
-import { HERO } from '@/components/Cover';
-import { radius, sans, shadow, space, useTheme } from '@/theme';
-import { Enter } from '@/components/Motion';
+import { radius, sans, shadow, space, useTheme, web } from '@/theme';
+import { ContactLink } from '@/components/ContactLink';
+import { Enter, Tap } from '@/components/Motion';
+
+/** Warm ink at part strength, laid over the page behind the dialog. */
+const SCRIM = 'rgba(25,22,19,0.45)';
+/** Web: cover the whole window, side rail included, not just the page area beside it. */
+const OVER = web({ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, zIndex: 50 });
 
 function close() {
   if (router.canGoBack()) router.back();
@@ -26,19 +28,16 @@ export default function SignIn() {
   const insets = useSafeAreaInsets();
   const { userId, needsProfile, ready } = useAuth();
 
-  // Three steps in one screen: email, code, then a short profile for new people.
-  const step = !userId ? 'email' : needsProfile ? 'profile' : 'done';
-
-  if (ready && step === 'done') {
-    // Already signed in with a finished profile. Nothing to do here.
-    setTimeout(close, 0);
-  }
+  // Email, then the code. New people go on to /welcome (see Gate in _layout); everyone else goes back where they were.
+  const done = ready && !!userId && !needsProfile;
+  useEffect(() => {
+    if (done) close();
+  }, [done]);
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      style={{ flex: 1, backgroundColor: t.bg }}>
-      <Image source={HERO} style={StyleSheet.absoluteFill} contentFit="cover" />
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[{ flex: 1 }, OVER]}>
+      {/* The page they came from stays visible, dimmed. */}
+      <Enter fade style={[StyleSheet.absoluteFill, { backgroundColor: SCRIM }]}>{null}</Enter>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
@@ -47,30 +46,237 @@ export default function SignIn() {
           justifyContent: 'center',
           padding: space[4],
           paddingTop: insets.top + space[4],
+          paddingBottom: insets.bottom + space[4],
         }}>
+        {/* The dimmed page closes the dialog when pressed. */}
+        <Pressable
+          accessible={false}
+          tabIndex={-1}
+          onPress={close}
+          style={[StyleSheet.absoluteFill, web({ cursor: 'default' })]}
+        />
         {/* A modal arrives from the centre: it belongs to no control on the page. */}
-        <Enter pop="center" style={[styles.card, { backgroundColor: t.card }, shadow]}>
-          <View style={styles.head}>
-            <T v="h1">vailo</T>
-            {step !== 'profile' ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={close} hitSlop={12}>
-                <X size={20} color={t.text3} />
-              </Pressable>
-            ) : null}
-          </View>
-          {step === 'profile' ? <ProfileStep /> : <EmailStep />}
+        <Enter
+          pop="center"
+          style={[styles.card, { backgroundColor: t.card }, shadow]}>
+          <Tap
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={close}
+            hitSlop={8}
+            style={({ hovered }) => [styles.close, { backgroundColor: hovered ? t.pill : 'transparent' }]}>
+            <X size={18} color={t.text2} />
+          </Tap>
+          {userId ? <Loading /> : <Steps />}
         </Enter>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 
-function EmailStep() {
+/** The top of each step: a heading and one line under it. */
+function Head({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ alignItems: 'center', gap: space[2] }}>
+      <T v="h1" accessibilityRole="header" style={{ textAlign: 'center' }}>
+        {title}
+      </T>
+      <T v="body" tone="text2" style={{ textAlign: 'center', maxWidth: 320 }}>
+        {children}
+      </T>
+    </View>
+  );
+}
+
+const GOOGLE_G =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>',
+  );
+
+/** Google first when it is on, then email codes when those are on. */
+function Steps() {
+  const t = useTheme();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  // Once a code has been sent the dialog is only about the code.
+  const [codeStep, setCodeStep] = useState(false);
+
+  async function google() {
+    setBusy(true);
+    setError(null);
+    try {
+      await signInWithGoogle();
+      // The browser is on its way to Google; leave the button busy.
+    } catch {
+      setBusy(false);
+      setError('Google sign-in did not start. Try again.');
+    }
+  }
+
+  // With a password there is no code step, and it comes before email codes when both are on.
+  const Form = SIGN_IN.password ? PasswordStep : EmailStep;
+  // The form alone: no Google, or a code is on its way. The form stays at the same place in
+  // the tree either way, so it is not rebuilt (and emptied) when the Google part goes.
+  const solo = !SIGN_IN.google || codeStep;
+  const hasForm = SIGN_IN.password || SIGN_IN.email;
+
+  return (
+    <View style={{ gap: space[5] }}>
+      {solo ? null : (
+        <Head title="sign in or join">
+          {SIGN_IN.password ? 'Use Google, or an email and password.' : SIGN_IN.email ? 'Use Google, or get a code by email.' : 'One tap with your Google account.'}
+        </Head>
+      )}
+      {solo ? null : (
+        <View style={{ gap: space[3] }}>
+          <Tap
+            accessibilityRole="button"
+            accessibilityLabel="Continue with Google"
+            accessibilityState={{ busy }}
+            disabled={busy}
+            onPress={google}
+            style={({ hovered }) => [styles.google, { borderColor: t.borderStrong, backgroundColor: hovered ? t.soft : t.card, opacity: busy ? 0.5 : 1 }]}>
+            <Image source={{ uri: GOOGLE_G }} style={{ width: 18, height: 18 }} />
+            <T style={{ fontFamily: sans.semibold, fontSize: 16 }}>Continue with Google</T>
+          </Tap>
+          <ErrorNote message={error} />
+        </View>
+      )}
+      {solo || !hasForm ? null : (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+          <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+          <T v="small" tone="text3">
+            or
+          </T>
+          <View style={{ flex: 1, height: 1, backgroundColor: t.border }} />
+        </View>
+      )}
+      {hasForm ? <Form head={solo} onCode={setCodeStep} /> : <Agree />}
+    </View>
+  );
+}
+
+
+function Agree() {
+  return (
+    <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
+      By continuing you agree to the{' '}
+      <Link href="/terms" style={{ textDecorationLine: 'underline' }}>
+        terms of use
+      </Link>{' '}
+      and the{' '}
+      <Link href="/privacy" style={{ textDecorationLine: 'underline' }}>
+        privacy page
+      </Link>
+      .
+    </T>
+  );
+}
+
+type StepProps = { /** Show the heading (off when Google sits above it). */ head?: boolean; onCode: (on: boolean) => void };
+
+/** Email and password. One form for both: "Sign in" for people who have an account, "Create account" for new ones. */
+function PasswordStep({ head }: StepProps) {
+  const t = useTheme();
+  const [creating, setCreating] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const address = email.trim().toLowerCase();
+
+  async function submit() {
+    if (!/^\S+@\S+\.\S+$/.test(address)) return setError('Enter a valid email address.');
+    if (creating && password.length < 8) return setError('Use a password of at least 8 characters.');
+    if (!password) return setError('Enter your password.');
+    setBusy(true);
+    setError(null);
+    const { data, error } = creating
+      ? await supabase.auth.signUp({ email: address, password })
+      : await supabase.auth.signInWithPassword({ email: address, password });
+    setBusy(false);
+    // Signed up but not signed in: the address has to be confirmed first.
+    if (!error && !data.session) return setError('Check your email to confirm your address, then sign in.');
+    if (!error) return; // The auth listener takes it from here.
+    if (/already registered/i.test(error.message)) setError('That email already has an account. Sign in instead.');
+    else if (/invalid login/i.test(error.message)) setError('That email and password do not match. New here? Create an account.');
+    else setError(error.message);
+  }
+
+  return (
+    <View style={{ gap: space[5] }}>
+      {head ? <Head title={creating ? 'create an account' : 'sign in'}>Your email and a password.</Head> : null}
+      <View style={{ gap: space[3] }}>
+        <Input
+          autoFocus={head}
+          accessibilityLabel="Email"
+          placeholder="you@email.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          autoCorrect={false}
+          value={email}
+          onChangeText={setEmail}
+          style={styles.big}
+        />
+        <Input
+          accessibilityLabel="Password"
+          placeholder={creating ? 'Password, 8 characters or more' : 'Password'}
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete={creating ? 'new-password' : 'current-password'}
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={submit}
+          returnKeyType="go"
+          style={styles.big}
+        />
+        <ErrorNote message={error} />
+        <Button label={creating ? 'Create account' : 'Sign in'} size="lg" onPress={submit} loading={busy} full />
+      </View>
+      <View style={styles.links}>
+        <T v="small" tone="text2">
+          {creating ? 'Have an account?' : 'New here?'}
+        </T>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => {
+            setCreating(!creating);
+            setError(null);
+          }}>
+          <T v="label" style={{ color: t.accent }}>
+            {creating ? 'Sign in' : 'Create an account'}
+          </T>
+        </Pressable>
+      </View>
+      {creating ? (
+        <Agree />
+      ) : (
+        <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
+          Forgot your password? <ContactLink subject="Forgot my Synoh password" tone="text2">Write to us</ContactLink>
+        </T>
+      )}
+    </View>
+  );
+}
+
+function EmailStep({ head, onCode }: StepProps) {
+  const t = useTheme();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [again, setAgain] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The code field takes the cursor as soon as it appears.
+  const codeField = useRef<ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    if (sent) codeField.current?.focus();
+    onCode(sent);
+  }, [sent, onCode]);
 
   const address = email.trim().toLowerCase();
   const validEmail = /^\S+@\S+\.\S+$/.test(address);
@@ -81,8 +287,10 @@ function EmailStep() {
     setError(null);
     const { error } = await supabase.auth.signInWithOtp({ email: address, options: { shouldCreateUser: true } });
     setBusy(false);
-    if (error) setError(error.message);
-    else setSent(true);
+    if (error) return setError(error.message);
+    // The second time round, say so: the screen does not change otherwise.
+    setAgain(sent);
+    setSent(true);
   }
 
   async function verify(value: string) {
@@ -99,18 +307,11 @@ function EmailStep() {
 
   if (!sent) {
     return (
-      <View style={{ gap: space[4] }}>
-        <View style={{ gap: 4 }}>
-          <T v="h2" accessibilityRole="header">
-            Sign in or join
-          </T>
-          <T v="small" tone="text2">
-            We email you a 6-digit code. No password to remember.
-          </T>
-        </View>
-        <Field label="Email">
+      <View style={{ gap: space[5] }}>
+        {head ? <Head title="sign in or join">We email you a code. No password needed.</Head> : null}
+        <View style={{ gap: space[3] }}>
           <Input
-            autoFocus
+            autoFocus={head}
             accessibilityLabel="Email"
             placeholder="you@email.com"
             keyboardType="email-address"
@@ -121,181 +322,93 @@ function EmailStep() {
             onChangeText={setEmail}
             onSubmitEditing={send}
             returnKeyType="go"
+            style={styles.big}
           />
-        </Field>
-        <ErrorNote message={error} />
-        <Button label="Continue with Email" onPress={send} loading={busy} full />
-        <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
-          By continuing you agree to the{' '}
-          <Link href="/terms" style={{ textDecorationLine: 'underline' }}>
-            terms of use
-          </Link>{' '}
-          and the{' '}
-          <Link href="/privacy" style={{ textDecorationLine: 'underline' }}>
-            privacy page
-          </Link>
-          .
-        </T>
+          <ErrorNote message={error} />
+          <Button label="Continue with email" size="lg" onPress={send} loading={busy} full />
+        </View>
+        <Agree />
       </View>
     );
   }
 
   return (
-    <View style={{ gap: space[4] }}>
-      <View style={{ gap: 4 }}>
-        <T v="h2" accessibilityRole="header">
-          Enter your code
-        </T>
-        <T v="small" tone="text2">
-          We sent a 6-digit code to {address}.
-        </T>
-      </View>
-      <Input
-        autoFocus
-        accessibilityLabel="6-digit code"
-        placeholder="000000"
-        keyboardType="number-pad"
-        autoComplete="one-time-code"
-        textContentType="oneTimeCode"
-        maxLength={6}
-        value={code}
-        onChangeText={(v) => {
-          const digits = v.replace(/\D/g, '');
-          setCode(digits);
-          if (digits.length === 6) verify(digits);
-        }}
-        style={{ fontSize: 26, letterSpacing: 8, height: 58, textAlign: 'center', fontFamily: sans.semibold }}
-      />
-      <ErrorNote message={error} />
-      <Button label="Verify" onPress={() => verify(code)} loading={busy} disabled={code.length !== 6} full />
-      <Button
-        label="Use a different email"
-        variant="ghost"
-        size="sm"
-        style={{ alignSelf: 'center' }}
-        onPress={() => {
-          setSent(false);
-          setCode('');
-          setError(null);
-        }}
-      />
-    </View>
-  );
-}
-
-function ProfileStep() {
-  const { userId } = useAuth();
-  const update = useUpdateProfile(userId);
-  const updatePrivate = useUpdatePrivate(userId);
-  const acceptTerms = useAcceptTerms();
-  const [agreed, setAgreed] = useState(false);
-  const [name, setName] = useState('');
-  const [country, setCountry] = useState<string | null>(null);
-  const [experience, setExperience] = useState<ExperienceAnswers>({ treks: 0, altitude: '', fitness: null });
-  const [gender, setGender] = useState<Gender | null>(null);
-  const [local, setLocal] = useState<boolean | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const busy = update.isPending || updatePrivate.isPending || acceptTerms.isPending;
-
-  async function save() {
-    if (name.trim().length < 2) return setError('Add the name you go by.');
-    if (!country) return setError('Pick your country from the list.');
-    const altitude = parseAltitude(experience.altitude);
-    if (altitude === 'bad') return setError('Highest altitude should be in metres, up to 8,849.');
-    if (!experience.fitness) return setError('Pick how fit you are.');
-    if (!gender) return setError('Pick a gender, or "Prefer not to say".');
-    if (local == null) return setError('Tell us whether you are a Nepali citizen.');
-    if (!agreed) return setError('Tick the box to confirm you are 18 or older and agree to the terms.');
-    setError(null);
-    try {
-      // Terms and private details first: saving the name finishes sign-up and closes this step.
-      await acceptTerms.mutateAsync();
-      await updatePrivate.mutateAsync({ gender, is_local: local });
-      await update.mutateAsync({
-        name: name.trim(),
-        country,
-        multiday_treks: experience.treks,
-        max_altitude_m: altitude,
-        fitness: experience.fitness,
-      });
-    } catch (e) {
-      setError((e as Error).message);
-    }
-  }
-
-  return (
-    <View style={{ gap: space[4] }}>
-      <View style={{ gap: 4 }}>
-        <T v="h2" accessibilityRole="header">
-          Tell the group who you are
-        </T>
-        <T v="small" tone="text2">
-          Hosts see your name, country and trekking level when you ask to join their trek.
-        </T>
-      </View>
-      <Field label="Name">
+    <View style={{ gap: space[5] }}>
+      <Head title="check your email">
+        We sent a 6-digit code to <T v="strong">{address}</T>.
+      </Head>
+      <View style={{ gap: space[3] }}>
         <Input
+          ref={codeField}
           autoFocus
-          accessibilityLabel="Name"
-          placeholder="First and last name"
-          autoComplete="name"
-          value={name}
-          onChangeText={setName}
-          maxLength={60}
+          accessibilityLabel="6-digit code"
+          placeholder="000000"
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={6}
+          value={code}
+          onChangeText={(v) => {
+            const digits = v.replace(/\D/g, '');
+            setCode(digits);
+            if (digits.length === 6) verify(digits);
+          }}
+          style={[styles.big, { fontSize: 26, letterSpacing: 8, height: 60, textAlign: 'center', fontFamily: sans.semibold }]}
         />
-      </Field>
-      <Field label="Where are you from?">
-        <CountryPicker value={country} onChange={setCountry} />
-      </Field>
-      <ExperienceFields value={experience} onChange={setExperience} />
-      <GenderField value={gender} onChange={setGender} />
-      <LocalField value={local} onChange={setLocal} />
-      <AgreeTick checked={agreed} onChange={setAgreed} />
-      <ErrorNote message={error} />
-      <Button label="Finish" onPress={save} loading={busy} full />
-    </View>
-  );
-}
-
-function AgreeTick({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityState={{ checked }}
-      accessibilityLabel="I'm 18 or older and agree to the terms of use and the privacy page"
-      onPress={() => onChange(!checked)}
-      style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
-      <View
-        style={{
-          width: 22,
-          height: 22,
-          borderRadius: 6,
-          borderWidth: 1.5,
-          borderColor: checked ? t.text : t.borderStrong,
-          backgroundColor: checked ? t.text : 'transparent',
-          alignItems: 'center',
-          justifyContent: 'center',
-          marginTop: 1,
-        }}>
-        {checked ? <Check size={14} color={t.bg} /> : null}
+        <ErrorNote message={error} />
+        <Button label="Verify" size="lg" onPress={() => verify(code)} loading={busy} disabled={code.length !== 6} full />
       </View>
-      <T v="small" tone="text2" style={{ flex: 1 }}>
-        I'm 18 or older and agree to the{' '}
-        <Link href="/terms" style={{ textDecorationLine: 'underline' }}>
-          terms of use
-        </Link>{' '}
-        and the{' '}
-        <Link href="/privacy" style={{ textDecorationLine: 'underline' }}>
-          privacy page
-        </Link>
-        .
-      </T>
-    </Pressable>
+      <View style={styles.links}>
+        <T v="small" tone="text2">
+          {again ? 'Sent a new code.' : 'No email yet?'}
+        </T>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={send} hitSlop={8}>
+          <T v="label" style={{ color: t.accent }}>
+            {again ? 'Send another' : 'Send a new code'}
+          </T>
+        </Pressable>
+      </View>
+      <View style={[styles.links, { marginTop: -space[3] }]}>
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          onPress={() => {
+            setSent(false);
+            setAgain(false);
+            setCode('');
+            setError(null);
+          }}>
+          <T v="label" style={{ textDecorationLine: 'underline' }}>
+            Use a different email
+          </T>
+        </Pressable>
+      </View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { width: '100%', maxWidth: 420, borderRadius: radius.sheet, padding: space[8], gap: space[5] },
-  head: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  card: { width: '100%', maxWidth: 400, borderRadius: radius.lg, padding: space[8], paddingTop: space[10] },
+  close: {
+    position: 'absolute',
+    top: space[3],
+    right: space[3],
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 1,
+  },
+  google: {
+    height: 50,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  big: { height: 50, fontSize: 16, borderRadius: radius.md, paddingHorizontal: space[4] },
+  links: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'center', columnGap: 6, rowGap: 4 },
 });

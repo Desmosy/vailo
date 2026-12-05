@@ -12,6 +12,8 @@ type AuthState = {
   ready: boolean;
   userId: string | null;
   email: string | null;
+  /** The name Google gave us, to start the profile form with. */
+  suggestedName: string;
   profile: Profile | null;
   /** Signed in but has not told us their name yet. */
   needsProfile: boolean;
@@ -62,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ready: ready && (!userId || !profile.isLoading),
     userId,
     email: session?.user.email ?? null,
+    suggestedName: String(session?.user.user_metadata?.full_name ?? session?.user.user_metadata?.name ?? ''),
     profile: profile.data ?? null,
     needsProfile: !!userId && !!profile.data && profile.data.name.trim() === '',
     // Staff checked their ID by hand. A badge only: nothing needs it at launch.
@@ -88,7 +91,8 @@ export function useAuth() {
 export function useRequireAuth() {
   const { userId, needsProfile } = useAuth();
   return (action: () => void) => {
-    if (!userId || needsProfile) router.push('/sign-in');
+    if (!userId) router.push('/sign-in');
+    else if (needsProfile) router.push('/welcome');
     else action();
   };
 }
