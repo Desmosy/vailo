@@ -8,7 +8,7 @@ import { countryName, flag } from '@/lib/countries';
 import type { Profile } from '@/lib/types';
 import { space } from '@/theme';
 
-import { Avatar, Badge, T } from './ui';
+import { Avatar, Badge, T, VerifiedTick } from './ui';
 
 export function ProfileHeader({ person, avatar, actions }: { person: Profile; avatar?: ReactNode; actions?: ReactNode }) {
   const joined = new Date(person.created_at).getFullYear();
@@ -18,16 +18,18 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
     <View style={{ alignItems: 'center', gap: space[4] }}>
       {avatar ?? <Avatar person={person} size={112} />}
       <View style={{ alignItems: 'center', gap: 6 }}>
-        <T v="h1" accessibilityRole="header" style={{ textAlign: 'center' }}>
-          {person.name || 'New trekker'}
-        </T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <T v="h1" accessibilityRole="header" style={{ textAlign: 'center', flexShrink: 1 }}>
+            {person.name || 'New trekker'}
+          </T>
+          {person.id_verified_at ? <VerifiedTick size={20} /> : null}
+        </View>
         <T v="small" tone="text2" style={{ textAlign: 'center' }}>
           {[person.country ? `${flag(person.country)} ${countryName(person.country)}` : null, `Joined ${joined}`].filter(Boolean).join(' · ')}
         </T>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space[1], marginTop: 2 }}>
           <Badge label={EXPERIENCE[person.experience]} tone="neutral" />
           {person.fitness ? <Badge label={FITNESS[person.fitness]} tone="neutral" /> : null}
-          {person.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
         </View>
         <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
           {[

@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { ProfilePosts } from '@/components/ProfilePosts';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
@@ -88,6 +89,7 @@ export default function UserPage() {
                 <ErrorNote message={toggleBlock.error?.message} />
               </View>
             ) : null}
+            {blocked ? null : <ProfilePosts userId={id} />}
             <ReviewsAbout userId={id} />
             <Hosted userId={id} />
           </View>

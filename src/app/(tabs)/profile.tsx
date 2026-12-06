@@ -1,7 +1,9 @@
 import { router } from 'expo-router';
 import { AvatarEditor } from '@/components/AvatarEditor';
 import { useState } from 'react';
-import { Switch, View } from 'react-native';
+import { Pressable, Switch, View } from 'react-native';
+
+import { Bell, ChevronRight } from '@/components/Icon';
 
 import {
   EmergencyContactFields,
@@ -15,6 +17,7 @@ import {
 } from '@/components/AboutYou';
 import { CountryPicker } from '@/components/CountryPicker';
 import { ProfileHeader } from '@/components/ProfileHeader';
+import { ProfilePosts } from '@/components/ProfilePosts';
 import { MedicalCard } from '@/components/MedicalCard';
 import { ReviewsAbout, Standing } from '@/components/Record';
 import { SignedOut } from '@/components/SignedOut';
@@ -23,7 +26,7 @@ import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
 import { Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
-import { hasEmergencyContact, useHostedEvents, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
+import { hasEmergencyContact, useHostedEvents, useUnreadCount, useMyPrivate, useUpdatePrivate, useUpdateProfile } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import type { Gender, Profile, ProfilePrivate } from '@/lib/types';
 import { space, useTheme, web } from '@/theme';
@@ -35,7 +38,7 @@ export default function MyProfile() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar tabTitle="Profile" />
-      <Page maxWidth={760}>
+      <Page maxWidth={760} section="profile">
         {!ready ? (
           <Loading />
         ) : !userId || !profile ? (
@@ -63,6 +66,8 @@ export default function MyProfile() {
                 <Button label="Write bio" size="sm" variant="secondary" onPress={() => setEditing(true)} />
               </Card>
             ) : null}
+            <ProfilePosts userId={userId} mine />
+            <NotificationsRow userId={userId} />
             <Standing userId={userId} />
             <AccountChecks userId={userId} onEdit={() => setEditing(true)} />
             <MedicalCard userId={userId} />
@@ -70,6 +75,7 @@ export default function MyProfile() {
             {profile.is_staff ? <StaffCard /> : null}
             <ReviewsAbout userId={userId} />
             <Hosted userId={userId} />
+            <Button label="Suggest a feature" size="sm" variant="secondary" onPress={() => router.push('/feedback')} />
             <Card style={{ padding: space[5], gap: 2 }}>
               <T v="small" tone="text2">
                 Email · only visible to you
@@ -80,6 +86,27 @@ export default function MyProfile() {
         )}
       </Page>
     </View>
+  );
+}
+
+/** The way in to notifications, with how many are new. */
+function NotificationsRow({ userId }: { userId: string }) {
+  const t = useTheme();
+  const unread = useUnreadCount(userId);
+  return (
+    <Pressable accessibilityRole="link" onPress={() => router.push('/notifications')}>
+      <Card style={{ padding: space[4], flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+        <Bell size={22} />
+        <View style={{ flex: 1 }}>
+          <T v="strong">Notifications</T>
+          <T v="small" tone="text2">
+            {unread ? `${unread} new` : 'Join requests, answers and changes to your treks.'}
+          </T>
+        </View>
+        {unread ? <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: t.accent }} /> : null}
+        <ChevronRight size={18} color={t.text3} />
+      </Card>
+    </Pressable>
   );
 }
 

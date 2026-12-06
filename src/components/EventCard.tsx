@@ -49,12 +49,21 @@ export function EventCard({ event, width, onHover }: { event: Event; width?: num
           onHover?.(null);
         }}
         style={StyleSheet.flatten([styles.card, width ? { width } : null])}>
+        {/* Only transform and opacity change on hover, on their own layer, so the poster is never re-painted. */}
         <View
           style={[
             { transform: [{ translateY: hovered ? -3 : 0 }] },
-            hovered ? lift : null,
-            web({ transitionProperty: 'transform, box-shadow', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: ease.out }),
+            web({ willChange: 'transform', transitionProperty: 'transform', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: ease.out }),
           ]}>
+          <View
+            pointerEvents="none"
+            style={[
+              StyleSheet.absoluteFill,
+              { borderRadius: 4, opacity: hovered ? 1 : 0 },
+              lift,
+              web({ transitionProperty: 'opacity', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: ease.out }),
+            ]}
+          />
           <Poster event={event} />
         </View>
         <View style={{ gap: 2 }}>

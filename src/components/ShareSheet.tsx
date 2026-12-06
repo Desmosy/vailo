@@ -125,20 +125,20 @@ export function ShareSheet({
 
   async function facebookGroup() {
     if (!codes) return;
-    const url = facebookShare(codes.fb_group);
+    const url = facebookShare(codes.fb_group, event.id);
     if (Platform.OS === 'web') window.open(url, '_blank', 'noopener,noreferrer');
     else await Linking.openURL(url);
   }
 
   async function copy() {
     if (!codes) return;
-    await Clipboard.setStringAsync(shareLink(codes.link));
+    await Clipboard.setStringAsync(shareLink(codes.link, event.id));
     setStatus('Link copied.');
   }
 
   async function more() {
     if (!codes) return;
-    const url = shareLink(codes.other);
+    const url = shareLink(codes.other, event.id);
     const message = `${event.title} on Synoh. Who's coming? ${url}`;
     try {
       if (Platform.OS === 'web') await navigator.share({ title: event.title, text: `${event.title} on Synoh. Who's coming?`, url });

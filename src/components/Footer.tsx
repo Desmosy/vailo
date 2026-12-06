@@ -70,6 +70,9 @@ export function Footer() {
             <ContactLink subject="Problem with Synoh" tone="text2">
               Report a problem
             </ContactLink>
+            <Link href="/feedback">
+              <T tone="text2">Suggest a feature</T>
+            </Link>
             <ContactLink tone="text2" />
           </View>
         </View>

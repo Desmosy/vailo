@@ -223,6 +223,15 @@ export type NotificationKind =
   | 'request_new'
   | 'request_approved'
   | 'request_declined'
+  | 'attendance_due'
+  | 'review_due'
+  | 'review_received'
+  | 'strike'
+  | 'sanction'
+  | 'appeal_decided'
+  | 'sanction_lifted'
+  | 'medical_released'
+  | 'id_reviewed'
   | 'invited';
 
 /** An in-app notification. Push, email and SMS come later. */

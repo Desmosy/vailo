@@ -15,9 +15,19 @@ const BASE = (
 
 export type ShareChannel = 'ig_story' | 'fb_story' | 'fb_group' | 'link' | 'other';
 
-export const shareLink = (code: string) => `${BASE}/s/${code}`;
+/**
+ * The link people pass around. With a share domain set it is the short /s/ link, which also
+ * gives a preview card. Without one it goes straight to the trek on this website: the
+ * function's own address cannot show a page, so its link would open as plain text.
+ */
+export function shareLink(code: string, eventId: string) {
+  if (process.env.EXPO_PUBLIC_SHARE_URL) return `${BASE}/s/${code}`;
+  const site = (process.env.EXPO_PUBLIC_SITE_URL || (typeof window !== 'undefined' && window.location ? window.location.origin : '')).replace(/\/$/, '');
+  return site ? `${site}/t/${eventId}?via=${code}` : `${BASE}/s/${code}`;
+}
 export const storyCard = (code: string) => `${BASE}/card/${code}.png`;
-export const facebookShare = (code: string) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(code))}`;
+export const facebookShare = (code: string, eventId: string) =>
+  `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(code, eventId))}`;
 
 /** Only upcoming treks that are still running can be shared. */
 export const canShare = (event: Pick<Event, 'status' | 'start_date'>) => event.status === 'open' && event.start_date > today();

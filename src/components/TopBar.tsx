@@ -1,9 +1,10 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import { ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
+import { Bell, ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
 import { useCallback, type ReactNode } from 'react';
 import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useUnreadCount } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { REGIONS } from '@/lib/catalog';
 import { contactUrl } from '@/lib/contact';
@@ -75,7 +76,9 @@ const ACCOUNT = [
   { value: 'profile', label: 'Your profile' },
   { value: 'trips', label: 'My treks' },
   { value: 'inbox', label: 'Messages' },
+  { value: 'notifications', label: 'Notifications' },
   { value: 'about', label: 'How it works' },
+  { value: 'feedback', label: 'Suggest a feature' },
   { value: 'problem', label: 'Report a problem' },
   { value: 'out', label: 'Sign out' },
 ];
@@ -93,6 +96,25 @@ function AccountMenu() {
     <Menu options={ACCOUNT} value="" onChange={pick} label="Your account" width={220}>
       {() => <Avatar person={profile} size={38} />}
     </Menu>
+  );
+}
+
+/** The bell: opens notifications and shows a dot when something is new. */
+function BellButton() {
+  const t = useTheme();
+  const { userId, profile } = useAuth();
+  const unread = useUnreadCount(userId);
+  if (!userId || !profile) return null;
+  return (
+    <Tap
+      accessibilityRole="link"
+      accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
+      onPress={() => router.push('/notifications')}
+      hitSlop={6}
+      style={({ hovered }) => [styles.bell, { backgroundColor: hovered ? t.pill : 'transparent' }]}>
+      <Bell size={22} />
+      {unread ? <View style={[styles.bellDot, { backgroundColor: t.accent, borderColor: t.bg }]} /> : null}
+    </Tap>
   );
 }
 
@@ -127,6 +149,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
         </View>
         <View style={{ flex: 1 }} pointerEvents="none" />
         {right}
+        <BellButton />
         {path.startsWith('/create') ? null : <Button label="Host" icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.6} />} onPress={host} />}
         {!ready ? null : userId && profile ? (
           <AccountMenu />
@@ -159,6 +182,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
           <View style={{ flex: 1 }} />
         )}
         {right}
+        {back ? null : <BellButton />}
         {back ? null : ready && !userId ? <Button label="Sign in" size="sm" variant="secondary" style={{ alignSelf: 'center' }} onPress={() => router.push('/sign-in')} /> : null}
         {back ? null : <Button label="Host" size="sm" style={{ alignSelf: 'center' }} icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.4} />} onPress={host} />}
       </View>
@@ -184,6 +208,8 @@ const styles = StyleSheet.create({
   where: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 38, paddingHorizontal: 10, maxWidth: 170 },
   searchButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   hostPill: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 46, paddingHorizontal: 20, borderRadius: 23 },
+  bell: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  bellDot: { position: 'absolute', top: 6, right: 7, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   inner: { height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], gap: space[2] },
   brand: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
 });

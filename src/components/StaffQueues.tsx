@@ -5,6 +5,7 @@ import { Pressable, View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, ErrorNote, Input, Loading, T } from '@/components/ui';
 import {
+  useFeedback,
   useActiveSanctions,
   useCloseReport,
   useDecideAppeal,
@@ -496,6 +497,29 @@ export function StaffLog() {
                 {a.note}
               </T>
             ) : null}
+          </View>
+        ))}
+      </View>
+    </>
+  );
+}
+
+const NOTE_KIND = { idea: 'Idea', problem: 'Problem', other: 'Other' } as const;
+
+/** What people asked for or said is broken, sent from the "Suggest a feature" page. */
+export function FeedbackNotes() {
+  const notes = useFeedback(true);
+  return (
+    <>
+      <QueueTitle title="Notes from people" sub="Feature requests and problems, newest first." />
+      <States loading={notes.isLoading} error={notes.error?.message} empty={notes.data?.length === 0} emptyText="Nobody has written yet." />
+      <View style={{ gap: space[4] }}>
+        {(notes.data ?? []).map((n) => (
+          <View key={n.id} style={{ gap: 2 }}>
+            <T v="small" tone="text2">
+              {NOTE_KIND[n.kind]} · {n.profile?.name ?? 'Someone'} · {timeAgo(n.created_at)}
+            </T>
+            <T>{n.body}</T>
           </View>
         ))}
       </View>

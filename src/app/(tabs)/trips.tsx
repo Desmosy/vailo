@@ -24,7 +24,7 @@ export default function MyEvents() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar tabTitle="My treks" />
-      <Page>
+      <Page section="trips" onRefresh={userId ? () => Promise.all([events.refetch(), savedIds.refetch(), everything.refetch()]) : undefined}>
         <T v="h1" accessibilityRole="header" style={{ marginBottom: space[8] }}>
           My treks
         </T>

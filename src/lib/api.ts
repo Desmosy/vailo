@@ -1133,6 +1133,20 @@ export function useEventPhotos(eventId: string, signedIn: boolean) {
   return { count, posts };
 }
 
+/** One person's posts, newest first, for their profile. Members only, like the feed. */
+export function useUserPosts(userId: string, signedIn: boolean) {
+  return useQuery({
+    queryKey: ['feed', 'by', userId],
+    enabled: signedIn && !!userId,
+    queryFn: async () =>
+      withImages(
+        unwrap<Post[]>(
+          await supabase.from('posts').select(POST_SELECT).eq('user_id', userId).is('removed_at', null).order('created_at', { ascending: false }).limit(60),
+        ),
+      ),
+  });
+}
+
 /** Events the signed-in person can tag a post with: ones they were in, as a member or the guide. */
 export function useTaggableEvents(userId: string | null) {
   return useQuery({
@@ -1176,6 +1190,40 @@ export function useDeletePost() {
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['event-photos'] });
     },
+  });
+}
+
+/** Take a post out of your own feed. Nobody is told. */
+export function useHidePost(userId: string | null) {
+  const qc = useQueryClient();
+  const key = ['feed', userId];
+  return useMutation({
+    mutationFn: async (postId: number) => unwrap(await supabase.from('hidden_posts').insert({ user_id: userId!, post_id: postId })),
+    onSuccess: (_d, postId) => {
+      qc.setQueryData<InfiniteData<Post[]>>(key, (data) => data && { ...data, pages: data.pages.map((page) => page.filter((p) => p.id !== postId)) });
+      qc.invalidateQueries({ queryKey: ['event-photos'] });
+    },
+  });
+}
+
+/** A feature request or other note for the team. */
+export function useSendFeedback() {
+  return useMutation({
+    mutationFn: async (v: { kind: 'idea' | 'problem' | 'other'; body: string }) => unwrap(await supabase.from('feedback').insert(v)),
+  });
+}
+
+export type FeedbackNote = { id: number; kind: 'idea' | 'problem' | 'other'; body: string; created_at: string; profile: Pick<Profile, 'id' | 'name'> | null };
+
+/** Staff: the latest notes people sent. */
+export function useFeedback(enabled: boolean) {
+  return useQuery({
+    queryKey: ['feedback'],
+    enabled,
+    queryFn: async () =>
+      unwrap<FeedbackNote[]>(
+        await supabase.from('feedback').select('id, kind, body, created_at, profile:profiles(id, name)').order('created_at', { ascending: false }).limit(100),
+      ),
   });
 }
 

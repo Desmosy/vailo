@@ -1,7 +1,7 @@
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ComponentProps, type ReactNode } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { regionPicture } from '@/components/Cover';
@@ -9,6 +9,7 @@ import { Grain } from '@/components/Grain';
 import { BadgeCheck, Icon, CalendarDays, Gauge, Map as MapIcon, Mountain, Shuffle, Sparkles, Timer, Users, X } from '@/components/Icon';
 import { FilterPill, Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
+import { setHoverId, useHoverId } from '@/lib/signals';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
 import { EventCard } from '@/components/EventCard';
@@ -44,6 +45,11 @@ const LEVELS: { value: Difficulty | 'any'; label: string }[] = [
 
 const CARD = 196;
 
+/** The map beside the results. It alone follows the card under the pointer. */
+function HoverMap(props: Omit<ComponentProps<typeof EventMap>, 'activeId'>) {
+  return <EventMap {...props} activeId={useHoverId()} />;
+}
+
 export default function Explore() {
   const t = useTheme();
   const wide = useWide();
@@ -54,7 +60,6 @@ export default function Explore() {
   const [tag, setTag] = useState<Tag>('all');
   // The map: on a wide screen it sits beside any search; on a phone it swaps with the list.
   const [mapOpen, setMapOpen] = useState(false);
-  const [hoverId, setHoverId] = useState<string | null>(null);
   const width = useLayoutWidth();
   const { height } = useWindowDimensions();
 
@@ -118,7 +123,7 @@ export default function Explore() {
     <View style={{ flex: 1 }}>
       <TopBar />
       {/* Changing any filter takes you back to the top, where the results start. */}
-      <Page resetKey={`${f.q}|${f.region}|${f.when}|${f.length}|${f.level}|${tag}`}>
+      <Page section="index" onRefresh={() => events.refetch()} resetKey={`${f.q}|${f.region}|${f.when}|${f.length}|${f.level}|${tag}`}>
         {wide ? null : (
           <View style={{ marginBottom: space[3] }}>
             <SearchPill />
@@ -175,10 +180,9 @@ export default function Explore() {
               {showMap && wide ? (
                 <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space[5] }}>
                   <View style={{ flex: 1, minWidth: 0 }}>{list(width >= 1500 ? 4 : width >= 1180 ? 3 : 2)}</View>
-                  <EventMap
+                  <HoverMap
                     events={all}
                     matchIds={matchIds}
-                    activeId={hoverId}
                     style={[{ width: '42%', height: Math.max(360, height / SCALE - HEADER - 150) }, web({ position: 'sticky', top: HEADER + 12 })]}
                   />
                 </View>

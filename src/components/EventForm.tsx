@@ -190,6 +190,7 @@ export function EventForm({
   const form = (
     <View style={{ gap: space[5] }}>
       <TextInput
+        autoComplete="off"
         accessibilityLabel="Trek name"
         placeholder="Trek name"
         placeholderTextColor={t.text3}
@@ -272,6 +273,7 @@ export function EventForm({
           ))}
         </View>
         <Input
+          autoComplete="off"
           accessibilityLabel="Starting point"
           placeholder="Starting point, for example Lukla or Thamel"
           value={startPoint}
@@ -293,6 +295,7 @@ export function EventForm({
           <View style={{ flex: 1, gap: 6 }}>
             <T v="label">Highest point (m)</T>
             <Input
+              autoComplete="off"
               accessibilityLabel="Highest point in metres"
               placeholder="4130"
               keyboardType="number-pad"
@@ -304,6 +307,7 @@ export function EventForm({
           <View style={{ flex: 1, gap: 6 }}>
             <T v="label">Rough cost each (USD)</T>
             <Input
+              autoComplete="off"
               accessibilityLabel="Rough cost per person in US dollars"
               placeholder="Optional"
               keyboardType="number-pad"
@@ -387,6 +391,7 @@ export function EventForm({
       </Section>
 
       <Input
+        autoComplete="off"
         multiline
         accessibilityLabel="Description"
         placeholder="The plan day by day, your pace, what the cost covers, who you would like to walk with."

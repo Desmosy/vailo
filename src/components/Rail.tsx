@@ -2,9 +2,9 @@ import { router, usePathname } from 'expo-router';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { useUnreadCount } from '@/lib/api';
 import type { IconName } from '@/lib/icons';
 import { useAuth, useRequireAuth } from '@/lib/auth';
+import { pressSection, type Section } from '@/lib/signals';
 import { RAIL, font, useTheme } from '@/theme';
 
 import { Icon } from './Icon';
@@ -17,7 +17,8 @@ export function Rail() {
   const path = usePathname();
   const { userId, profile } = useAuth();
   const requireAuth = useRequireAuth();
-  const unread = useUnreadCount(userId);
+  /** Go to a section, or if it is already in front, send it back to the top and reload it. */
+  const go = (section: Section, href: string) => () => (path === href ? pressSection(section) : router.navigate(href as never));
 
   const item = (label: string, icon: IconName | ReactNode, active: boolean, onPress: () => void, badge = 0) => (
     <Tap
@@ -40,20 +41,18 @@ export function Rail() {
 
   return (
     <View style={[styles.rail, { backgroundColor: t.bg, borderRightColor: t.border }]}>
-      <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={() => router.navigate('/')} style={styles.brand}>
+      <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={go('index', '/')} style={styles.brand}>
         <T style={[font.h2, { fontSize: 16, lineHeight: 22 }]}>synoh</T>
       </Pressable>
       <View style={{ gap: 4 }}>
-        {item('Explore', 'globe', path === '/', () => router.navigate('/'))}
-        {userId ? item('Feed', 'camera', path.startsWith('/feed'), () => router.navigate('/feed')) : null}
-        {userId ? item('My treks', 'map', path.startsWith('/trips'), () => router.navigate('/trips')) : null}
+        {item('Explore', 'globe', path === '/', go('index', '/'))}
+        {userId ? item('Feed', 'camera', path === '/feed', go('feed', '/feed')) : null}
+        {userId ? item('My treks', 'map', path.startsWith('/trips'), go('trips', '/trips')) : null}
         {item('Host', 'flag', path.startsWith('/create'), () => requireAuth(() => router.push('/create')))}
-        {userId ? item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), () => router.navigate('/inbox'), unread) : null}
+        {userId ? item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), go('inbox', '/inbox')) : null}
       </View>
       <View style={{ flex: 1 }} />
-      {item(userId ? 'Profile' : 'Sign in', profile ? <Avatar person={profile} size={28} /> : 'user', path.startsWith('/profile'), () =>
-        userId ? router.navigate('/profile') : router.push('/sign-in'),
-      )}
+      {item(userId ? 'Profile' : 'Sign in', profile ? <Avatar person={profile} size={28} /> : 'user', path.startsWith('/profile'), () => (userId ? go('profile', '/profile')() : router.push('/sign-in')))}
     </View>
   );
 }

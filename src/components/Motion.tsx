@@ -1,9 +1,9 @@
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
-import { Pressable, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
+import { Pressable, View as Box, type GestureResponderEvent, type PressableProps, type StyleProp, type View, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { Icon } from '@/components/Icon';
-import { dur, ease, radius, useTheme } from '@/theme';
+import { HeartFull, Icon } from '@/components/Icon';
+import { dur, ease, radius, useTheme, web } from '@/theme';
 
 // Motion for the whole app lives here, so every press, entrance and placeholder
 // moves the same way. The rules it follows:
@@ -109,6 +109,57 @@ export function Enter({
         } as object,
       ]}>
       {children}
+    </Animated.View>
+  );
+}
+
+const BEAT = {
+  '0%': { transform: [{ scale: 0.3 }, { rotate: '-18deg' }] },
+  '35%': { transform: [{ scale: 1.5 }, { rotate: '8deg' }] },
+  '58%': { transform: [{ scale: 0.84 }, { rotate: '-4deg' }] },
+  '80%': { transform: [{ scale: 1.12 }, { rotate: '0deg' }] },
+  '100%': { transform: [{ scale: 1 }, { rotate: '0deg' }] },
+};
+
+/**
+ * A springy bounce for something that was just switched on, like a heart. It plays each
+ * time `plays` goes up, and never on first showing.
+ */
+export function Beat({ plays, children }: { plays: number; children: ReactNode }) {
+  const reduced = useReducedMotion();
+  return (
+    <Animated.View
+      key={plays}
+      style={plays > 0 && !reduced ? ({ animationName: BEAT, animationDuration: '520ms', animationTimingFunction: 'ease-out' } as object) : null}>
+      {children}
+    </Animated.View>
+  );
+}
+
+const FLASH = {
+  '0%': { opacity: 0, transform: [{ scale: 0.4 }] },
+  '25%': { opacity: 1, transform: [{ scale: 1.2 }] },
+  '45%': { opacity: 1, transform: [{ scale: 0.95 }] },
+  '70%': { opacity: 1, transform: [{ scale: 1 }] },
+  '100%': { opacity: 0, transform: [{ scale: 1.15 }] },
+};
+const FLASH_STILL = { '0%': { opacity: 0 }, '25%': { opacity: 1 }, '70%': { opacity: 1 }, '100%': { opacity: 0 } };
+
+/** The big heart that pops over a photo when it is liked. Plays each time `plays` goes up. */
+export function HeartFlash({ plays, size = 96 }: { plays: number; size?: number }) {
+  const reduced = useReducedMotion();
+  if (plays === 0) return null;
+  return (
+    <Animated.View
+      key={plays}
+      pointerEvents="none"
+      style={[
+        { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', opacity: 0 },
+        { animationName: reduced ? FLASH_STILL : FLASH, animationDuration: '750ms', animationTimingFunction: 'ease-out' } as object,
+      ]}>
+      <Box style={web({ filter: 'drop-shadow(0 4px 14px rgba(0,0,0,0.3))' })}>
+        <HeartFull size={size} color="#E5352B" />
+      </Box>
     </Animated.View>
   );
 }

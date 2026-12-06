@@ -20,7 +20,7 @@ import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { TripPhotos } from '@/components/TripPhotos';
-import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T, VerifiedTick } from '@/components/ui';
 import {
   fileReport,
   hasEmergencyContact,
@@ -169,7 +169,7 @@ export default function EventPage() {
           </View>
         ) : (
           <View style={{ gap: space[6] }}>
-            <View style={{ width: '70%', alignSelf: 'center' }}>
+            <View style={{ width: '70%', maxWidth: 300, alignSelf: 'center' }}>
               <Poster event={t} />
             </View>
             <Header event={t} />
@@ -700,7 +700,7 @@ function RequestCard({ request: r, respond, isFull }: { request: JoinRequest; re
               <T v="strong">
                 {r.profile.name} {flag(r.profile.country)}
               </T>
-              {r.profile.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
+              {r.profile.id_verified_at ? <VerifiedTick /> : null}
             </View>
             <T v="small" tone="text2">
               {EXPERIENCE[r.profile.experience]}

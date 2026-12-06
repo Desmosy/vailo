@@ -19,6 +19,7 @@ import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
 import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
 
+import { Icon } from './Icon';
 import { Enter, Tap, Trail } from './Motion';
 
 // ---------------------------------------------------------------------------
@@ -134,6 +135,16 @@ export function Badge({
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
       <Text style={[font.micro, { color: fg, fontFamily: sans.semibold }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** The tick beside a name: our team checked this person's ID. */
+export function VerifiedTick({ size = 16 }: { size?: number }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="image" accessibilityLabel="Verified" {...web({ title: 'Verified: our team checked their ID' })}>
+      <Icon name="shield-check" size={size * 1.25} color={t.green} />
     </View>
   );
 }
