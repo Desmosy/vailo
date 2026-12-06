@@ -72,23 +72,24 @@ export default function RootLayout() {
     if (loaded || fontError) SplashScreen.hideAsync();
   }, [loaded, fontError]);
 
-  // Web: the filters that give heading letters their rough, inky edge (see `ink` in theme.ts).
+  // Web: the filters that give heading letters a soft, slightly uneven printed edge (see `ink` in theme.ts).
+  // Slow noise and a gentle threshold: the edge wobbles a little but never turns jagged or grainy.
   useEffect(() => {
     if (Platform.OS !== 'web' || document.getElementById('ink-filters')) return;
     document.body.insertAdjacentHTML(
       'beforeend',
       `<svg id="ink-filters" width="0" height="0" style="position:absolute" aria-hidden="true">
         <filter id="ink" x="-5%" y="-10%" width="110%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" seed="4" result="n"/>
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.1" xChannelSelector="R" yChannelSelector="G" result="d"/>
-          <feGaussianBlur in="d" stdDeviation="0.35" result="b"/>
-          <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 7 -2.6"/>
+          <feTurbulence type="fractalNoise" baseFrequency="0.11" numOctaves="2" seed="4" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="1.3" xChannelSelector="R" yChannelSelector="G" result="d"/>
+          <feGaussianBlur in="d" stdDeviation="0.4" result="b"/>
+          <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 3 -1"/>
         </filter>
         <filter id="ink-small" x="-5%" y="-10%" width="110%" height="120%">
-          <feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="7" result="n"/>
-          <feDisplacementMap in="SourceGraphic" in2="n" scale="0.6" xChannelSelector="R" yChannelSelector="G" result="d"/>
-          <feGaussianBlur in="d" stdDeviation="0.25" result="b"/>
-          <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 7 -2.6"/>
+          <feTurbulence type="fractalNoise" baseFrequency="0.16" numOctaves="2" seed="7" result="n"/>
+          <feDisplacementMap in="SourceGraphic" in2="n" scale="0.8" xChannelSelector="R" yChannelSelector="G" result="d"/>
+          <feGaussianBlur in="d" stdDeviation="0.3" result="b"/>
+          <feColorMatrix in="b" type="matrix" values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 3 -1"/>
         </filter>
       </svg>`,
     );

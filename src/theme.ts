@@ -68,7 +68,8 @@ const poster = 'DelaGothicOne_400Regular';
  * shows the clean letterforms.
  */
 export const ink = (size: number) =>
-  (Platform.OS === 'web' ? { filter: `url(#${size >= 28 ? 'ink' : 'ink-small'})` } : {}) as object;
+  // Small letters stay clean: the rough edge eats them and reads as a smudge.
+  (Platform.OS === 'web' && size >= 20 ? { filter: `url(#${size >= 28 ? 'ink' : 'ink-small'})` } : {}) as object;
 
 // Dela Gothic One in lowercase is the heading voice (chosen by the owner as
 // the stand-in for Partiful's proprietary heading face). It is always lowercase. Instrument Sans does
