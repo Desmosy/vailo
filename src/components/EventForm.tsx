@@ -12,7 +12,7 @@ import { uploadImage, useMyPrivate } from '@/lib/api';
 import { DIFFICULTY, GUIDE_CHOICE, MIN_LEVEL, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { addDays, durationLabel, rangeLabel } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
-import type { Difficulty, Event, Experience, NewEvent, Region } from '@/lib/types';
+import type { Difficulty, Event, Experience, MeetingPoint, NewEvent, Region } from '@/lib/types';
 import { font, space, useTheme, useWide, web } from '@/theme';
 
 type GuideChoice = keyof typeof GUIDE_CHOICE;
@@ -30,6 +30,7 @@ const GUIDE_SHORT: Record<GuideChoice, string> = {
 export function EventForm({
   userId,
   initial,
+  initialMeeting,
   submitLabel,
   pending,
   disabled,
@@ -40,13 +41,16 @@ export function EventForm({
   userId: string;
   /** The trek being edited. Leave out to host a new one. */
   initial?: Event;
+  /** The trek's Meeting point when editing. */
+  initialMeeting?: MeetingPoint | null;
   submitLabel: string;
   pending: boolean;
   disabled?: boolean;
   serverError?: string | null;
   /** Shown above the button, given what the form holds now. */
   beforeSubmit?: (values: NewEvent) => ReactNode;
-  onSubmit: (values: NewEvent) => void;
+  /** `meeting` is null when the Host left the Meeting point empty. */
+  onSubmit: (values: NewEvent, meeting: MeetingPoint | null) => void;
 }) {
   const t = useTheme();
   const wide = useWide();
@@ -57,6 +61,8 @@ export function EventForm({
   const [title, setTitle] = useState(initial?.title ?? '');
   const [region, setRegion] = useState<Region>(initial?.region ?? 'annapurna');
   const [startPoint, setStartPoint] = useState(initial?.start_point ?? '');
+  const [meetPlace, setMeetPlace] = useState(initialMeeting?.place ?? '');
+  const [meetTime, setMeetTime] = useState(initialMeeting?.time_note ?? '');
   const [start, setStart] = useState<string | null>(initial?.start_date ?? null);
   const [end, setEnd] = useState<string | null>(initial?.end_date ?? null);
   const [calendarOpen, setCalendarOpen] = useState(false);
@@ -138,12 +144,15 @@ export function EventForm({
       setCalendarOpen(true);
       return setError('Pick the dates.');
     }
-    if (startPoint.trim().length < 2) return setError('Add where the trek starts.');
+    if (startPoint.trim().length < 2) return setError('Add the trailhead, where the walking starts.');
+    if (!meetPlace.trim() && meetTime.trim()) return setError('Add where the group meets, or clear the meeting time.');
+    if (meetPlace.trim() && meetPlace.trim().length < 2) return setError('Add where the group meets.');
     if (!editing && guide !== 'none' && capacity < 3) return setError('With a guide, the group needs at least 3 places: you, the guide and one more.');
     if (alt != null && (!Number.isFinite(alt) || alt < 0 || alt > 8849)) return setError('Highest point should be in metres, up to 8,849.');
     if (cost != null && (!Number.isFinite(cost) || cost < 0 || cost > 20000)) return setError('Cost should be a number in US dollars.');
     setError(null);
-    onSubmit(values);
+    const place = meetPlace.trim();
+    onSubmit(values, place ? { place, time_note: meetTime.trim() || null } : null);
   }
 
   // The region's own pictures first, then everything else.
@@ -187,8 +196,9 @@ export function EventForm({
     </View>
   );
 
-  const form = (
-    <View style={{ gap: space[5] }}>
+  const route = ROUTES.find((r) => r.key === routeKey) ?? null;
+
+  const nameInput = (
       <TextInput
         autoComplete="off"
         accessibilityLabel="Trek name"
@@ -207,6 +217,11 @@ export function EventForm({
           web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' }),
         ]}
       />
+  );
+
+  const form = (
+    <View style={{ gap: space[5] }}>
+      {wide ? nameInput : null}
 
       <View style={{ gap: space[2] }}>
         <T v="eyebrow" tone="text3">
@@ -218,7 +233,13 @@ export function EventForm({
           style={{ marginHorizontal: -space[4], flexGrow: 0 }}
           contentContainerStyle={{ gap: space[2], paddingHorizontal: space[4] }}>
           {ROUTES.map((r) => (
-            <Chip key={r.name} label={r.name} dot={regionOf(r.region).tint} onPress={() => applyRoute(r)} />
+            <Chip
+              key={r.name}
+              label={r.name}
+              dot={routeKey === r.key ? undefined : regionOf(r.region).tint}
+              selected={routeKey === r.key}
+              onPress={() => (routeKey === r.key ? setRouteKey(null) : applyRoute(r))}
+            />
           ))}
         </ScrollView>
       </View>
@@ -267,19 +288,54 @@ export function EventForm({
       </Card>
 
       <Section title="Where">
-        <View style={styles.wrap}>
-          {REGIONS.map((r) => (
-            <Chip key={r.id} label={r.short} dot={region === r.id ? undefined : r.tint} selected={region === r.id} onPress={() => setRegion(r.id)} />
-          ))}
+        {route ? (
+          // A Route already says which region it is in.
+          <View style={[styles.between, { minHeight: 32 }]}>
+            <T v="body" tone="text2" style={{ flex: 1 }}>
+              {regionOf(route.region).name} · from the route
+            </T>
+            <Button label="Not this route" size="sm" variant="ghost" onPress={() => setRouteKey(null)} />
+          </View>
+        ) : (
+          <View style={styles.wrap}>
+            {REGIONS.map((r) => (
+              <Chip key={r.id} label={r.short} dot={region === r.id ? undefined : r.tint} selected={region === r.id} onPress={() => setRegion(r.id)} />
+            ))}
+          </View>
+        )}
+        <View style={{ gap: 6 }}>
+          <T v="label">Trailhead</T>
+          <Input
+            autoComplete="off"
+            accessibilityLabel="Trailhead, where the walking starts"
+            placeholder="Where the walking starts, for example Lukla"
+            value={startPoint}
+            onChangeText={setStartPoint}
+            maxLength={80}
+          />
         </View>
-        <Input
-          autoComplete="off"
-          accessibilityLabel="Starting point"
-          placeholder="Starting point, for example Lukla or Thamel"
-          value={startPoint}
-          onChangeText={setStartPoint}
-          maxLength={80}
-        />
+        <View style={{ gap: 6 }}>
+          <T v="label">Meeting point</T>
+          <Input
+            autoComplete="off"
+            accessibilityLabel="Meeting point"
+            placeholder="Where the group gathers, for example a guesthouse in Thamel"
+            value={meetPlace}
+            onChangeText={setMeetPlace}
+            maxLength={120}
+          />
+          <Input
+            autoComplete="off"
+            accessibilityLabel="Meeting time"
+            placeholder="When, for example 6:00 on day 1"
+            value={meetTime}
+            onChangeText={setMeetTime}
+            maxLength={60}
+          />
+          <T v="small" tone="text3">
+            Optional, and you can add it later. Only people in the group see it.
+          </T>
+        </View>
       </Section>
 
       <Section title="The walk">
@@ -410,10 +466,13 @@ export function EventForm({
   return wide ? (
     <View style={{ flexDirection: 'row', gap: 64, justifyContent: 'center' }}>
       <View style={{ flex: 1 }}>{form}</View>
-      <View style={[{ width: 400, alignSelf: 'flex-start' }, web({ position: 'sticky', top: 24 })]}>{cover}</View>
+      {/* Not sticky: with the desktop zoom, a sticky poster jumped and stuck at the top while scrolling. */}
+      <View style={{ width: 400, alignSelf: 'flex-start' }}>{cover}</View>
     </View>
   ) : (
+    // On a phone the trek name comes first, above the poster.
     <View style={{ gap: space[5] }}>
+      {nameInput}
       {cover}
       {form}
     </View>

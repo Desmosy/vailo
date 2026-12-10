@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Check, Link2, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
+import { CalendarDays, Check, Link2, Map as MapIcon, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -38,6 +38,7 @@ import {
   useWithdrawRequest,
   useEvent,
   useEvents,
+  useMeetingPoint,
   useEventLive,
   useEventMessages,
 } from '@/lib/api';
@@ -255,6 +256,7 @@ function Ticket({ event }: { event: Event }) {
   const leave = useLeaveEvent(event.id);
   const withdraw = useWithdrawRequest(event.id);
   const reconfirm = useReconfirm(event.id);
+  const meeting = useMeetingPoint(event.id, s.isHost || s.isGoing || s.isGuide);
   const [note, setNote] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const spots = spotsLabel(s.spotsLeft);
@@ -482,6 +484,15 @@ function Ticket({ event }: { event: Event }) {
         <Line icon={<MapPin size={20} color={t.text} />} title={`Starts at ${event.start_point}`}>
           {regionOf(event.region).name}, Nepal
         </Line>
+        {meeting.data ? (
+          <Line icon={<MapIcon size={20} color={t.text} />} title={`Meet at ${meeting.data.place}`}>
+            {meeting.data.time_note ? `${meeting.data.time_note}. ` : ''}Only the group sees this.
+          </Line>
+        ) : s.isHost && !s.isPast ? (
+          <Line icon={<MapIcon size={20} color={t.text3} />} title="No meeting point yet">
+            Add one with Edit when you know where the group gathers.
+          </Line>
+        ) : null}
         <Line icon={<Users size={20} color={t.text} />} title={confirmedLabel(event, s.going)}>
           {event.capacity == null
             ? 'No limit on group size'

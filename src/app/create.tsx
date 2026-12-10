@@ -28,7 +28,9 @@ export default function Create() {
           submitLabel="Post trek"
           pending={create.isPending}
           serverError={create.error?.message}
-          onSubmit={(values) => create.mutate({ ...values, host_id: userId }, { onSuccess: (row) => router.replace(`/t/${row.id}`) })}
+          onSubmit={(values, meeting) =>
+            create.mutate({ ...values, host_id: userId, meeting }, { onSuccess: (row) => router.replace(`/t/${row.id}`) })
+          }
         />
       </Page>
     </View>

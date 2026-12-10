@@ -164,6 +164,13 @@ export type Event = {
   guide_assignment: GuideAssignment | null;
 };
 
+/** Where and when an Event's group first gathers. Only the group can read it. */
+export type MeetingPoint = {
+  place: string;
+  /** Free text in local time, such as "6:00 on day 1". */
+  time_note: string | null;
+};
+
 export type NewEvent = Pick<
   Event,
   | 'title'

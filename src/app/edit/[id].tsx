@@ -6,7 +6,7 @@ import { EventForm } from '@/components/EventForm';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { Empty, Loading, T } from '@/components/ui';
-import { useEditEvent, useEvent } from '@/lib/api';
+import { useEditEvent, useEvent, useMeetingPoint } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { describeEdit, eventState } from '@/lib/event';
 import { radius, space, useTheme } from '@/theme';
@@ -17,12 +17,13 @@ export default function EditEvent() {
   const { userId, ready } = useAuth();
   const event = useEvent(id);
   const edit = useEditEvent(id);
+  const meeting = useMeetingPoint(id, !!userId && event.data?.host_id === userId);
 
   useEffect(() => {
     if (ready && !userId) router.replace('/sign-in');
   }, [ready, userId]);
 
-  if (!userId || event.isLoading) return <Loading />;
+  if (!userId || event.isLoading || meeting.isLoading) return <Loading />;
   const e = event.data;
   const s = e ? eventState(e, userId) : null;
 
@@ -40,15 +41,21 @@ export default function EditEvent() {
           <EventForm
             userId={userId}
             initial={e}
+            initialMeeting={meeting.data}
             submitLabel="Save changes"
             pending={edit.isPending}
             serverError={edit.error?.message}
             beforeSubmit={(values) => <ChangeNote big={describeEdit(e, values).big} others={s.going.length - 1} />}
-            onSubmit={(values) => {
+            onSubmit={(values, next) => {
               const { changes, changed } = describeEdit(e, values);
-              if (!changed) return router.back();
+              const was = meeting.data ?? null;
+              const meetingChanged = (was?.place ?? '') !== (next?.place ?? '') || (was?.time_note ?? null) !== (next?.time_note ?? null);
+              if (!changed && !meetingChanged) return router.back();
               // Go back to the trek page underneath rather than stacking a second copy of it.
-              edit.mutate(changes, { onSuccess: () => (router.canGoBack() ? router.back() : router.replace(`/t/${id}`)) });
+              edit.mutate(
+                { changes: changed ? changes : null, meeting: meetingChanged ? next : undefined },
+                { onSuccess: () => (router.canGoBack() ? router.back() : router.replace(`/t/${id}`)) },
+              );
             }}
           />
         )}

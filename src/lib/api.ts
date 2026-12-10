@@ -11,6 +11,7 @@ import type {
   GuideOffer,
   InboxRow,
   Message,
+  MeetingPoint,
   NewEvent,
   Notification,
   Profile,
@@ -112,11 +113,37 @@ function useInvalidateEvent(id?: string) {
   };
 }
 
+/** The Meeting point, for the Host, members going and the Guide. Null for everyone else, or when none is set. */
+export function useMeetingPoint(eventId: string, inGroup: boolean) {
+  return useQuery({
+    queryKey: ['meeting-point', eventId],
+    enabled: inGroup,
+    queryFn: async () =>
+      unwrap<MeetingPoint | null>(
+        await supabase.from('event_meeting_points').select('place, time_note').eq('event_id', eventId).maybeSingle(),
+      ),
+  });
+}
+
+/** The Host sets, changes or clears (empty place) the Meeting point. The group is told; it is not a Big change. */
+export async function saveMeetingPoint(eventId: string, meeting: MeetingPoint | null) {
+  unwrap(
+    await supabase.rpc('set_meeting_point', {
+      p_event: eventId,
+      p_place: meeting?.place ?? '',
+      p_time: meeting?.time_note ?? null,
+    }),
+  );
+}
+
 export function useCreateEvent() {
   const invalidate = useInvalidateEvent();
   return useMutation({
-    mutationFn: async (input: NewEvent & { host_id: string }) =>
-      unwrap<{ id: string }>(await supabase.from('events').insert(input).select('id').single()),
+    mutationFn: async ({ meeting, ...input }: NewEvent & { host_id: string; meeting: MeetingPoint | null }) => {
+      const row = unwrap<{ id: string }>(await supabase.from('events').insert(input).select('id').single());
+      if (meeting) await saveMeetingPoint(row.id, meeting);
+      return row;
+    },
     onSuccess: invalidate,
   });
 }
@@ -144,11 +171,18 @@ export type EditResult = { kind: 'big' | 'small' | 'none'; changes: string[] };
 
 /** The host changes the trek. A big change asks everyone in the group to reconfirm. */
 export function useEditEvent(id: string) {
+  const qc = useQueryClient();
   const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async (changes: EventEdit) =>
-      unwrap<EditResult>(await supabase.rpc('edit_event', { p_event: id, p_changes: changes })),
-    onSuccess: invalidate,
+    mutationFn: async ({ changes, meeting }: { changes: EventEdit | null; meeting?: MeetingPoint | null }) => {
+      const result = changes ? unwrap<EditResult>(await supabase.rpc('edit_event', { p_event: id, p_changes: changes })) : null;
+      if (meeting !== undefined) await saveMeetingPoint(id, meeting);
+      return result;
+    },
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['meeting-point', id] });
+    },
   });
 }
 
