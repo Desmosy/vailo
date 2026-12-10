@@ -251,6 +251,20 @@ export type Notification = {
   body: string;
   created_at: string;
   read_at: string | null;
+  /** Who caused it, when that matters: the person who asked, for a Join Request. */
+  actor_id: string | null;
+};
+
+/** A Join Request with the Event it is for, as the inbox and a Direct message thread show it. */
+export type RequestWithEvent = Omit<JoinRequest, 'expires_at'> & {
+  event: Pick<Event, 'id' | 'title' | 'host_id' | 'start_date' | 'end_date' | 'status' | 'region' | 'cover_seed' | 'cover_url'>;
+};
+
+/** A Member Invite waiting on the signed-in person. */
+export type InviteWithEvent = {
+  event_id: string;
+  created_at: string;
+  event: RequestWithEvent['event'] & { host: Profile };
 };
 
 /** Fields a host can change with edit_event(). Group size and the guide are changed on the trek page. */

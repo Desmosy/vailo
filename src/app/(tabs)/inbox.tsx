@@ -1,16 +1,16 @@
 import { Link } from 'expo-router';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Cover } from '@/components/Cover';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Empty, Loading, T } from '@/components/ui';
-import { useInbox } from '@/lib/api';
+import { Avatar, Badge, Empty, Loading, T } from '@/components/ui';
+import { useInbox, useWaitingRequests } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
-import type { InboxRow } from '@/lib/types';
+import type { InboxRow, InviteWithEvent, RequestWithEvent } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
 function Row({ row }: { row: InboxRow }) {
@@ -53,14 +53,93 @@ function Row({ row }: { row: InboxRow }) {
   );
 }
 
+/** A Join Request waiting on the Host: opens a chat with the person who asked. */
+function RequestRow({ request }: { request: RequestWithEvent }) {
+  const t = useTheme();
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Link href={`/chat/dm/${request.user_id}`} asChild>
+      <Pressable
+        accessibilityRole="link"
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={StyleSheet.flatten([styles.row, { backgroundColor: hovered ? t.pill : 'transparent' }])}>
+        <Avatar person={request.profile} size={52} />
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2] }}>
+            <T v="strong" style={{ flexShrink: 1 }} numberOfLines={1}>
+              {request.profile.name.split(' ')[0]} asked to join {request.event.title}
+            </T>
+            <T v="micro" tone="text3">
+              {timeAgo(request.created_at)}
+            </T>
+          </View>
+          <T v="small" tone="text2" numberOfLines={1}>
+            {request.status === 'waitlisted' ? 'Waitlist. ' : ''}
+            {request.note || 'No note.'}
+          </T>
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
+/** A Member Invite waiting on the signed-in person: opens the trek, where they join with one tap. */
+function InviteRow({ invite }: { invite: InviteWithEvent }) {
+  const t = useTheme();
+  const [hovered, setHovered] = useState(false);
+  return (
+    <Link href={`/t/${invite.event_id}`} asChild>
+      <Pressable
+        accessibilityRole="link"
+        onHoverIn={() => setHovered(true)}
+        onHoverOut={() => setHovered(false)}
+        style={StyleSheet.flatten([styles.row, { backgroundColor: hovered ? t.pill : 'transparent' }])}>
+        <Cover region={invite.event.region} seed={invite.event.cover_seed} url={invite.event.cover_url} radius={12} aspect={1} style={{ width: 52 }} />
+        <View style={{ flex: 1 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: space[2] }}>
+            <T v="strong" style={{ flexShrink: 1 }} numberOfLines={1}>
+              {invite.event.host.name.split(' ')[0]} invited you to {invite.event.title}
+            </T>
+            <Badge label="Invite" tone="blue" />
+          </View>
+          <T v="small" tone="text2" numberOfLines={1}>
+            Open the trek to join with one tap.
+          </T>
+        </View>
+      </Pressable>
+    </Link>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space[1] }}>
+      <T v="eyebrow" tone="text3">
+        {title}
+      </T>
+      <View style={{ marginHorizontal: -space[3] }}>{children}</View>
+    </View>
+  );
+}
+
 export default function Inbox() {
   const { userId, ready } = useAuth();
   const inbox = useInbox(userId);
+  const waiting = useWaitingRequests(userId);
+  const requests = waiting.data?.requests ?? [];
+  const invites = waiting.data?.invites ?? [];
+  const rows = inbox.data ?? [];
+  const treks = rows.filter((r) => r.kind === 'event');
+  const direct = rows.filter((r) => r.kind !== 'event');
 
   return (
     <View style={{ flex: 1 }}>
       <TopBar tabTitle="Messages" />
-      <Page maxWidth={720} section="inbox" onRefresh={userId ? () => inbox.refetch() : undefined}>
+      <Page
+        maxWidth={720}
+        section="inbox"
+        onRefresh={userId ? () => Promise.all([inbox.refetch(), waiting.refetch()]) : undefined}>
         <T v="h1" accessibilityRole="header" style={{ marginBottom: space[5] }}>
           Messages
         </T>
@@ -69,20 +148,44 @@ export default function Inbox() {
         ) : !userId ? (
           <SignedOut title="Chat with your group" body="Sign in to message hosts and the people you are trekking with." />
         ) : (
-          <>
-            {(inbox.data ?? []).length === 0 ? (
-              <Empty
-                title="No conversations yet"
-                body="When you join a trek you get its group chat. You can also message any host from their trek page."
-              />
-            ) : (
-              <View style={{ marginHorizontal: -space[3] }}>
-                {inbox.data!.map((row) => (
-                  <Row key={`${row.kind}:${row.id}`} row={row} />
+          <View style={{ gap: space[6] }}>
+            {/* Requests only shows when something waits on you. */}
+            {requests.length || invites.length ? (
+              <Section title="Requests">
+                {invites.map((i) => (
+                  <InviteRow key={`invite:${i.event_id}`} invite={i} />
                 ))}
-              </View>
+                {requests.map((r) => (
+                  <RequestRow key={`request:${r.id}`} request={r} />
+                ))}
+              </Section>
+            ) : null}
+            {rows.length === 0 ? (
+              requests.length || invites.length ? null : (
+                <Empty
+                  title="No conversations yet"
+                  body="When you join a trek you get its group chat. You can also message any host from their trek page."
+                />
+              )
+            ) : (
+              <>
+                {treks.length ? (
+                  <Section title="Treks">
+                    {treks.map((row) => (
+                      <Row key={`${row.kind}:${row.id}`} row={row} />
+                    ))}
+                  </Section>
+                ) : null}
+                {direct.length ? (
+                  <Section title="Direct">
+                    {direct.map((row) => (
+                      <Row key={`${row.kind}:${row.id}`} row={row} />
+                    ))}
+                  </Section>
+                ) : null}
+              </>
             )}
-          </>
+          </View>
         )}
       </Page>
     </View>

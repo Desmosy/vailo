@@ -11,7 +11,9 @@ import type {
   GuideOffer,
   InboxRow,
   Message,
+  InviteWithEvent,
   MeetingPoint,
+  RequestWithEvent,
   NewEvent,
   Notification,
   Profile,
@@ -763,6 +765,78 @@ export function useSendDirectMessage(me: string | null, other: string) {
   });
 }
 
+const REQUEST_EVENT = 'id, title, host_id, start_date, end_date, status, region, cover_seed, cover_url';
+
+/**
+ * What waits on the signed-in person in the inbox's Requests section: Join Requests
+ * on the Events they host, and Member Invites sent to them. Upcoming, open Events only.
+ */
+export function useWaitingRequests(userId: string | null) {
+  return useQuery({
+    queryKey: ['requests', 'waiting', userId],
+    enabled: !!userId,
+    refetchInterval: 60000,
+    queryFn: async () => {
+      const [requests, invites] = await Promise.all([
+        supabase
+          .from('join_requests')
+          .select(`id, user_id, status, note, created_at, profile:profiles(*), event:events!inner(${REQUEST_EVENT})`)
+          .eq('event.host_id', userId!)
+          .eq('event.status', 'open')
+          .gte('event.start_date', today())
+          .in('status', ['pending', 'waitlisted'])
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('member_invites')
+          .select(`event_id, created_at, event:events!inner(${REQUEST_EVENT}, host:profiles!host_id(*))`)
+          .eq('user_id', userId!)
+          .eq('event.status', 'open')
+          .gte('event.start_date', today())
+          .order('created_at', { ascending: false }),
+      ]);
+      return { requests: unwrap<RequestWithEvent[]>(requests), invites: unwrap<InviteWithEvent[]>(invites) };
+    },
+  });
+}
+
+/**
+ * Join Requests between two people, either way round, on Events that haven't
+ * ended: shown at the top of their Direct message thread with the note.
+ */
+export function useRequestsBetween(me: string, other: string) {
+  return useQuery({
+    queryKey: ['requests', 'between', me, other],
+    queryFn: async () => {
+      const rows = unwrap<RequestWithEvent[]>(
+        await supabase
+          .from('join_requests')
+          .select(`id, user_id, status, note, created_at, profile:profiles(*), event:events!inner(${REQUEST_EVENT})`)
+          .in('user_id', [me, other])
+          .in('event.host_id', [me, other])
+          .gte('event.end_date', today())
+          .in('status', ['pending', 'waitlisted', 'approved', 'declined'])
+          .order('created_at', { ascending: false }),
+      );
+      return rows.filter((r) => (r.user_id === other && r.event.host_id === me) || (r.user_id === me && r.event.host_id === other));
+    },
+  });
+}
+
+/** The Host approves or declines from a Direct message thread or the inbox. */
+export function useRespondToRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { requestId: number; eventId: string; approve: boolean }) =>
+      unwrap(await supabase.rpc('respond_to_request', { p_request: v.requestId, p_approve: v.approve })),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['requests'] });
+      qc.invalidateQueries({ queryKey: ['event', v.eventId] });
+      qc.invalidateQueries({ queryKey: ['inbox'] });
+      qc.invalidateQueries({ queryKey: ['my-events'] });
+    },
+  });
+}
+
 export function useInbox(userId: string | null) {
   const qc = useQueryClient();
 
@@ -1011,6 +1085,7 @@ export function useNotificationsLive(userId: string | null) {
         // Whatever the notice is about has probably changed too.
         qc.invalidateQueries({ queryKey: ['event'] });
         qc.invalidateQueries({ queryKey: ['my-events'] });
+        qc.invalidateQueries({ queryKey: ['requests'] });
       })
       .subscribe();
     return () => {
