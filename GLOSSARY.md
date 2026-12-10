@@ -16,13 +16,21 @@ _Avoid_: Trail, path, itinerary
 The broad trekking area an Event is in, such as Everest or Langtang. It comes from the Route when there is one.
 _Avoid_: Area, zone, location
 
-**Trailhead**:
+**Starting point**:
 Where an Event's walking starts, such as Lukla. It comes from the Route when there is one.
-_Avoid_: Starting point, start location
+_Avoid_: Trailhead (too technical for someone starting out), start location
 
 **Meeting point**:
 Where and when an Event's group first gathers, such as a guesthouse in Thamel at 6:00 on day one. Only the group sees it, and changing it is not a Big change.
 _Avoid_: Pickup, rendezvous, start location
+
+**Poster**:
+The picture that stands for an Event on Explore and on its page: a photo with the Event's name, region and dates set on it.
+_Avoid_: Cover, thumbnail, banner
+
+**Poster style**:
+How an Event's Poster is laid out, chosen by the Host: the photo with the name over it, the photo on its own, a colour block above the photo, the photo washed in the region's colour, or the photo in a paper frame. Changing it is not a Big change.
+_Avoid_: Theme, filter, template
 
 **Host**:
 The person who posted an Event and approves who joins it. The Host is also a member of the group.

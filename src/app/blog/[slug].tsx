@@ -61,7 +61,7 @@ export default function ArticlePage() {
                 <T v="h3">{route.name} at a glance</T>
                 <T tone="text2">
                   {regionOf(route.region).name} · {route.days === 1 ? '1 day' : `about ${route.days} days`} · highest point{' '}
-                  {route.max_altitude_m.toLocaleString('en-US')} m · {DIFFICULTY[route.difficulty].label.toLowerCase()} · trailhead {route.start_point}
+                  {route.max_altitude_m.toLocaleString('en-US')} m · {DIFFICULTY[route.difficulty].label.toLowerCase()} · starts at {route.start_point}
                 </T>
                 {route.stops.length ? (
                   <T v="small" tone="text2">

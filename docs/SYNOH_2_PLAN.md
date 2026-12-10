@@ -13,7 +13,7 @@ Share link fix, Notifications page, heart animation, card hover lag, feed plus b
   - Host page scroll is glitchy on laptop (the poster sticks at the top)
   - Host page on phone: the trek name goes at the top, not in a cramped space
   - Explore: filters and sort need a scroll hint; sort can't scroll sideways on phones
-- Host form, Where: Region chips hide once a Route is picked ("Everest region · from the route"); shown only with no Route. Rename "Starting point" to **Trailhead**. Add an optional **Meeting point** (place and time), seen only by the group; changing it notifies the group but is not a Big change
+- Host form, Where: Region chips hide once a Route is picked ("Everest region · from the route"); shown only with no Route. Keep **Starting point** (briefly renamed Trailhead, then reverted on 2026-12-10 as too technical). Add an optional **Meeting point** (place and time), seen only by the group; changing it notifies the group but is not a Big change
 - Rename the group = the Host edits the Event's title at any time; not a Big change; no separate chat name
 - **Follow**: one-way, no approval. A Following filter on the Feed, a notification when someone you follow hosts a new Event, follower and following counts on profiles. Direct messages stay open to all. Anyone with a profile can be followed; a Guide only if linked to an account. A block removes any Follow between the two people. Follow lists are visible to signed-in people. The "new Event" notification goes only to followers who could ask to join (not men for a Women-only Event, nobody when the Event is full)
 - Forgot password: an emailed reset link that opens a "set a new password" page
@@ -48,7 +48,7 @@ Apple Health / Fitbit, automatic message translation, voice messages, logo, Stra
 
 One branch and **one PR** for the whole batch, with a section for each slice, built in this order:
 
-1. Host form: the `covers` bucket, scrolling, the trek name on phones, Trailhead, Meeting point, Region hidden when a Route is picked
+1. Host form: the `covers` bucket, scrolling, the trek name on phones, Starting point, Meeting point, Region hidden when a Route is picked
 2. Explore scroll hints and sort scrolling on phones
 3. Forgot password
 4. Follow, plus the Everyone / Following tabs on the Feed

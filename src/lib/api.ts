@@ -794,7 +794,7 @@ export function useSendDirectMessage(me: string | null, other: string) {
   });
 }
 
-const REQUEST_EVENT = 'id, title, host_id, start_date, end_date, status, region, cover_seed, cover_url';
+const REQUEST_EVENT = 'id, title, host_id, start_date, end_date, status, region, cover_seed, cover_url, poster_style';
 
 /**
  * What waits on the signed-in person in the inbox's Requests section: Join Requests
@@ -1164,7 +1164,11 @@ export async function uploadImage(bucket: 'covers' | 'avatars', userId: string, 
   const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
   const path = `${userId}/${Date.now()}.${ext}`;
   const { error } = await supabase.storage.from(bucket).upload(path, bytes, { contentType: mime });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (/maximum allowed size|too large|413/i.test(error.message)) throw new Error('That photo is too big. Try a smaller one or a screenshot of it.');
+    if (/mime type/i.test(error.message)) throw new Error('That kind of file is not supported. Use a JPEG or PNG photo.');
+    throw new Error(error.message);
+  }
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 

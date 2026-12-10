@@ -6,13 +6,14 @@ import { Calendar } from '@/components/Calendar';
 import { Image } from 'expo-image';
 
 import { LIBRARY } from '@/components/Cover';
-import { Poster } from '@/components/Poster';
+import { HintScroll } from '@/components/HintScroll';
+import { POSTER_STYLES, Poster, posterStyleOf } from '@/components/Poster';
 import { Button, Card, Chip, Divider, ErrorNote, Input, Segmented, Stepper, T } from '@/components/ui';
 import { uploadImage, useMyPrivate } from '@/lib/api';
 import { DIFFICULTY, GUIDE_CHOICE, MIN_LEVEL, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { addDays, durationLabel, rangeLabel } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
-import type { Difficulty, Event, Experience, MeetingPoint, NewEvent, Region } from '@/lib/types';
+import type { Difficulty, Event, Experience, MeetingPoint, NewEvent, PosterStyle, Region } from '@/lib/types';
 import { font, space, useTheme, useWide, web } from '@/theme';
 
 type GuideChoice = keyof typeof GUIDE_CHOICE;
@@ -80,6 +81,8 @@ export function EventForm({
   const initialArt = initial?.cover_url?.startsWith('art:') ? initial.cover_url.slice(4) : null;
   const [coverUrl, setCoverUrl] = useState<string | null>(initial?.cover_url && !initialArt ? initial.cover_url : null);
   const [pick, setPick] = useState<string | null>(initialArt);
+  // New treks start as a plain photo poster; an older trek keeps the layout it already had.
+  const [posterStyle, setPosterStyle] = useState<PosterStyle>(() => (initial ? posterStyleOf(initial) : 'photo'));
   const [routeKey, setRouteKey] = useState<string | null>(initial?.route_key ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -99,10 +102,10 @@ export function EventForm({
 
   async function addPhoto() {
     setError(null);
-    const img = await pickSquareImage();
-    if (!img) return;
-    setUploading(true);
     try {
+      const img = await pickSquareImage();
+      if (!img) return;
+      setUploading(true);
       setCoverUrl(await uploadImage('covers', userId, img.uri, img.mime));
     } catch (e) {
       setError(`Could not upload the photo. ${(e as Error).message}`);
@@ -135,6 +138,7 @@ export function EventForm({
     description: description.trim(),
     cover_url: shownUrl,
     cover_seed: seed,
+    poster_style: posterStyle,
     route_key: routeKey,
   };
 
@@ -144,7 +148,7 @@ export function EventForm({
       setCalendarOpen(true);
       return setError('Pick the dates.');
     }
-    if (startPoint.trim().length < 2) return setError('Add the trailhead, where the walking starts.');
+    if (startPoint.trim().length < 2) return setError('Add the starting point, where the walking starts.');
     if (!meetPlace.trim() && meetTime.trim()) return setError('Add where the group meets, or clear the meeting time.');
     if (meetPlace.trim() && meetPlace.trim().length < 2) return setError('Add where the group meets.');
     if (!editing && guide !== 'none' && capacity < 3) return setError('With a guide, the group needs at least 3 places: you, the guide and one more.');
@@ -161,8 +165,35 @@ export function EventForm({
   const cover = (
     <View style={{ gap: space[4] }}>
       <Poster
-        event={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl, women_only: canWomenOnly && womenOnly }}
+        event={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl, poster_style: posterStyle, women_only: canWomenOnly && womenOnly }}
       />
+      <View style={{ gap: space[2] }}>
+        <T v="label">Poster style</T>
+        <HintScroll gap={10}>
+          {POSTER_STYLES.map((ps) => {
+            const on = posterStyle === ps.key;
+            return (
+              <Pressable
+                key={ps.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Poster style: ${ps.label}`}
+                accessibilityState={{ selected: on }}
+                onPress={() => setPosterStyle(ps.key)}
+                style={{ width: 84, gap: 6, alignItems: 'center' }}>
+                <View style={{ width: 84, borderRadius: 8, borderWidth: 2.5, borderColor: on ? t.text : 'transparent', padding: 2 }}>
+                  <Poster
+                    layout={ps.key}
+                    event={{ title: title || 'Your trek', region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl }}
+                  />
+                </View>
+                <T v="micro" tone={on ? 'text' : 'text2'} numberOfLines={1}>
+                  {ps.label}
+                </T>
+              </Pressable>
+            );
+          })}
+        </HintScroll>
+      </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
         <T v="label">Pick the picture</T>
         <Button
@@ -202,7 +233,7 @@ export function EventForm({
       <TextInput
         autoComplete="off"
         accessibilityLabel="Trek name"
-        placeholder="Trek name"
+        placeholder="Name your trek"
         placeholderTextColor={t.text3}
         value={title}
         onChangeText={setTitle}
@@ -304,10 +335,10 @@ export function EventForm({
           </View>
         )}
         <View style={{ gap: 6 }}>
-          <T v="label">Trailhead</T>
+          <T v="label">Starting point</T>
           <Input
             autoComplete="off"
-            accessibilityLabel="Trailhead, where the walking starts"
+            accessibilityLabel="Starting point, where the walking starts"
             placeholder="Where the walking starts, for example Lukla"
             value={startPoint}
             onChangeText={setStartPoint}

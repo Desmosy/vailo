@@ -21,13 +21,28 @@ export async function pickSquareImage() {
   if (res.canceled || !res.assets[0]) return null;
   const a = res.assets[0];
 
-  const side = Math.min(a.width, a.height);
+  // Shrink first, then crop: a browser draws each step on a canvas, and phone
+  // browsers (iOS Safari above all) refuse canvases as big as a full-size photo.
   const ctx = ImageManipulator.manipulate(a.uri);
-  if (side > 0 && a.width !== a.height) {
-    ctx.crop({ originX: Math.round((a.width - side) / 2), originY: Math.round((a.height - side) / 2), width: side, height: side });
+  let w = a.width;
+  let h = a.height;
+  const short = Math.min(w, h);
+  if (short > MAX_SIDE) {
+    const k = MAX_SIDE / short;
+    w = Math.round(w * k);
+    h = Math.round(h * k);
+    ctx.resize({ width: w, height: h });
   }
-  if (side > MAX_SIDE) ctx.resize({ width: MAX_SIDE, height: MAX_SIDE });
-  const image = await ctx.renderAsync();
-  const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
-  return { uri: saved.uri, mime: 'image/jpeg' };
+  const side = Math.min(w, h);
+  if (side > 0 && w !== h) {
+    ctx.crop({ originX: Math.floor((w - side) / 2), originY: Math.floor((h - side) / 2), width: side, height: side });
+  }
+  try {
+    const image = await ctx.renderAsync();
+    const saved = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.8 });
+    return { uri: saved.uri, mime: 'image/jpeg' };
+  } catch {
+    // Could not shrink it here: send the original, and let the upload say if it is too big.
+    return { uri: a.uri, mime: a.mimeType ?? 'image/jpeg' };
+  }
 }

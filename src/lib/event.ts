@@ -117,6 +117,7 @@ const EDITABLE = [
   'budget_usd',
   'description',
   'cover_url',
+  'poster_style',
   'min_level',
   'women_only',
   'female_guide_only',

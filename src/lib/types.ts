@@ -164,6 +164,8 @@ export type Event = {
   description: string;
   cover_url: string | null;
   cover_seed: number;
+  /** How the Poster is laid out. Null: picked by cover_seed, as before styles existed. */
+  poster_style: PosterStyle | null;
   route_key: string | null;
   status: 'open' | 'cancelled';
   created_at: string;
@@ -188,6 +190,9 @@ export type MeetingPoint = {
   time_note: string | null;
 };
 
+/** How a Poster is laid out; see Poster style in the glossary. */
+export type PosterStyle = 'photo' | 'plain' | 'block' | 'wash' | 'framed';
+
 export type NewEvent = Pick<
   Event,
   | 'title'
@@ -207,6 +212,7 @@ export type NewEvent = Pick<
   | 'description'
   | 'cover_url'
   | 'cover_seed'
+  | 'poster_style'
   | 'route_key'
 >;
 
@@ -274,7 +280,7 @@ export type Notification = {
 
 /** A Join Request with the Event it is for, as the inbox and a Direct message thread show it. */
 export type RequestWithEvent = Omit<JoinRequest, 'expires_at'> & {
-  event: Pick<Event, 'id' | 'title' | 'host_id' | 'start_date' | 'end_date' | 'status' | 'region' | 'cover_seed' | 'cover_url'>;
+  event: Pick<Event, 'id' | 'title' | 'host_id' | 'start_date' | 'end_date' | 'status' | 'region' | 'cover_seed' | 'cover_url' | 'poster_style'>;
 };
 
 /** A Member Invite waiting on the signed-in person. */
@@ -300,6 +306,7 @@ export type EventEdit = Partial<
     | 'budget_usd'
     | 'description'
     | 'cover_url'
+    | 'poster_style'
     | 'min_level'
     | 'women_only'
     | 'female_guide_only'
