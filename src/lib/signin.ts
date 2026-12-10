@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
@@ -34,4 +35,13 @@ export async function signInWithGoogle() {
     options: { redirectTo: `${window.location.origin}${lastPage}` },
   });
   if (error) throw error;
+}
+
+/**
+ * Emails a link to /reset-password. Supabase says nothing about whether the address has an
+ * account, so neither do we. The link only works on the device that asked (PKCE).
+ */
+export function sendPasswordReset(email: string) {
+  const redirectTo = Platform.OS === 'web' ? `${window.location.origin}/reset-password` : Linking.createURL('/reset-password');
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo });
 }

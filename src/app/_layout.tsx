@@ -31,7 +31,7 @@ function NotificationsLive() {
 }
 
 /** Pages a person can read before their profile is set up. Everything else sends them to /welcome. */
-const OPEN = ['/welcome', '/terms', '/privacy'];
+const OPEN = ['/welcome', '/terms', '/privacy', '/reset-password'];
 
 /** Signed in but no profile yet: finish that first, on its own page. */
 function Gate() {

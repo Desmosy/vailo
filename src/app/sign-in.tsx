@@ -7,10 +7,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ErrorNote, Input, Loading, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { SIGN_IN, signInWithGoogle } from '@/lib/signin';
+import { SIGN_IN, sendPasswordReset, signInWithGoogle } from '@/lib/signin';
 import { supabase } from '@/lib/supabase';
 import { radius, sans, shadow, space, useTheme, web } from '@/theme';
-import { ContactLink } from '@/components/ContactLink';
 import { Enter, Tap } from '@/components/Motion';
 
 /** Warm ink at part strength, laid over the page behind the dialog. */
@@ -180,11 +179,74 @@ type StepProps = { /** Show the heading (off when Google sits above it). */ head
 function PasswordStep({ head }: StepProps) {
   const t = useTheme();
   const [creating, setCreating] = useState(false);
+  // Forgot password: the same email box, and a reset link instead of a password.
+  const [forgot, setForgot] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const address = email.trim().toLowerCase();
+
+  async function sendReset() {
+    if (!/^\S+@\S+\.\S+$/.test(address)) return setError('Enter a valid email address.');
+    setBusy(true);
+    setError(null);
+    const { error } = await sendPasswordReset(address);
+    setBusy(false);
+    if (error) return setError(/rate limit|security purposes/i.test(error.message) ? 'We just sent one. Wait a minute, then try again.' : error.message);
+    setResetSent(true);
+  }
+
+  if (forgot) {
+    return (
+      <View style={{ gap: space[5] }}>
+        <Head title={resetSent ? 'check your email' : 'forgot your password?'}>
+          {resetSent ? (
+            <>
+              If <T v="strong">{address}</T> has an account, we sent it a link to choose a new password. Open it on this device.
+            </>
+          ) : (
+            'We email you a link to choose a new one.'
+          )}
+        </Head>
+        {resetSent ? null : (
+          <View style={{ gap: space[3] }}>
+            <Input
+              autoFocus
+              accessibilityLabel="Email"
+              placeholder="you@email.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              value={email}
+              onChangeText={setEmail}
+              onSubmitEditing={sendReset}
+              returnKeyType="send"
+              style={styles.big}
+            />
+            <ErrorNote message={error} />
+            <Button label="Send reset link" size="lg" onPress={sendReset} loading={busy} full />
+          </View>
+        )}
+        <View style={styles.links}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              setForgot(false);
+              setResetSent(false);
+              setError(null);
+            }}>
+            <T v="label" style={{ color: t.accent }}>
+              Back to sign in
+            </T>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   async function submit() {
     if (!/^\S+@\S+\.\S+$/.test(address)) return setError('Enter a valid email address.');
@@ -254,9 +316,19 @@ function PasswordStep({ head }: StepProps) {
       {creating ? (
         <Agree />
       ) : (
-        <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
-          Forgot your password? <ContactLink subject="Forgot my Synoh password" tone="text2">Write to us</ContactLink>
-        </T>
+        <View style={[styles.links, { marginTop: -space[2] }]}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              setForgot(true);
+              setError(null);
+            }}>
+            <T v="small" tone="text2" style={{ textDecorationLine: 'underline' }}>
+              Forgot your password?
+            </T>
+          </Pressable>
+        </View>
       )}
     </View>
   );
