@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist",
+  "framework": null,
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/t/:id", "destination": "/t/[id]" },
+    { "source": "/u/:id", "destination": "/u/[id]" },
+    { "source": "/edit/:id", "destination": "/edit/[id]" },
+    { "source": "/chat/:kind/:id", "destination": "/chat/[kind]/[id]" },
+    { "source": "/status/:token", "destination": "/status/[token]" }
+  ]
+}

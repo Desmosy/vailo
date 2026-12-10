@@ -1,7 +1,7 @@
 import 'leaflet/dist/leaflet.css';
 
 import { Link } from 'expo-router';
-import L from 'leaflet';
+import type * as Leaflet from 'leaflet';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -16,6 +16,11 @@ import type { EventMapProps } from './EventMap';
 import { X } from './Icon';
 import { Enter, Tap } from './Motion';
 import { T } from './ui';
+
+// Leaflet touches `window` as soon as it loads, and the static web build renders pages in
+// Node (ADR 0003). The map is only drawn in effects, so load Leaflet in the browser alone.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const L: typeof Leaflet = typeof window === 'undefined' ? (undefined as never) : require('leaflet');
 
 export const hasMap: boolean = true;
 
@@ -33,7 +38,7 @@ const EDGE: [[number, number], [number, number]] = [
 ];
 
 /** One pin on the map: a starting point, or a few that sit too close together to draw apart. */
-type Spot = { groups: PlaceGroup[]; events: Event[]; quiet: boolean; x: number; y: number; pin?: L.Marker };
+type Spot = { groups: PlaceGroup[]; events: Event[]; quiet: boolean; x: number; y: number; pin?: Leaflet.Marker };
 
 const label = (s: Spot) => (s.events.length === 1 ? shortDate(s.events[0].start_date) : `${s.events.length} treks`);
 
@@ -42,7 +47,7 @@ const label = (s: Spot) => (s.events.length === 1 ? shortDate(s.events[0].start_
  * Treks that match the search and treks that do not are never mixed, so a bold pin always
  * means "all of these match".
  */
-function cluster(m: L.Map, groups: PlaceGroup[], matching: PlaceGroup[]): Spot[] {
+function cluster(m: Leaflet.Map, groups: PlaceGroup[], matching: PlaceGroup[]): Spot[] {
   const spots: Spot[] = [];
   const ordered = [...groups].sort((a, b) => Number(matching.includes(b)) - Number(matching.includes(a)));
   for (const g of ordered) {
@@ -74,7 +79,7 @@ export function EventMap({ events, matchIds, activeId, style }: EventMapProps) {
   const t = useTheme();
   const wide = useWide();
   const box = useRef<ComponentRef<typeof View>>(null);
-  const map = useRef<L.Map | null>(null);
+  const map = useRef<Leaflet.Map | null>(null);
   const drawn = useRef<Spot[]>([]);
   // What the map's own event handlers need to see, kept current by the effects below.
   const now = useRef<Now>({ groups: [], matching: [], picked: null, activeId: null });
@@ -188,7 +193,7 @@ export function EventMap({ events, matchIds, activeId, style }: EventMapProps) {
 type Now = { groups: PlaceGroup[]; matching: PlaceGroup[]; picked: string | null; activeId: string | null };
 
 /** Puts the pins on the map for the zoom it is at. */
-function draw(m: L.Map, now: Now, drawn: { current: Spot[] }, moved: { current: boolean }, setPicked: (next: string | null | ((was: string | null) => string | null)) => void) {
+function draw(m: Leaflet.Map, now: Now, drawn: { current: Spot[] }, moved: { current: boolean }, setPicked: (next: string | null | ((was: string | null) => string | null)) => void) {
   drawn.current.forEach((s) => s.pin?.remove());
   drawn.current = cluster(m, now.groups, now.matching);
   for (const s of drawn.current) {
@@ -216,7 +221,7 @@ function paint(now: Now, drawn: Spot[]) {
 }
 
 /** Close enough to read place names around the pins, never so close that one pin fills the map. */
-function fit(m: L.Map, pts: [number, number][]) {
+function fit(m: Leaflet.Map, pts: [number, number][]) {
   if (pts.length) m.fitBounds(L.latLngBounds(pts), { padding: [56, 56], maxZoom: 9, animate: false });
 }
 

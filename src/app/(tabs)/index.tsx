@@ -1,3 +1,4 @@
+import type { Metadata } from 'expo-router/server';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -12,6 +13,7 @@ import { Page } from '@/components/Page';
 import { setHoverId, useHoverId } from '@/lib/signals';
 import { Heading, Shelf } from '@/components/Shelf';
 import { SearchPill, TopBar } from '@/components/TopBar';
+import { HintScroll } from '@/components/HintScroll';
 import { EventCard } from '@/components/EventCard';
 import { EventGrid } from '@/components/EventGrid';
 import { EventMap, hasMap } from '@/components/EventMap';
@@ -48,6 +50,13 @@ const CARD = 196;
 /** The map beside the results. It alone follows the card under the pointer. */
 function HoverMap(props: Omit<ComponentProps<typeof EventMap>, 'activeId'>) {
   return <EventMap {...props} activeId={useHoverId()} />;
+}
+
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Synoh: find people to hike and trek with',
+    description: 'Find people to hike and trek with. Join a group that is already going, or post your own dates and let others join you.',
+  };
 }
 
 export default function Explore() {
@@ -134,12 +143,13 @@ export default function Explore() {
 
         {/* One line on desktop: if space runs out the tags scroll sideways and the dropdowns stay put. */}
         <View style={[styles.filterRow, { marginTop: results ? 0 : space[4], flexWrap: wide ? 'nowrap' : 'wrap' }]}>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1, minWidth: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+          <HintScroll style={wide ? { flexGrow: 0, flexShrink: 1 } : { width: '100%' }}>
             {TAGS.map((k) => (
               <Tab key={k.id} label={k.label} on={tag === k.id} onPress={() => setTag(k.id)} icon={<k.icon size={17} color={tag === k.id ? t.onPrimary : t.text} />} />
             ))}
-          </ScrollView>
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ gap: 6, alignItems: 'center' }}>
+          </HintScroll>
+          {/* On a phone this row takes the full width so it can scroll; on desktop it stays put beside the tags. */}
+          <HintScroll style={wide ? { flexGrow: 0, flexShrink: 0 } : { width: '100%' }}>
             {hasMap && !(wide && filtering) ? (
               <Tab
                 label={mapOpen && !wide ? 'List' : 'Map'}
@@ -157,7 +167,7 @@ export default function Explore() {
             <Menu label="Difficulty" options={LEVELS} value={f.level} onChange={(level) => setFilters({ level })}>
               {(open) => <FilterPill icon={<Gauge size={16} />} label={LEVELS.find((w) => w.value === f.level)!.label} active={f.level !== 'any'} open={open} />}
             </Menu>
-          </ScrollView>
+          </HintScroll>
         </View>
 
         <View style={{ marginTop: space[5] }}>

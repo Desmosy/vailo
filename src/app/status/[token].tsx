@@ -52,7 +52,7 @@ export default function StatusPage() {
               <Card style={{ padding: space[5] }}>
                 <T v="strong">No check-ins yet</T>
                 <T v="small" tone="text2">
-                  Check-ins start the day before the trek.
+                  Check-ins start on the first day of the trek.
                 </T>
               </Card>
             ) : (

@@ -57,6 +57,8 @@ export function Footer() {
             links={[
               { label: 'How it works', href: '/about' },
               { label: 'Host a trek', href: '/create' },
+              { label: 'Find a guide', href: '/guides' },
+              { label: 'Trek articles', href: '/blog' },
               { label: 'Staying safe', href: '/safety' },
               { label: 'Photo credits', href: '/credits' },
               { label: 'Terms of use', href: '/terms' },

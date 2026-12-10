@@ -18,15 +18,15 @@ export function AvatarEditor({ profile, size = 88 }: { profile: Profile; size?: 
   const badge = Math.round(size * 0.3);
 
   async function change() {
-    const img = await pickSquareImage();
-    if (!img) return;
-    setBusy(true);
     setError(null);
     try {
+      const img = await pickSquareImage();
+      if (!img) return;
+      setBusy(true);
       const url = await uploadImage('avatars', profile.id, img.uri, img.mime);
       await update.mutateAsync({ avatar_url: url });
-    } catch {
-      setError('That photo did not upload. Try again.');
+    } catch (e) {
+      setError((e as Error).message || 'That photo did not upload. Try again.');
     } finally {
       setBusy(false);
     }

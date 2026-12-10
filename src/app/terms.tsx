@@ -1,8 +1,16 @@
+import type { Metadata } from 'expo-router/server';
 import { Block, Prose } from '@/components/Prose';
 import { ContactLink } from '@/components/ContactLink';
 import { T } from '@/components/ui';
 
 // A plain-language draft. It has not been reviewed by a lawyer; see HANDOFF.md.
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Terms of use · Synoh',
+    description: 'The rules for using Synoh.',
+  };
+}
+
 export default function Terms() {
   return (
     <Prose title="Terms of use" intro="These are the rules for using Synoh. They are short on purpose. By making an account you agree to them.">

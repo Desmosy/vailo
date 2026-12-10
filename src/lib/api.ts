@@ -11,6 +11,10 @@ import type {
   GuideOffer,
   InboxRow,
   Message,
+  DirectoryGuide,
+  InviteWithEvent,
+  MeetingPoint,
+  RequestWithEvent,
   NewEvent,
   Notification,
   Profile,
@@ -95,7 +99,13 @@ export function useHostedEvents(userId: string) {
     queryKey: ['hosted', userId],
     queryFn: async () =>
       unwrap<Event[]>(
-        await supabase.from('events').select(EVENT_SELECT).eq('host_id', userId).order('start_date', { ascending: false }),
+        await supabase
+          .from('events')
+          .select(EVENT_SELECT)
+          .eq('host_id', userId)
+          // Cancelled within 24 hours of posting: not shown on the profile.
+          .eq('cancelled_in_grace', false)
+          .order('start_date', { ascending: false }),
       ),
   });
 }
@@ -112,11 +122,37 @@ function useInvalidateEvent(id?: string) {
   };
 }
 
+/** The Meeting point, for the Host, members going and the Guide. Null for everyone else, or when none is set. */
+export function useMeetingPoint(eventId: string, inGroup: boolean) {
+  return useQuery({
+    queryKey: ['meeting-point', eventId],
+    enabled: inGroup,
+    queryFn: async () =>
+      unwrap<MeetingPoint | null>(
+        await supabase.from('event_meeting_points').select('place, time_note').eq('event_id', eventId).maybeSingle(),
+      ),
+  });
+}
+
+/** The Host sets, changes or clears (empty place) the Meeting point. The group is told; it is not a Big change. */
+export async function saveMeetingPoint(eventId: string, meeting: MeetingPoint | null) {
+  unwrap(
+    await supabase.rpc('set_meeting_point', {
+      p_event: eventId,
+      p_place: meeting?.place ?? '',
+      p_time: meeting?.time_note ?? null,
+    }),
+  );
+}
+
 export function useCreateEvent() {
   const invalidate = useInvalidateEvent();
   return useMutation({
-    mutationFn: async (input: NewEvent & { host_id: string }) =>
-      unwrap<{ id: string }>(await supabase.from('events').insert(input).select('id').single()),
+    mutationFn: async ({ meeting, ...input }: NewEvent & { host_id: string; meeting: MeetingPoint | null }) => {
+      const row = unwrap<{ id: string }>(await supabase.from('events').insert(input).select('id').single());
+      if (meeting) await saveMeetingPoint(row.id, meeting);
+      return row;
+    },
     onSuccess: invalidate,
   });
 }
@@ -144,11 +180,18 @@ export type EditResult = { kind: 'big' | 'small' | 'none'; changes: string[] };
 
 /** The host changes the trek. A big change asks everyone in the group to reconfirm. */
 export function useEditEvent(id: string) {
+  const qc = useQueryClient();
   const invalidate = useInvalidateEvent(id);
   return useMutation({
-    mutationFn: async (changes: EventEdit) =>
-      unwrap<EditResult>(await supabase.rpc('edit_event', { p_event: id, p_changes: changes })),
-    onSuccess: invalidate,
+    mutationFn: async ({ changes, meeting }: { changes: EventEdit | null; meeting?: MeetingPoint | null }) => {
+      const result = changes ? unwrap<EditResult>(await supabase.rpc('edit_event', { p_event: id, p_changes: changes })) : null;
+      if (meeting !== undefined) await saveMeetingPoint(id, meeting);
+      return result;
+    },
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['meeting-point', id] });
+    },
   });
 }
 
@@ -171,7 +214,7 @@ export function useRemoveMember(id: string) {
   });
 }
 
-/** Treks a host has cancelled. Shown on their profile. */
+/** Treks a host has cancelled, outside the Cancellation grace. Shown on their profile. */
 export function useHostCancellations(userId: string) {
   return useQuery({
     queryKey: ['cancellations', userId],
@@ -180,7 +223,9 @@ export function useHostCancellations(userId: string) {
         .from('events')
         .select('id', { count: 'exact', head: true })
         .eq('host_id', userId)
-        .eq('status', 'cancelled');
+        .eq('status', 'cancelled')
+        // Cancelled within 24 hours of posting: Cancellation grace, not counted.
+        .eq('cancelled_in_grace', false);
       if (error) throw new Error(error.message);
       return count ?? 0;
     },
@@ -348,6 +393,34 @@ export function useGuideAssignments(guideId: string | null) {
         .map((r) => r.event)
         .filter((e): e is Event => !!e && e.status === 'open' && e.end_date >= today())
         .sort((a, b) => a.start_date.localeCompare(b.start_date));
+    },
+  });
+}
+
+/** The public Guide directory: opted in, with an account and a checked licence. */
+export function useGuideDirectory() {
+  return useQuery({
+    queryKey: ['guides', 'directory'],
+    queryFn: async () => unwrap<DirectoryGuide[]>(await supabase.rpc('guide_directory')),
+  });
+}
+
+/** A Guide changes their own directory listing. */
+export function useSetGuideListing() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: Pick<Guide, 'listed' | 'regions' | 'languages' | 'about'>) =>
+      unwrap(
+        await supabase.rpc('set_guide_listing', {
+          p_listed: v.listed,
+          p_regions: v.regions,
+          p_languages: v.languages,
+          p_about: v.about,
+        }),
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-guide'] });
+      qc.invalidateQueries({ queryKey: ['guides', 'directory'] });
     },
   });
 }
@@ -729,6 +802,78 @@ export function useSendDirectMessage(me: string | null, other: string) {
   });
 }
 
+const REQUEST_EVENT = 'id, title, host_id, start_date, end_date, status, region, cover_seed, cover_url, poster_style, poster_color, poster_text_color';
+
+/**
+ * What waits on the signed-in person in the inbox's Requests section: Join Requests
+ * on the Events they host, and Member Invites sent to them. Upcoming, open Events only.
+ */
+export function useWaitingRequests(userId: string | null) {
+  return useQuery({
+    queryKey: ['requests', 'waiting', userId],
+    enabled: !!userId,
+    refetchInterval: 60000,
+    queryFn: async () => {
+      const [requests, invites] = await Promise.all([
+        supabase
+          .from('join_requests')
+          .select(`id, user_id, status, note, created_at, profile:profiles(*), event:events!inner(${REQUEST_EVENT})`)
+          .eq('event.host_id', userId!)
+          .eq('event.status', 'open')
+          .gte('event.start_date', today())
+          .in('status', ['pending', 'waitlisted'])
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('member_invites')
+          .select(`event_id, created_at, event:events!inner(${REQUEST_EVENT}, host:profiles!host_id(*))`)
+          .eq('user_id', userId!)
+          .eq('event.status', 'open')
+          .gte('event.start_date', today())
+          .order('created_at', { ascending: false }),
+      ]);
+      return { requests: unwrap<RequestWithEvent[]>(requests), invites: unwrap<InviteWithEvent[]>(invites) };
+    },
+  });
+}
+
+/**
+ * Join Requests between two people, either way round, on Events that haven't
+ * ended: shown at the top of their Direct message thread with the note.
+ */
+export function useRequestsBetween(me: string, other: string) {
+  return useQuery({
+    queryKey: ['requests', 'between', me, other],
+    queryFn: async () => {
+      const rows = unwrap<RequestWithEvent[]>(
+        await supabase
+          .from('join_requests')
+          .select(`id, user_id, status, note, created_at, profile:profiles(*), event:events!inner(${REQUEST_EVENT})`)
+          .in('user_id', [me, other])
+          .in('event.host_id', [me, other])
+          .gte('event.end_date', today())
+          .in('status', ['pending', 'waitlisted', 'approved', 'declined'])
+          .order('created_at', { ascending: false }),
+      );
+      return rows.filter((r) => (r.user_id === other && r.event.host_id === me) || (r.user_id === me && r.event.host_id === other));
+    },
+  });
+}
+
+/** The Host approves or declines from a Direct message thread or the inbox. */
+export function useRespondToRequest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { requestId: number; eventId: string; approve: boolean }) =>
+      unwrap(await supabase.rpc('respond_to_request', { p_request: v.requestId, p_approve: v.approve })),
+    onSuccess: (_d, v) => {
+      qc.invalidateQueries({ queryKey: ['requests'] });
+      qc.invalidateQueries({ queryKey: ['event', v.eventId] });
+      qc.invalidateQueries({ queryKey: ['inbox'] });
+      qc.invalidateQueries({ queryKey: ['my-events'] });
+    },
+  });
+}
+
 export function useInbox(userId: string | null) {
   const qc = useQueryClient();
 
@@ -977,6 +1122,7 @@ export function useNotificationsLive(userId: string | null) {
         // Whatever the notice is about has probably changed too.
         qc.invalidateQueries({ queryKey: ['event'] });
         qc.invalidateQueries({ queryKey: ['my-events'] });
+        qc.invalidateQueries({ queryKey: ['requests'] });
       })
       .subscribe();
     return () => {
@@ -1026,7 +1172,11 @@ export async function uploadImage(bucket: 'covers' | 'avatars', userId: string, 
   const ext = mime.includes('png') ? 'png' : mime.includes('webp') ? 'webp' : 'jpg';
   const path = `${userId}/${Date.now()}.${ext}`;
   const { error } = await supabase.storage.from(bucket).upload(path, bytes, { contentType: mime });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (/maximum allowed size|too large|413/i.test(error.message)) throw new Error('That photo is too big. Try a smaller one or a screenshot of it.');
+    if (/mime type/i.test(error.message)) throw new Error('That kind of file is not supported. Use a JPEG or PNG photo.');
+    throw new Error(error.message);
+  }
   return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
 }
 
@@ -1068,6 +1218,52 @@ export const FEED_PAGE = 10;
 
 type Cursor = { created_at: string; id: number };
 
+/** Everyone, or only the people you Follow. */
+export type FeedScope = 'everyone' | 'following';
+
+async function followeeIds(userId: string) {
+  return unwrap<{ followee_id: string }[]>(await supabase.from('follows').select('followee_id').eq('follower_id', userId)).map(
+    (r) => r.followee_id,
+  );
+}
+
+/** The ids of the people the signed-in person Follows. */
+export function useFollowing(userId: string | null) {
+  return useQuery({
+    queryKey: ['follows', 'of', userId],
+    enabled: !!userId,
+    queryFn: async () => new Set(await followeeIds(userId!)),
+  });
+}
+
+/** Follower and following counts. Signed-in people only. */
+export function useFollowCounts(profileId: string, signedIn: boolean) {
+  return useQuery({
+    queryKey: ['follows', 'counts', profileId],
+    enabled: signedIn,
+    queryFn: async () =>
+      unwrap<{ followers: number; following: number }[]>(await supabase.rpc('follow_counts', { p_user: profileId }))[0] ?? {
+        followers: 0,
+        following: 0,
+      },
+  });
+}
+
+/** Follow or unfollow. `following` is the state before the press. */
+export function useToggleFollow(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { other: string; following: boolean }) =>
+      v.following
+        ? unwrap(await supabase.from('follows').delete().eq('follower_id', userId!).eq('followee_id', v.other))
+        : unwrap(await supabase.from('follows').insert({ follower_id: userId!, followee_id: v.other })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['follows'] });
+      qc.invalidateQueries({ queryKey: ['feed', userId, 'following'] });
+    },
+  });
+}
+
 /** Uploaded photos live in a private bucket, so ask for links that expire in an hour. */
 async function withImages(rows: Post[]): Promise<Post[]> {
   const paths = rows.map((r) => r.image_url).filter((u) => !u.startsWith('art:'));
@@ -1088,9 +1284,9 @@ async function withImages(rows: Post[]): Promise<Post[]> {
  * so a post that arrives while someone scrolls never shifts or repeats a page.
  * Row level security already drops removed posts and anyone blocked either way.
  */
-export function useFeed(userId: string | null) {
+export function useFeed(userId: string | null, scope: FeedScope = 'everyone') {
   return useInfiniteQuery({
-    queryKey: ['feed', userId],
+    queryKey: ['feed', userId, scope],
     enabled: !!userId,
     initialPageParam: null as Cursor | null,
     queryFn: async ({ pageParam }) => {
@@ -1100,6 +1296,11 @@ export function useFeed(userId: string | null) {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(FEED_PAGE);
+      if (scope === 'following') {
+        const ids = await followeeIds(userId!);
+        if (!ids.length) return [];
+        q = q.in('user_id', ids);
+      }
       if (pageParam) {
         const at = `"${pageParam.created_at}"`;
         q = q.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${pageParam.id})`);
@@ -1290,6 +1491,8 @@ export function useToggleBlock(userId: string | null) {
         : unwrap(await supabase.from('blocks').insert({ blocker_id: userId!, blocked_id: v.other })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['blocks'] });
+      // A block removes any Follow between the two people.
+      qc.invalidateQueries({ queryKey: ['follows'] });
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['event-photos'] });
     },

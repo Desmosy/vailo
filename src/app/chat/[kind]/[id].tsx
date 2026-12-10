@@ -14,7 +14,11 @@ import {
   useSendDirectMessage,
   useSendEventMessage,
   useEvent,
-  useEventMessages, useBlocked } from '@/lib/api';
+  useEventMessages,
+  useBlocked,
+  useRequestsBetween,
+} from '@/lib/api';
+import { RequestCard } from '@/components/RequestCard';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
 import { eventState } from '@/lib/event';
@@ -115,6 +119,7 @@ function DirectChat({ me, other }: { me: string; other: string }) {
   const send = useSendDirectMessage(me, other);
   const blocks = useBlocked(me);
   const iBlocked = !!blocks.data?.has(other);
+  const requests = useRequestsBetween(me, other);
 
   if (person.isLoading) return <Loading />;
 
@@ -153,6 +158,16 @@ function DirectChat({ me, other }: { me: string; other: string }) {
           </View>
         </Pressable>
       </Link>
+      {requests.data?.length ? (
+        // Join Requests between the two, with the note, before the messages.
+        <View style={{ paddingHorizontal: space[4], paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: t.border, alignItems: 'center' }}>
+          <View style={{ width: '100%', maxWidth: 560, gap: space[2] }}>
+            {requests.data.slice(0, 2).map((r) => (
+              <RequestCard key={r.id} request={r} me={me} />
+            ))}
+          </View>
+        </View>
+      ) : null}
       <Chat
         me={me}
         showNames={false}

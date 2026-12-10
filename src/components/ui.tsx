@@ -45,7 +45,8 @@ export function T({
 type ButtonProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  /** danger: red text on a pale red. destructive: white on solid red, for leaving or signing out. */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive';
   size?: 'lg' | 'md' | 'sm';
   icon?: ReactNode;
   loading?: boolean;
@@ -69,7 +70,7 @@ export function Button({
   const t = useTheme();
   const off = disabled || loading;
   const fg =
-    variant === 'primary' ? t.onPrimary : variant === 'danger' ? t.red : variant === 'ghost' ? t.text2 : t.text;
+    variant === 'primary' || variant === 'destructive' ? t.onPrimary : variant === 'danger' ? t.red : variant === 'ghost' ? t.text2 : t.text;
 
   return (
     <Tap
@@ -90,6 +91,10 @@ export function Button({
                 ? hovered
                   ? t.pill
                   : 'transparent'
+                : variant === 'destructive'
+                  ? hovered
+                    ? '#9C2C22'
+                    : t.red
                 : variant === 'danger'
                   ? t.redBg
                   : hovered

@@ -1,0 +1,174 @@
+import type { Metadata } from 'expo-router/server';
+import { Link, router } from 'expo-router';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+
+import { Page } from '@/components/Page';
+import { TopBar } from '@/components/TopBar';
+import { Avatar, Badge, Button, Card, Chip, Empty, ErrorNote, Loading, T } from '@/components/ui';
+import { useGuideDirectory, useHostedEvents, useInviteGuide } from '@/lib/api';
+import { useAuth, useRequireAuth } from '@/lib/auth';
+import { REGIONS, region as regionOf } from '@/lib/catalog';
+import { compactRange, today } from '@/lib/format';
+import type { DirectoryGuide, Event, Region } from '@/lib/types';
+import { space, useWide } from '@/theme';
+
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Licensed trekking guides · Synoh',
+    description: 'Licensed trekking guides in Nepal, with the regions they know, the languages they speak, and reviews from the groups they have walked with.',
+  };
+}
+
+/** The public Guide directory: opted in, with an account and a licence our team has checked. */
+export default function Guides() {
+  const wide = useWide();
+  const guides = useGuideDirectory();
+  const [region, setRegion] = useState<Region | 'all'>('all');
+  const all = guides.data ?? [];
+  const shown = region === 'all' ? all : all.filter((g) => g.regions.includes(region));
+
+  return (
+    <View style={{ flex: 1 }}>
+      <TopBar back title="Guides" />
+      <Page maxWidth={900}>
+        <View style={{ gap: space[6], paddingTop: wide ? space[8] : space[2] }}>
+          <View style={{ gap: space[3] }}>
+            <T v="h1" accessibilityRole="header">
+              Licensed guides
+            </T>
+            <T v="lead" tone="text2">
+              Guides who chose to be listed. Our team has checked each one&apos;s trekking licence. That is all a check means: talk to them
+              and read their reviews before you trek together.
+            </T>
+          </View>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+            <Chip label="All regions" selected={region === 'all'} onPress={() => setRegion('all')} />
+            {REGIONS.map((r) => (
+              <Chip key={r.id} label={r.short} selected={region === r.id} onPress={() => setRegion(r.id)} />
+            ))}
+          </View>
+          {guides.isLoading ? (
+            <Loading />
+          ) : guides.error ? (
+            <ErrorNote message={`Could not load guides. ${guides.error.message}`} />
+          ) : shown.length === 0 ? (
+            <Empty
+              title={all.length ? 'No guides listed here yet' : 'No guides listed yet'}
+              body="Are you a licensed guide? Add your licence from your profile, and once it is checked you can list yourself here."
+            />
+          ) : (
+            <View style={{ gap: space[4] }}>
+              {shown.map((g) => (
+                <GuideEntry key={g.id} guide={g} />
+              ))}
+            </View>
+          )}
+        </View>
+      </Page>
+    </View>
+  );
+}
+
+function GuideEntry({ guide }: { guide: DirectoryGuide }) {
+  const { userId } = useAuth();
+  const requireAuth = useRequireAuth();
+  const [offering, setOffering] = useState(false);
+  const first = guide.name.split(' ')[0];
+  const isMe = userId === guide.profile_id;
+
+  return (
+    <Card style={{ padding: space[5], gap: space[3] }}>
+      <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'center' }}>
+        <Link href={`/u/${guide.profile_id}`} asChild>
+          <Pressable accessibilityRole="link" accessibilityLabel={`${guide.name}'s profile`}>
+            <Avatar person={{ id: guide.profile_id, name: guide.name, avatar_url: guide.avatar_url }} size={64} />
+          </Pressable>
+        </Link>
+        <View style={{ flex: 1, gap: 4 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+            <T v="h3">{guide.name}</T>
+            <Badge label="Licence checked" tone="green" />
+          </View>
+          <T v="small" tone="text2">
+            {[
+              guide.regions.length ? guide.regions.map((r) => regionOf(r).short).join(', ') : null,
+              guide.languages.length ? guide.languages.join(', ') : null,
+            ]
+              .filter(Boolean)
+              .join(' · ') || 'Nepal'}
+          </T>
+          <T v="small" tone="text3">
+            {guide.completed === 1 ? '1 trek completed' : `${guide.completed} treks completed`}
+            {guide.reviews ? ` · ${guide.would_again} of ${guide.reviews} would trek with ${first} again` : ' · no reviews yet'}
+          </T>
+        </View>
+      </View>
+      {guide.about ? <T>{guide.about}</T> : null}
+      {isMe ? null : offering ? (
+        <OfferPlace guide={guide} onClose={() => setOffering(false)} />
+      ) : (
+        <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+          <Button label="Offer a place on my trek" size="sm" onPress={() => requireAuth(() => setOffering(true))} />
+          <Button label="Message" size="sm" variant="secondary" onPress={() => requireAuth(() => router.push(`/chat/dm/${guide.profile_id}`))} />
+        </View>
+      )}
+    </Card>
+  );
+}
+
+/** Pick one of your upcoming treks with an open guide place, and send this Guide a Guide Offer for it. */
+function OfferPlace({ guide, onClose }: { guide: DirectoryGuide; onClose: () => void }) {
+  const { userId } = useAuth();
+  const hosted = useHostedEvents(userId ?? '');
+  const open = (hosted.data ?? []).filter(
+    (e) =>
+      e.status === 'open' &&
+      e.start_date > today() &&
+      e.guide_slot === 'open' &&
+      !e.guide_assignment &&
+      (!e.female_guide_only || guide.gender === 'woman'),
+  );
+
+  if (hosted.isLoading) return <Loading />;
+  return (
+    <View style={{ gap: space[2] }}>
+      {open.length === 0 ? (
+        <T tone="text2">None of your upcoming treks has a free guide place. Host a trek and keep a place for a guide, then come back.</T>
+      ) : (
+        <>
+          <T v="label">Which trek?</T>
+          {open.map((e) => (
+            <OfferLine key={e.id} event={e} guide={guide} />
+          ))}
+        </>
+      )}
+      <Button label="Close" size="sm" variant="ghost" onPress={onClose} style={{ alignSelf: 'flex-start' }} />
+    </View>
+  );
+}
+
+function OfferLine({ event, guide }: { event: Event; guide: DirectoryGuide }) {
+  const invite = useInviteGuide(event.id);
+  return (
+    <View style={{ gap: 4 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+        <T style={{ flex: 1 }} numberOfLines={1}>
+          {event.title} · {compactRange(event.start_date, event.end_date)}
+        </T>
+        {invite.isSuccess ? (
+          <Badge label="Offer sent" tone="green" />
+        ) : (
+          <Button
+            label="Send offer"
+            size="sm"
+            variant="secondary"
+            loading={invite.isPending}
+            onPress={() => invite.mutate({ licence: guide.licence_number, name: guide.name, phone: '', rate: null })}
+          />
+        )}
+      </View>
+      <ErrorNote message={invite.error?.message} />
+    </View>
+  );
+}

@@ -1,8 +1,16 @@
+import type { Metadata } from 'expo-router/server';
 import { Block, Prose } from '@/components/Prose';
 import { ContactLink } from '@/components/ContactLink';
 import { T } from '@/components/ui';
 
 // A plain-language draft. It has not been reviewed by a lawyer; see HANDOFF.md.
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Privacy · Synoh',
+    description: 'What Synoh collects, who sees it, and how to have it deleted.',
+  };
+}
+
 export default function Privacy() {
   return (
     <Prose title="Privacy" intro="What Synoh knows about you, who can see it, and how to have it removed.">

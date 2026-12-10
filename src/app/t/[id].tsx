@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Check, Link2, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
+import { CalendarDays, Check, Link2, Map as MapIcon, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -15,6 +15,7 @@ import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
 import { SafetySection } from '@/components/SafetySection';
 import { ShareButton, ShareSheet } from '@/components/ShareSheet';
+import { Sheet } from '@/components/Sheet';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -38,6 +39,7 @@ import {
   useWithdrawRequest,
   useEvent,
   useEvents,
+  useMeetingPoint,
   useEventLive,
   useEventMessages,
 } from '@/lib/api';
@@ -255,6 +257,7 @@ function Ticket({ event }: { event: Event }) {
   const leave = useLeaveEvent(event.id);
   const withdraw = useWithdrawRequest(event.id);
   const reconfirm = useReconfirm(event.id);
+  const meeting = useMeetingPoint(event.id, s.isHost || s.isGoing || s.isGuide);
   const [note, setNote] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const spots = spotsLabel(s.spotsLeft);
@@ -482,6 +485,15 @@ function Ticket({ event }: { event: Event }) {
         <Line icon={<MapPin size={20} color={t.text} />} title={`Starts at ${event.start_point}`}>
           {regionOf(event.region).name}, Nepal
         </Line>
+        {meeting.data ? (
+          <Line icon={<MapIcon size={20} color={t.text} />} title={`Meet at ${meeting.data.place}`}>
+            {meeting.data.time_note ? `${meeting.data.time_note}. ` : ''}Only the group sees this.
+          </Line>
+        ) : s.isHost && !s.isPast ? (
+          <Line icon={<MapIcon size={20} color={t.text3} />} title="No meeting point yet">
+            Add one with Edit when you know where the group gathers.
+          </Line>
+        ) : null}
         <Line icon={<Users size={20} color={t.text} />} title={confirmedLabel(event, s.going)}>
           {event.capacity == null
             ? 'No limit on group size'
@@ -938,6 +950,9 @@ function Questions({ event }: { event: Event }) {
   const send = useSendEventMessage(event.id, 'public', userId);
   const [text, setText] = useState('');
   const [reporting, setReporting] = useState<number | null>(null);
+  // The host answers; everyone else asks. The host only gets a box once someone has asked.
+  const isHost = !!userId && userId === event.host_id;
+  const asked = (messages.data ?? []).some((m) => m.user_id !== event.host_id);
 
   function submit() {
     const body = text.trim();
@@ -947,7 +962,9 @@ function Questions({ event }: { event: Event }) {
 
   return (
     <View>
-      <SectionTitle sub="Anyone can ask. Answers are visible to everyone.">Questions</SectionTitle>
+      <SectionTitle sub={isHost ? 'People ask before they join. Your answers are visible to everyone.' : 'Anyone can ask. Answers are visible to everyone.'}>
+        Questions
+      </SectionTitle>
       <View style={{ gap: space[5] }}>
         {(messages.data ?? []).map((m) =>
           m.profile ? (
@@ -979,19 +996,23 @@ function Questions({ event }: { event: Event }) {
             </View>
           ) : null,
         )}
-        {messages.data?.length === 0 ? <T tone="text2">Nobody has asked anything yet.</T> : null}
-        <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-          <Input
-            accessibilityLabel="Ask a question"
-            placeholder="Ask the host a question"
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={submit}
-            maxLength={2000}
-            style={{ flex: 1, borderRadius: 24, paddingHorizontal: 20 }}
-          />
-          <Button label="Ask" variant="secondary" onPress={submit} loading={send.isPending} disabled={!text.trim()} />
-        </View>
+        {messages.data?.length === 0 ? (
+          <T tone="text2">{isHost ? 'Nobody has asked anything yet. Questions show up here for you to answer.' : 'Nobody has asked anything yet.'}</T>
+        ) : null}
+        {!isHost || asked ? (
+          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+            <Input
+              accessibilityLabel={isHost ? 'Answer the questions' : 'Ask a question'}
+              placeholder={isHost ? 'Write an answer' : 'Ask the host a question'}
+              value={text}
+              onChangeText={setText}
+              onSubmitEditing={submit}
+              maxLength={2000}
+              style={{ flex: 1, borderRadius: 24, paddingHorizontal: 20 }}
+            />
+            <Button label={isHost ? 'Answer' : 'Ask'} variant="secondary" onPress={submit} loading={send.isPending} disabled={!text.trim()} />
+          </View>
+        ) : null}
         <ErrorNote message={send.error?.message} />
       </View>
     </View>
@@ -1009,22 +1030,48 @@ function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
     daysBetween(today(), event.start_date) <= 7 && event.memberships.some((m) => m.status === 'going' && m.user_id !== event.host_id);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Cancellation grace: within 24 hours of posting, cancelling costs nothing. Read once, when the page opens.
+  const [inGrace] = useState(() => Date.now() - new Date(event.created_at).getTime() < 24 * 60 * 60 * 1000);
 
   if (isHost) {
     if (event.status === 'cancelled') return null;
-    return mode === 'confirmCancel' ? (
-      <View style={{ gap: space[2] }}>
-        <T tone="text2">
-          Cancel this trek? Everyone in the group and anyone waiting for an answer is told. Cancelled treks show on your profile.
-          {lateCancel ? ' People have joined and it starts within 7 days, so cancelling now is a strike.' : ''}
-        </T>
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <Button label="Yes, cancel it" size="sm" variant="danger" onPress={() => cancel.mutate()} loading={cancel.isPending} />
-          <Button label="Keep it" size="sm" variant="secondary" onPress={() => setMode('idle')} />
-        </View>
-      </View>
-    ) : (
-      <TextLink label="Cancel this trek" onPress={() => setMode('confirmCancel')} />
+    const others = event.memberships.filter((m) => m.status === 'going' && m.user_id !== event.host_id).length;
+    return (
+      <>
+        <Button label="Cancel this trek" variant="destructive" size="lg" full onPress={() => setMode('confirmCancel')} />
+        <Sheet
+          visible={mode === 'confirmCancel'}
+          onClose={() => setMode('idle')}
+          title="Cancel this trek?"
+          body="This can't be undone. The trek closes and can't be joined again.">
+          <View style={{ gap: space[3] }}>
+            <View style={{ gap: space[2] }}>
+              <T tone="text2">
+                {others > 0
+                  ? `${others === 1 ? 'The 1 person' : `All ${others} people`} in the group and anyone waiting for an answer will be told straight away.`
+                  : 'Anyone waiting for an answer will be told straight away.'}
+              </T>
+              <T tone={inGrace ? 'text2' : 'red'}>
+                {inGrace
+                  ? 'You posted it less than 24 hours ago, so this is not shown on your profile and is not a strike.'
+                  : lateCancel
+                    ? 'People have joined and it starts within 7 days, so cancelling now is a strike. It also shows on your profile.'
+                    : 'Cancelled treks show on your profile.'}
+              </T>
+            </View>
+            <ErrorNote message={cancel.error?.message} />
+            <Button
+              label="Yes, cancel the trek"
+              variant="destructive"
+              size="lg"
+              full
+              loading={cancel.isPending}
+              onPress={() => cancel.mutate(undefined, { onSuccess: () => setMode('idle') })}
+            />
+            <Button label="Keep it" variant="ghost" size="lg" full onPress={() => setMode('idle')} />
+          </View>
+        </Sheet>
+      </>
     );
   }
 

@@ -9,7 +9,7 @@ import { Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
-import { Avatar, Button, Card, Empty, ErrorNote, Input, Loading, T, VerifiedTick } from '@/components/ui';
+import { Avatar, Button, Card, Empty, ErrorNote, Input, Loading, Segmented, T, VerifiedTick } from '@/components/ui';
 import { ReportBox } from '@/components/ReportBox';
 import {
   useAddComment,
@@ -17,6 +17,7 @@ import {
   useDeletePost,
   useEvents,
   useFeed,
+  type FeedScope,
   useHidePost,
   useTaggableEvents,
   useToggleBlock,
@@ -34,7 +35,8 @@ import { haptic } from '@/lib/haptics';
 
 export default function Feed() {
   const { userId, profile, ready } = useAuth();
-  const feed = useFeed(userId);
+  const [scope, setScope] = useState<FeedScope>('everyone');
+  const feed = useFeed(userId, scope);
   const wide = useWide();
   const signedIn = ready && !!userId && !!profile;
   const posts = feed.data?.pages.flat() ?? [];
@@ -77,12 +79,27 @@ export default function Feed() {
       ) : (
         <>
           <Composer photo={photo} setPhoto={setPhoto} choose={choose} pickError={pickError} />
+          <Segmented
+            value={scope}
+            onChange={setScope}
+            options={[
+              { value: 'everyone', label: 'Everyone' },
+              { value: 'following', label: 'Following' },
+            ]}
+          />
           {feed.isLoading ? (
             <Loading />
           ) : feed.error && !feed.data ? (
             <ErrorNote message={`Could not load the feed. ${feed.error.message}`} />
           ) : posts.length === 0 ? (
-            <Empty title="Nothing here yet" body="Be the first to share a photo from a hike." />
+            scope === 'following' ? (
+              <Empty
+                title="Nobody you follow has posted"
+                body="Follow people from their profile to see their photos here, and to hear when they host a trek."
+              />
+            ) : (
+              <Empty title="Nothing here yet" body="Be the first to share a photo from a hike." />
+            )
           ) : (
             <>
               {posts.map((post) => (
