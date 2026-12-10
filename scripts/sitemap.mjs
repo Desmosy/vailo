@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const root = new URL('..', import.meta.url).pathname;
 const site = (process.env.EXPO_PUBLIC_SITE_URL || 'https://synoh.app').replace(/\/$/, '');
 
-const PAGES = ['/', '/blog', '/about', '/safety', '/terms', '/privacy'];
+const PAGES = ['/', '/blog', '/guides', '/about', '/safety', '/terms', '/privacy'];
 
 // Each Article file is plain data. Read its slug, status and date from the source
 // rather than importing TypeScript.

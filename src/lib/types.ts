@@ -66,6 +66,23 @@ export type Guide = {
   /** Set after 3 Strikes in a year: no badge and no new treks. */
   suspended_at: string | null;
   created_at: string;
+  /** In the Guide directory: the Guide opted in. Shown only with an account and a checked licence. */
+  listed: boolean;
+  regions: Region[];
+  languages: string[];
+  /** A few lines for the directory. */
+  about: string;
+};
+
+/** One entry in the public Guide directory. */
+export type DirectoryGuide = Pick<Guide, 'id' | 'name' | 'licence_number' | 'gender' | 'regions' | 'languages' | 'about'> & {
+  profile_id: string;
+  avatar_url: string | null;
+  /** Events marked completed with this Guide. */
+  completed: number;
+  /** Public Reviews, and how many would trek with them again. */
+  reviews: number;
+  would_again: number;
 };
 
 /** The guide on one event. At most one per event. */

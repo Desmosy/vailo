@@ -11,6 +11,7 @@ import type {
   GuideOffer,
   InboxRow,
   Message,
+  DirectoryGuide,
   InviteWithEvent,
   MeetingPoint,
   RequestWithEvent,
@@ -384,6 +385,34 @@ export function useGuideAssignments(guideId: string | null) {
         .map((r) => r.event)
         .filter((e): e is Event => !!e && e.status === 'open' && e.end_date >= today())
         .sort((a, b) => a.start_date.localeCompare(b.start_date));
+    },
+  });
+}
+
+/** The public Guide directory: opted in, with an account and a checked licence. */
+export function useGuideDirectory() {
+  return useQuery({
+    queryKey: ['guides', 'directory'],
+    queryFn: async () => unwrap<DirectoryGuide[]>(await supabase.rpc('guide_directory')),
+  });
+}
+
+/** A Guide changes their own directory listing. */
+export function useSetGuideListing() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: Pick<Guide, 'listed' | 'regions' | 'languages' | 'about'>) =>
+      unwrap(
+        await supabase.rpc('set_guide_listing', {
+          p_listed: v.listed,
+          p_regions: v.regions,
+          p_languages: v.languages,
+          p_about: v.about,
+        }),
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-guide'] });
+      qc.invalidateQueries({ queryKey: ['guides', 'directory'] });
     },
   });
 }
