@@ -296,8 +296,10 @@ export function EventForm({
         submitBehavior="blurAndSubmit"
         onContentSizeChange={(e) => setTitleHeight(e.nativeEvent.contentSize.height)}
         style={[
-          wide ? font.display : font.h1,
-          { color: t.text, padding: 0, height: Math.max(titleHeight, wide ? 58 : 43) },
+          // The same size on a phone as on a computer: it is the first thing a Host fills in,
+          // and "name your trek" still fits on one line of a small phone.
+          font.display,
+          { color: t.text, padding: 0, height: Math.max(titleHeight, wide ? 58 : 50) },
           web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' }),
         ]}
       />
