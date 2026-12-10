@@ -96,7 +96,6 @@ export function EventForm({
   const [routeKey, setRouteKey] = useState<string | null>(initial?.route_key ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [titleHeight, setTitleHeight] = useState(0);
   // A host who is a woman can keep or change women-only; an existing women-only trek keeps showing it.
   const canWomenOnly = isWoman || !!initial?.women_only;
 
@@ -306,8 +305,18 @@ export function EventForm({
   const route = ROUTES.find((r) => r.key === routeKey) ?? null;
 
   const nameStyle = { ...font.display, fontSize: nameSize, lineHeight: Math.round(nameSize * 1.16), letterSpacing: -nameSize * 0.02 };
+  // The field sits over a copy of its own text, and that copy sets the height. A web text area never
+  // reports getting shorter once it has a height, so growing from its content left empty lines
+  // behind after deleting. Empty, the copy is the visible placeholder: iPhone Safari draws a text
+  // area's own placeholder far smaller than its text.
   const nameInput = (
     <View>
+      <Text
+        aria-hidden
+        pointerEvents="none"
+        style={[nameStyle, { color: title ? 'transparent' : t.text3, minHeight: Math.round(nameSize * 1.16) }]}>
+        {title ? title + '\u200b' : 'Name your trek'}
+      </Text>
       <TextInput
         autoComplete="off"
         accessibilityLabel="Name your trek"
@@ -319,20 +328,14 @@ export function EventForm({
         multiline
         rows={1}
         submitBehavior="blurAndSubmit"
-        onContentSizeChange={(e) => setTitleHeight(e.nativeEvent.contentSize.height)}
         style={[
           // As big as fits: on a phone "name your trek" fills one line edge to edge.
           nameStyle,
-          { color: t.text, padding: 0, height: Math.max(titleHeight, Math.round(nameSize * 1.16) + 8) },
+          StyleSheet.absoluteFill,
+          { color: t.text, padding: 0, margin: 0 },
           web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' }),
         ]}
       />
-      {/* Our own placeholder: iPhone Safari draws a text area's placeholder far smaller than its text. */}
-      {!title ? (
-        <Text pointerEvents="none" numberOfLines={1} style={[nameStyle, { position: 'absolute', top: 0, left: 0, right: 0, color: t.text3 }]}>
-          Name your trek
-        </Text>
-      ) : null}
     </View>
   );
 
