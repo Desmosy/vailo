@@ -590,10 +590,11 @@ export function EventForm({
       <View style={{ width: 400, alignSelf: 'flex-start' }}>{cover}</View>
     </View>
   ) : (
-    // On a phone the trek name comes first, above the poster.
+    // On a phone the trek name comes first, above the poster. The poster stops at the desktop
+    // column's width: in a half-width window or on a tablet, full width made it a screen and a half tall.
     <View style={{ gap: space[5] }}>
       {nameInput}
-      {cover}
+      <View style={{ width: '100%', maxWidth: 400, alignSelf: 'center' }}>{cover}</View>
       {form}
     </View>
   );
