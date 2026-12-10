@@ -12,6 +12,18 @@ _Avoid_: Trip, hike, outing
 A well-known trekking path, such as Langtang Valley, with its stops, altitudes and permits. An Event may follow one.
 _Avoid_: Trail, path, itinerary
 
+**Region**:
+The broad trekking area an Event is in, such as Everest or Langtang. It comes from the Route when there is one.
+_Avoid_: Area, zone, location
+
+**Trailhead**:
+Where an Event's walking starts, such as Lukla. It comes from the Route when there is one.
+_Avoid_: Starting point, start location
+
+**Meeting point**:
+Where and when an Event's group first gathers, such as a guesthouse in Thamel at 6:00 on day one. Only the group sees it, and changing it is not a Big change.
+_Avoid_: Pickup, rendezvous, start location
+
 **Host**:
 The person who posted an Event and approves who joins it. The Host is also a member of the group.
 _Avoid_: Organiser, owner, creator
@@ -116,6 +128,10 @@ _Avoid_: Fitness level, skill, rank
 Said of a person whose ID Staff have checked by hand. Shown as a badge for Hosts to weigh when they answer a Join Request. Being Verified is not needed to join, host or take part in the Feed.
 _Avoid_: Approved, trusted, confirmed
 
+**Follow**:
+One person choosing to see another's Posts in their Following feed and hear when they host a new Event. One-way, with no approval needed.
+_Avoid_: Friend, connect, subscribe
+
 ## Safety
 
 **Emergency Contact**:
@@ -133,7 +149,7 @@ _Avoid_: Health profile, medical record
 ## Feed
 
 **Feed**:
-One shared stream of Posts, newest first, readable by anyone signed in.
+One shared stream of Posts, newest first, readable by anyone signed in. It can be narrowed to the people you Follow.
 _Avoid_: Timeline, wall, community
 
 **Post**:
@@ -161,3 +177,13 @@ _Avoid_: Booking, reservation
 **Porter Request**:
 A Host's ask for a number of Porters for an Event's dates. Staff find the Porters and confirm who is coming. The group pays the Porters directly.
 _Avoid_: Porter booking, hire
+
+**Custom route**:
+The Host's own list of stops for one Event that follows no Route. It belongs to that Event only and is never reused or checked by Staff. Planned alongside Route Packs, not launched.
+_Avoid_: User route, own route, itinerary
+
+## Articles
+
+**Article**:
+A public piece of writing by the Synoh team, written for people searching the web, such as a Route's days and permits or how to choose a trek. One about a Route lists its open Events.
+_Avoid_: Blog post, post (that is the Feed), guide (that is a person)
