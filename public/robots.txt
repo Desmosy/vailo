@@ -5,3 +5,5 @@ Disallow: /status/
 Disallow: /chat/
 Disallow: /inbox
 Disallow: /notifications
+
+Sitemap: https://synoh.app/sitemap.xml

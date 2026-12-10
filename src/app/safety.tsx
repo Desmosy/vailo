@@ -1,4 +1,12 @@
+import type { Metadata } from 'expo-router/server';
 import { Block, Prose } from '@/components/Prose';
+
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Safety on Synoh',
+    description: 'How Synoh helps groups stay safe: emergency contacts, check-ins, licensed guides and reconfirming before a trek.',
+  };
+}
 
 export default function Safety() {
   return (

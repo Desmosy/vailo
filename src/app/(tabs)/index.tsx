@@ -1,3 +1,4 @@
+import type { Metadata } from 'expo-router/server';
 import { Image as ExpoImage } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -49,6 +50,13 @@ const CARD = 196;
 /** The map beside the results. It alone follows the card under the pointer. */
 function HoverMap(props: Omit<ComponentProps<typeof EventMap>, 'activeId'>) {
   return <EventMap {...props} activeId={useHoverId()} />;
+}
+
+export function generateMetadata(): Metadata {
+  return {
+    title: 'Synoh: find people to hike and trek with',
+    description: 'Find people to hike and trek with. Join a group that is already going, or post your own dates and let others join you.',
+  };
 }
 
 export default function Explore() {

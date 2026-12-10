@@ -1,3 +1,4 @@
+import type { Metadata } from 'expo-router/server';
 import { router } from 'expo-router';
 import { View } from 'react-native';
 
@@ -5,6 +6,13 @@ import { Block, Prose } from '@/components/Prose';
 import { Button } from '@/components/ui';
 import { useRequireAuth } from '@/lib/auth';
 import { space } from '@/theme';
+
+export function generateMetadata(): Metadata {
+  return {
+    title: 'About Synoh',
+    description: 'What Synoh is, who it is for, and how joining a trek works.',
+  };
+}
 
 export default function About() {
   const requireAuth = useRequireAuth();
