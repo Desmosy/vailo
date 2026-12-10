@@ -1,4 +1,4 @@
-import { CalendarDays, ImagePlus, Minus, Plus } from '@/components/Icon';
+import { CalendarDays, Check, ImagePlus, Minus, Plus, Sparkles } from '@/components/Icon';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 
@@ -7,14 +7,15 @@ import { Image } from 'expo-image';
 
 import { LIBRARY } from '@/components/Cover';
 import { HintScroll } from '@/components/HintScroll';
-import { POSTER_STYLES, Poster, posterStyleOf } from '@/components/Poster';
+import { POSTER_COLOURS, POSTER_STYLES, POSTER_TEXT_COLOURS, Poster, hasPosterColour, posterStyleOf } from '@/components/Poster';
+import { Sheet } from '@/components/Sheet';
 import { Button, Card, Chip, Divider, ErrorNote, Input, Segmented, Stepper, T } from '@/components/ui';
 import { uploadImage, useMyPrivate } from '@/lib/api';
 import { DIFFICULTY, GUIDE_CHOICE, MIN_LEVEL, REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { addDays, durationLabel, rangeLabel } from '@/lib/format';
 import { pickSquareImage } from '@/lib/pick';
 import type { Difficulty, Event, Experience, MeetingPoint, NewEvent, PosterStyle, Region } from '@/lib/types';
-import { font, space, useTheme, useWide, web } from '@/theme';
+import { font, pstyle, radius, space, useTheme, useWide, web } from '@/theme';
 
 type GuideChoice = keyof typeof GUIDE_CHOICE;
 
@@ -83,6 +84,11 @@ export function EventForm({
   const [pick, setPick] = useState<string | null>(initialArt);
   // New treks start as a plain photo poster; an older trek keeps the layout it already had.
   const [posterStyle, setPosterStyle] = useState<PosterStyle>(() => (initial ? posterStyleOf(initial) : 'photo'));
+  // Null: the style's own colour.
+  const [posterColor, setPosterColor] = useState<string | null>(initial?.poster_color ?? null);
+  const [posterTextColor, setPosterTextColor] = useState<string | null>(initial?.poster_text_color ?? null);
+  const [posterOpen, setPosterOpen] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
   const [routeKey, setRouteKey] = useState<string | null>(initial?.route_key ?? null);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,14 +107,15 @@ export function EventForm({
   }
 
   async function addPhoto() {
-    setError(null);
+    setPhotoError(null);
     try {
       const img = await pickSquareImage();
       if (!img) return;
       setUploading(true);
       setCoverUrl(await uploadImage('covers', userId, img.uri, img.mime));
     } catch (e) {
-      setError(`Could not upload the photo. ${(e as Error).message}`);
+      // Shown in the poster sheet, where the button is.
+      setPhotoError(`Could not upload the photo. ${(e as Error).message}`);
     } finally {
       setUploading(false);
     }
@@ -139,6 +146,9 @@ export function EventForm({
     cover_url: shownUrl,
     cover_seed: seed,
     poster_style: posterStyle,
+    // A colour picked for one style means nothing in Photo, which has none.
+    poster_color: hasPosterColour(posterStyle) ? posterColor : null,
+    poster_text_color: posterTextColor,
     route_key: routeKey,
   };
 
@@ -162,68 +172,111 @@ export function EventForm({
   // The region's own pictures first, then everything else.
   const library = [...LIBRARY.filter((p) => p.region === region), ...LIBRARY.filter((p) => p.region !== region)];
 
+  const posterEvent = {
+    title,
+    region,
+    start_date: start,
+    end_date: end,
+    cover_seed: seed,
+    cover_url: shownUrl,
+    poster_style: posterStyle,
+    poster_color: posterColor,
+    poster_text_color: posterTextColor,
+    women_only: canWomenOnly && womenOnly,
+  };
+
+  // The poster, with a button on it that opens everything about how it looks.
   const cover = (
-    <View style={{ gap: space[4] }}>
-      <Poster
-        event={{ title, region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl, poster_style: posterStyle, women_only: canWomenOnly && womenOnly }}
-      />
-      <View style={{ gap: space[2] }}>
-        <T v="label">Poster style</T>
-        <HintScroll gap={10}>
-          {POSTER_STYLES.map((ps) => {
-            const on = posterStyle === ps.key;
-            return (
-              <Pressable
-                key={ps.key}
-                accessibilityRole="button"
-                accessibilityLabel={`Poster style: ${ps.label}`}
-                accessibilityState={{ selected: on }}
-                onPress={() => setPosterStyle(ps.key)}
-                style={{ width: 84, gap: 6, alignItems: 'center' }}>
-                <View style={{ width: 84, borderRadius: 8, borderWidth: 2.5, borderColor: on ? t.text : 'transparent', padding: 2 }}>
-                  <Poster
-                    layout={ps.key}
-                    event={{ title: title || 'Your trek', region, start_date: start, end_date: end, cover_seed: seed, cover_url: shownUrl }}
-                  />
-                </View>
-                <T v="micro" tone={on ? 'text' : 'text2'} numberOfLines={1}>
-                  {ps.label}
-                </T>
-              </Pressable>
-            );
-          })}
-        </HintScroll>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
-        <T v="label">Pick the picture</T>
-        <Button
-          label={coverUrl ? 'Remove my photo' : 'Upload a photo'}
-          size="sm"
-          variant="secondary"
-          icon={<ImagePlus size={15} color={t.text} />}
-          onPress={coverUrl ? () => setCoverUrl(null) : addPhoto}
-          loading={uploading}
-        />
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-        {library.slice(0, wide ? 12 : 8).map((p) => {
-          const on = !coverUrl && pick === p.key;
-          return (
-            <Pressable
-              key={p.key}
-              accessibilityRole="button"
-              accessibilityLabel={`Cover ${p.key}`}
-              accessibilityState={{ selected: on }}
-              onPress={() => {
-                setCoverUrl(null);
-                setPick(p.key);
-              }}
-              style={{ width: '23%', flexGrow: 1, borderRadius: 8, borderWidth: 2.5, borderColor: on ? t.text : 'transparent', padding: 2 }}>
-              <Image source={p.source} style={{ width: '100%', aspectRatio: 1, borderRadius: 5 }} contentFit="cover" />
-            </Pressable>
-          );
-        })}
-      </View>
+    <View>
+      <Poster event={posterEvent} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Edit the poster"
+        onPress={() => setPosterOpen(true)}
+        style={pstyle(({ hovered }) => [styles.editPoster, { backgroundColor: hovered ? '#FFFFFF' : 'rgba(255,252,245,0.92)' }])}>
+        <Sparkles size={15} color="#191613" />
+        <T v="label" style={{ color: '#191613' }}>
+          Edit poster
+        </T>
+      </Pressable>
+      <Sheet visible={posterOpen} onClose={() => setPosterOpen(false)} title="Edit the poster" maxWidth={640}>
+        <ScrollView style={{ flexShrink: 1 }} contentContainerStyle={{ gap: space[5] }} keyboardShouldPersistTaps="handled">
+          <View style={{ width: wide ? 220 : 170, alignSelf: 'center' }}>
+            <Poster event={posterEvent} />
+          </View>
+
+          <View style={{ gap: space[2] }}>
+            <T v="label">Style</T>
+            <HintScroll gap={10}>
+              {POSTER_STYLES.map((ps) => {
+                const on = posterStyle === ps.key;
+                return (
+                  <Pressable
+                    key={ps.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Poster style: ${ps.label}`}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => setPosterStyle(ps.key)}
+                    style={{ width: 84, gap: 6, alignItems: 'center' }}>
+                    <View style={{ width: 84, borderRadius: 8, borderWidth: 2.5, borderColor: on ? t.text : 'transparent', padding: 2 }}>
+                      <Poster layout={ps.key} event={{ ...posterEvent, title: title || 'Your trek' }} />
+                    </View>
+                    <T v="micro" tone={on ? 'text' : 'text2'} numberOfLines={1}>
+                      {ps.label}
+                    </T>
+                  </Pressable>
+                );
+              })}
+            </HintScroll>
+          </View>
+
+          <View style={{ gap: space[2] }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+              <T v="label">Picture</T>
+              <Button
+                label={coverUrl ? 'Remove my photo' : 'Upload a photo'}
+                size="sm"
+                variant="secondary"
+                icon={<ImagePlus size={15} color={t.text} />}
+                onPress={coverUrl ? () => setCoverUrl(null) : addPhoto}
+                loading={uploading}
+              />
+            </View>
+            <ErrorNote message={photoError} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+              {library.slice(0, 12).map((p) => {
+                const on = !coverUrl && pick === p.key;
+                return (
+                  <Pressable
+                    key={p.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Cover ${p.key}`}
+                    accessibilityState={{ selected: on }}
+                    onPress={() => {
+                      setCoverUrl(null);
+                      setPick(p.key);
+                    }}
+                    style={{ width: '23%', flexGrow: 1, borderRadius: 8, borderWidth: 2.5, borderColor: on ? t.text : 'transparent', padding: 2 }}>
+                    <Image source={p.source} style={{ width: '100%', aspectRatio: 1, borderRadius: 5 }} contentFit="cover" />
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {hasPosterColour(posterStyle) ? (
+            <Swatches
+              label={posterStyle === 'framed' ? 'Frame colour' : posterStyle === 'block' ? 'Block colour' : 'Wash colour'}
+              colours={POSTER_COLOURS}
+              value={posterColor}
+              onChange={setPosterColor}
+            />
+          ) : null}
+          <Swatches label="Text colour" colours={POSTER_TEXT_COLOURS} value={posterTextColor} onChange={setPosterTextColor} />
+
+          <Button label="Done" size="lg" full onPress={() => setPosterOpen(false)} />
+        </ScrollView>
+      </Sheet>
     </View>
   );
 
@@ -555,7 +608,58 @@ function ToggleLine({
 }
 
 
+/** A row of colour dots, with "Auto" first for the style's own colour. */
+function Swatches({ label, colours, value, onChange }: { label: string; colours: string[]; value: string | null; onChange: (c: string | null) => void }) {
+  const t = useTheme();
+  const dot = (c: string | null) => {
+    const on = value === c;
+    return (
+      <Pressable
+        key={c ?? 'auto'}
+        accessibilityRole="button"
+        accessibilityLabel={c ? `${label} ${c}` : `${label}: automatic`}
+        accessibilityState={{ selected: on }}
+        onPress={() => onChange(c)}
+        style={{ padding: 2, borderRadius: 20, borderWidth: 2, borderColor: on ? t.text : 'transparent' }}>
+        <View
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 15,
+            backgroundColor: c ?? t.card,
+            borderWidth: 1,
+            borderColor: t.borderStrong,
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}>
+          {c ? (on ? <Check size={14} color={c === '#FFFFFF' || c === '#F6F1E7' || c === '#F5B81E' ? '#191613' : '#FFFFFF'} /> : null) : <T v="micro">Auto</T>}
+        </View>
+      </Pressable>
+    );
+  };
+  return (
+    <View style={{ gap: space[2] }}>
+      <T v="label">{label}</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+        {dot(null)}
+        {colours.map(dot)}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  editPoster: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: radius.pill,
+  },
   line: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[4] },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[3] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: space[2] },

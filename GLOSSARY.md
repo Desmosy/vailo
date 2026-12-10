@@ -29,7 +29,7 @@ The picture that stands for an Event on Explore and on its page: a photo with th
 _Avoid_: Cover, thumbnail, banner
 
 **Poster style**:
-How an Event's Poster is laid out, chosen by the Host: the photo with the name over it, the photo on its own, a colour block above the photo, the photo washed in the region's colour, or the photo in a paper frame. Changing it is not a Big change.
+How an Event's Poster is laid out, chosen by the Host: the photo with the name over it, a colour block above the photo, the photo washed in a colour, or the photo in a frame. The Host can also pick the frame, block or wash colour and the text colour. Changing any of it is not a Big change.
 _Avoid_: Theme, filter, template
 
 **Host**:

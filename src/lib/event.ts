@@ -118,6 +118,8 @@ const EDITABLE = [
   'description',
   'cover_url',
   'poster_style',
+  'poster_color',
+  'poster_text_color',
   'min_level',
   'women_only',
   'female_guide_only',

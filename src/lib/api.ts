@@ -802,7 +802,7 @@ export function useSendDirectMessage(me: string | null, other: string) {
   });
 }
 
-const REQUEST_EVENT = 'id, title, host_id, start_date, end_date, status, region, cover_seed, cover_url, poster_style';
+const REQUEST_EVENT = 'id, title, host_id, start_date, end_date, status, region, cover_seed, cover_url, poster_style, poster_color, poster_text_color';
 
 /**
  * What waits on the signed-in person in the inbox's Requests section: Join Requests
