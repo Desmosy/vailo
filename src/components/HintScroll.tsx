@@ -6,8 +6,8 @@ import { ChevronLeft, ChevronRight } from '@/components/Icon';
 import { useTheme } from '@/theme';
 
 /**
- * A row that scrolls sideways and shows that it does: the edge with more
- * behind it fades out and carries a small arrow, which also scrolls the row.
+ * A row that scrolls sideways and shows that it does, quietly: the edge with
+ * more behind it fades out and carries a faint chevron, which also scrolls the row.
  */
 export function HintScroll({
   children,
@@ -43,8 +43,8 @@ export function HintScroll({
         accessibilityLabel={dir === 1 ? 'Scroll right' : 'Scroll left'}
         hitSlop={6}
         onPress={() => nudge(dir)}
-        style={[styles.arrow, { backgroundColor: t.bg, borderColor: t.border }, dir === 1 ? { right: 0 } : { left: 0 }]}>
-        {dir === 1 ? <ChevronRight size={14} color={t.text} /> : <ChevronLeft size={14} color={t.text} />}
+        style={[styles.arrow, dir === 1 ? { right: 0 } : { left: 0 }]}>
+        {dir === 1 ? <ChevronRight size={12} color={t.text3} /> : <ChevronLeft size={12} color={t.text3} />}
       </Pressable>
     </View>
   );
@@ -69,6 +69,6 @@ export function HintScroll({
 }
 
 const styles = StyleSheet.create({
-  edge: { position: 'absolute', top: 0, bottom: 0, width: 44, justifyContent: 'center' },
-  arrow: { position: 'absolute', width: 24, height: 24, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  edge: { position: 'absolute', top: 0, bottom: 0, width: 32, justifyContent: 'center' },
+  arrow: { position: 'absolute', width: 16, height: 24, alignItems: 'center', justifyContent: 'center', opacity: 0.8 },
 });

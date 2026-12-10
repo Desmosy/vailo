@@ -1,22 +1,24 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Platform, View } from 'react-native';
 
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, ErrorNote, Input, Loading, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { supabase } from '@/lib/supabase';
+import { passwordRecovery, supabase } from '@/lib/supabase';
 import { space } from '@/theme';
 
 /**
  * Where the "forgot your password" email lands. The link signs the person in
  * (on the web the Supabase client swaps the code in the address by itself;
- * in the app we do it here), then they choose a new password.
+ * in the app we do it here), then they choose a new password. Being signed in
+ * is not enough: the form only shows to someone who came through that link.
  */
 export default function ResetPassword() {
   const { code } = useLocalSearchParams<{ code?: string }>();
   const { userId, ready } = useAuth();
+  const recovering = useSyncExternalStore(passwordRecovery.subscribe, passwordRecovery.active, () => false);
   const [exchanging, setExchanging] = useState(Platform.OS !== 'web' && !!code);
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -39,6 +41,7 @@ export default function ResetPassword() {
     if (error) {
       return setError(/different from the old/i.test(error.message) ? 'Choose a password you have not used here before.' : error.message);
     }
+    passwordRecovery.end();
     setDone(true);
   }
 
@@ -58,7 +61,7 @@ export default function ResetPassword() {
                 </T>
                 <Button label="Go to Synoh" size="lg" onPress={() => router.replace('/')} full />
               </>
-            ) : !userId ? (
+            ) : !userId || !recovering ? (
               <>
                 <T v="h2">This link did not work</T>
                 <T v="body" tone="text2">

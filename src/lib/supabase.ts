@@ -39,3 +39,31 @@ if (Platform.OS !== 'web') {
     else supabase.auth.stopAutoRefresh();
   });
 }
+
+/**
+ * Set when the person arrived through a "forgot your password" email link, and
+ * only then: the reset page lets nobody else change a password. The event can
+ * fire while the client starts, before any page mounts, so it is caught here.
+ */
+let recovering = false;
+const recoveryListeners = new Set<() => void>();
+supabase.auth.onAuthStateChange((event) => {
+  if (event === 'PASSWORD_RECOVERY') recovering = true;
+  else if (event === 'SIGNED_OUT') recovering = false;
+  else return;
+  recoveryListeners.forEach((fn) => fn());
+});
+
+export const passwordRecovery = {
+  active: () => recovering,
+  end: () => {
+    recovering = false;
+    recoveryListeners.forEach((fn) => fn());
+  },
+  subscribe: (fn: () => void) => {
+    recoveryListeners.add(fn);
+    return () => {
+      recoveryListeners.delete(fn);
+    };
+  },
+};
