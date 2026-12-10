@@ -239,7 +239,8 @@ export type NotificationKind =
   | 'sanction_lifted'
   | 'medical_released'
   | 'id_reviewed'
-  | 'invited';
+  | 'invited'
+  | 'followed_hosts';
 
 /** An in-app notification. Push, email and SMS come later. */
 export type Notification = {

@@ -20,6 +20,7 @@ const KINDS: Record<string, { label: string; group: Group; tone: Tone; todo?: st
   request_new: { label: 'Join request', group: 'requests', tone: 'amber', todo: 'Open the trek to answer' },
   place_free: { label: 'Place free', group: 'requests', tone: 'amber', todo: 'Open the trek to fill it' },
   member_left: { label: 'Someone left', group: 'requests', tone: 'neutral' },
+  followed_hosts: { label: 'Someone you follow', group: 'place', tone: 'blue', todo: 'Open the trek to ask to join' },
   invited: { label: 'Invite', group: 'place', tone: 'blue', todo: 'Open the trek to join' },
   reconfirm: { label: 'Reconfirm', group: 'place', tone: 'amber', todo: 'Open the trek to answer' },
   request_approved: { label: 'You are in', group: 'place', tone: 'green' },

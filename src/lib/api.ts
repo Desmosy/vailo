@@ -1102,6 +1102,52 @@ export const FEED_PAGE = 10;
 
 type Cursor = { created_at: string; id: number };
 
+/** Everyone, or only the people you Follow. */
+export type FeedScope = 'everyone' | 'following';
+
+async function followeeIds(userId: string) {
+  return unwrap<{ followee_id: string }[]>(await supabase.from('follows').select('followee_id').eq('follower_id', userId)).map(
+    (r) => r.followee_id,
+  );
+}
+
+/** The ids of the people the signed-in person Follows. */
+export function useFollowing(userId: string | null) {
+  return useQuery({
+    queryKey: ['follows', 'of', userId],
+    enabled: !!userId,
+    queryFn: async () => new Set(await followeeIds(userId!)),
+  });
+}
+
+/** Follower and following counts. Signed-in people only. */
+export function useFollowCounts(profileId: string, signedIn: boolean) {
+  return useQuery({
+    queryKey: ['follows', 'counts', profileId],
+    enabled: signedIn,
+    queryFn: async () =>
+      unwrap<{ followers: number; following: number }[]>(await supabase.rpc('follow_counts', { p_user: profileId }))[0] ?? {
+        followers: 0,
+        following: 0,
+      },
+  });
+}
+
+/** Follow or unfollow. `following` is the state before the press. */
+export function useToggleFollow(userId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { other: string; following: boolean }) =>
+      v.following
+        ? unwrap(await supabase.from('follows').delete().eq('follower_id', userId!).eq('followee_id', v.other))
+        : unwrap(await supabase.from('follows').insert({ follower_id: userId!, followee_id: v.other })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['follows'] });
+      qc.invalidateQueries({ queryKey: ['feed', userId, 'following'] });
+    },
+  });
+}
+
 /** Uploaded photos live in a private bucket, so ask for links that expire in an hour. */
 async function withImages(rows: Post[]): Promise<Post[]> {
   const paths = rows.map((r) => r.image_url).filter((u) => !u.startsWith('art:'));
@@ -1122,9 +1168,9 @@ async function withImages(rows: Post[]): Promise<Post[]> {
  * so a post that arrives while someone scrolls never shifts or repeats a page.
  * Row level security already drops removed posts and anyone blocked either way.
  */
-export function useFeed(userId: string | null) {
+export function useFeed(userId: string | null, scope: FeedScope = 'everyone') {
   return useInfiniteQuery({
-    queryKey: ['feed', userId],
+    queryKey: ['feed', userId, scope],
     enabled: !!userId,
     initialPageParam: null as Cursor | null,
     queryFn: async ({ pageParam }) => {
@@ -1134,6 +1180,11 @@ export function useFeed(userId: string | null) {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(FEED_PAGE);
+      if (scope === 'following') {
+        const ids = await followeeIds(userId!);
+        if (!ids.length) return [];
+        q = q.in('user_id', ids);
+      }
       if (pageParam) {
         const at = `"${pageParam.created_at}"`;
         q = q.or(`created_at.lt.${at},and(created_at.eq.${at},id.lt.${pageParam.id})`);
@@ -1324,6 +1375,8 @@ export function useToggleBlock(userId: string | null) {
         : unwrap(await supabase.from('blocks').insert({ blocker_id: userId!, blocked_id: v.other })),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['blocks'] });
+      // A block removes any Follow between the two people.
+      qc.invalidateQueries({ queryKey: ['follows'] });
       qc.invalidateQueries({ queryKey: ['feed'] });
       qc.invalidateQueries({ queryKey: ['event-photos'] });
     },
