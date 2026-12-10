@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ImagePlus, Minus, Plus, Sparkles } from '@/components/Icon';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { Calendar } from '@/components/Calendar';
 import { Image } from 'expo-image';
@@ -56,6 +56,10 @@ export function EventForm({
 }) {
   const t = useTheme();
   const wide = useWide();
+  const { width: screenWidth } = useWindowDimensions();
+  // "name your trek" in the heading face is about 8.6 times its font size wide; on a phone the
+  // field spans the screen less the page's 16 px sides. Capped so a big phone doesn't shout.
+  const nameSize = wide ? 48 : Math.max(34, Math.min(46, Math.floor((screenWidth - 32) / 8.9)));
   const editing = !!initial;
   const mine = useMyPrivate(userId);
   const isWoman = mine.data?.gender === 'woman';
@@ -315,10 +319,9 @@ export function EventForm({
         submitBehavior="blurAndSubmit"
         onContentSizeChange={(e) => setTitleHeight(e.nativeEvent.contentSize.height)}
         style={[
-          // The same size on a phone as on a computer: it is the first thing a Host fills in,
-          // and "name your trek" still fits on one line of a small phone.
-          font.display,
-          { color: t.text, padding: 0, height: Math.max(titleHeight, wide ? 58 : 50) },
+          // As big as fits: on a phone "name your trek" fills one line edge to edge.
+          { ...font.display, fontSize: nameSize, lineHeight: Math.round(nameSize * 1.16), letterSpacing: -nameSize * 0.02 },
+          { color: t.text, padding: 0, height: Math.max(titleHeight, Math.round(nameSize * 1.16) + 8) },
           web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' }),
         ]}
       />
