@@ -63,8 +63,12 @@ export const hasPosterColour = (s: PosterStyle) => s !== 'photo';
 /** The colours a poster is drawn in: the Host's picks, else the style's defaults. */
 export function posterColours(e: PosterEvent, kind: PosterStyle) {
   const ink = posterInk(e.region);
-  const bg = e.poster_color ?? (kind === 'framed' ? PAPER : ink.bg);
-  const fg = e.poster_text_color ?? (kind === 'photo' ? '#FFFFFF' : kind === 'framed' ? INK_DARK : ink.fg);
+  let bg = e.poster_color ?? (kind === 'framed' ? PAPER : ink.bg);
+  let fg = e.poster_text_color ?? (kind === 'photo' ? '#FFFFFF' : kind === 'framed' ? INK_DARK : ink.fg);
+  // Auto text never lands on its own colour: black on a black frame becomes white, and so on.
+  if (!e.poster_text_color && kind !== 'photo' && fg.toUpperCase() === bg.toUpperCase()) fg = fg === INK_DARK ? '#FFFFFF' : INK_DARK;
+  // Likewise an Auto poster colour under text picked in the same colour.
+  if (e.poster_text_color && !e.poster_color && kind !== 'photo' && fg.toUpperCase() === bg.toUpperCase()) bg = fg === INK_DARK ? PAPER : INK_DARK;
   return { bg, fg };
 }
 

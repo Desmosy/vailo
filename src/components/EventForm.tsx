@@ -7,7 +7,7 @@ import { Image } from 'expo-image';
 
 import { LIBRARY } from '@/components/Cover';
 import { HintScroll } from '@/components/HintScroll';
-import { POSTER_COLOURS, POSTER_STYLES, POSTER_TEXT_COLOURS, Poster, hasPosterColour, posterStyleOf } from '@/components/Poster';
+import { POSTER_COLOURS, POSTER_STYLES, POSTER_TEXT_COLOURS, Poster, hasPosterColour, posterColours, posterStyleOf } from '@/components/Poster';
 import { Sheet } from '@/components/Sheet';
 import { Button, Card, Chip, Divider, ErrorNote, Input, Segmented, Stepper, T } from '@/components/ui';
 import { uploadImage, useMyPrivate } from '@/lib/api';
@@ -185,6 +185,9 @@ export function EventForm({
     women_only: canWomenOnly && womenOnly,
   };
 
+  // The colours the poster is drawn in now, with Auto worked out.
+  const shownColours = posterColours(posterEvent, posterStyle);
+
   // The poster, with a button on it that opens everything about how it looks.
   const cover = (
     <View>
@@ -204,6 +207,32 @@ export function EventForm({
           <View style={{ width: wide ? 220 : 170, alignSelf: 'center' }}>
             <Poster event={posterEvent} />
           </View>
+
+          {/* Colours right under the preview, so each pick shows without scrolling. A colour
+              already used for the poster can't be the text colour, and the other way round. */}
+          {hasPosterColour(posterStyle) ? (
+            <Swatches
+              label={posterStyle === 'framed' ? 'Frame colour' : posterStyle === 'block' ? 'Block colour' : 'Wash colour'}
+              colours={POSTER_COLOURS}
+              value={posterColor}
+              onChange={(c) => {
+                setPosterColor(c);
+                if (c && c === posterTextColor) setPosterTextColor(null);
+              }}
+              blocked={shownColours.fg}
+            />
+          ) : null}
+          <Swatches
+            label="Text colour"
+            colours={POSTER_TEXT_COLOURS}
+            value={posterTextColor}
+            onChange={(c) => {
+              setPosterTextColor(c);
+              // Picked while on Photo, which hides the poster colour: drop a poster colour it would match.
+              if (c && c === posterColor) setPosterColor(null);
+            }}
+            blocked={hasPosterColour(posterStyle) ? shownColours.bg : null}
+          />
 
           <View style={{ gap: space[2] }}>
             <T v="label">Style</T>
@@ -263,16 +292,6 @@ export function EventForm({
               })}
             </View>
           </View>
-
-          {hasPosterColour(posterStyle) ? (
-            <Swatches
-              label={posterStyle === 'framed' ? 'Frame colour' : posterStyle === 'block' ? 'Block colour' : 'Wash colour'}
-              colours={POSTER_COLOURS}
-              value={posterColor}
-              onChange={setPosterColor}
-            />
-          ) : null}
-          <Swatches label="Text colour" colours={POSTER_TEXT_COLOURS} value={posterTextColor} onChange={setPosterTextColor} />
 
           <Button label="Done" size="lg" full onPress={() => setPosterOpen(false)} />
         </ScrollView>
@@ -611,18 +630,33 @@ function ToggleLine({
 
 
 /** A row of colour dots, with "Auto" first for the style's own colour. */
-function Swatches({ label, colours, value, onChange }: { label: string; colours: string[]; value: string | null; onChange: (c: string | null) => void }) {
+function Swatches({
+  label,
+  colours,
+  value,
+  onChange,
+  blocked,
+}: {
+  label: string;
+  colours: string[];
+  value: string | null;
+  onChange: (c: string | null) => void;
+  /** A colour that can't be picked here because the other row already uses it. */
+  blocked?: string | null;
+}) {
   const t = useTheme();
   const dot = (c: string | null) => {
     const on = value === c;
+    const off = !!c && c === blocked && !on;
     return (
       <Pressable
         key={c ?? 'auto'}
         accessibilityRole="button"
-        accessibilityLabel={c ? `${label} ${c}` : `${label}: automatic`}
-        accessibilityState={{ selected: on }}
+        accessibilityLabel={c ? `${label} ${c}${off ? ', not available: same as the other colour' : ''}` : `${label}: automatic`}
+        accessibilityState={{ selected: on, disabled: off }}
+        disabled={off}
         onPress={() => onChange(c)}
-        style={{ padding: 2, borderRadius: 20, borderWidth: 2, borderColor: on ? t.text : 'transparent' }}>
+        style={{ padding: 2, borderRadius: 20, borderWidth: 2, borderColor: on ? t.text : 'transparent', opacity: off ? 0.25 : 1 }}>
         <View
           style={{
             width: 30,
