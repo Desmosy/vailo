@@ -99,7 +99,13 @@ export function useHostedEvents(userId: string) {
     queryKey: ['hosted', userId],
     queryFn: async () =>
       unwrap<Event[]>(
-        await supabase.from('events').select(EVENT_SELECT).eq('host_id', userId).order('start_date', { ascending: false }),
+        await supabase
+          .from('events')
+          .select(EVENT_SELECT)
+          .eq('host_id', userId)
+          // Cancelled within 24 hours of posting: not shown on the profile.
+          .eq('cancelled_in_grace', false)
+          .order('start_date', { ascending: false }),
       ),
   });
 }
@@ -208,7 +214,7 @@ export function useRemoveMember(id: string) {
   });
 }
 
-/** Treks a host has cancelled. Shown on their profile. */
+/** Treks a host has cancelled, outside the Cancellation grace. Shown on their profile. */
 export function useHostCancellations(userId: string) {
   return useQuery({
     queryKey: ['cancellations', userId],
@@ -217,7 +223,9 @@ export function useHostCancellations(userId: string) {
         .from('events')
         .select('id', { count: 'exact', head: true })
         .eq('host_id', userId)
-        .eq('status', 'cancelled');
+        .eq('status', 'cancelled')
+        // Cancelled within 24 hours of posting: Cancellation grace, not counted.
+        .eq('cancelled_in_grace', false);
       if (error) throw new Error(error.message);
       return count ?? 0;
     },

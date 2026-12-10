@@ -170,6 +170,8 @@ export type Event = {
   status: 'open' | 'cancelled';
   created_at: string;
   cancelled_at: string | null;
+  /** Cancelled within 24 hours of posting (Cancellation grace): no Strike, not on the profile. */
+  cancelled_in_grace: boolean;
   /** The last big change, which asked everyone to reconfirm. */
   big_change_at: string | null;
   big_change_summary: string | null;

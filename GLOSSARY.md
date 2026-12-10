@@ -103,8 +103,12 @@ A proposal to fill an Event's Guide slot: either a Host invites a Guide, or a Gu
 _Avoid_: Guide request, guide application, booking
 
 **Strike**:
-A recorded reliability failure against a person or a Guide: a no-show, or leaving after reconfirming. Three lead to a ban.
+A recorded reliability failure against a person or a Guide: a no-show, leaving after reconfirming, or a Host cancelling within 7 days of the start after people joined. Three lead to a ban.
 _Avoid_: Warning, penalty point, demerit
+
+**Cancellation grace**:
+The first 24 hours after a Host posts an Event. Cancelling inside it brings no Strike and is not shown on their profile.
+_Avoid_: Cooling-off, undo window
 
 **Penalty**:
 What Strikes lead to: a warning, then a 30-day block on joining and hosting, then a ban. Staff can ban straight away for safety or fraud. Each penalty can be appealed once. Stored as `sanctions`.
