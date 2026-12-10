@@ -30,8 +30,8 @@ export function byLine(c: { by_role: CheckIn['by_role']; by_name?: string | null
 }
 
 /**
- * Safety tools for people on a trek: "I'm OK" check-ins from the day before
- * the start to the day after the end, the status link for an Emergency
+ * Safety tools for people on a trek: "I'm OK" check-ins from the first day
+ * to the day after the end, the status link for an Emergency
  * Contact, and the group's Medical Info for the host and guide.
  */
 export function SafetySection({ event }: { event: Event }) {
@@ -39,7 +39,7 @@ export function SafetySection({ event }: { event: Event }) {
   const s = eventState(event, userId);
   const onTrek = s.isHost || s.isGoing || s.isGuide;
   const day = today();
-  const checkInsOpen = day >= addDays(event.start_date, -1) && day <= addDays(event.end_date, 1);
+  const checkInsOpen = day >= event.start_date && day <= addDays(event.end_date, 1);
   const medicalOpen = day >= addDays(event.start_date, -3) && day <= event.end_date;
   // The status link matters once the plan is close: from 3 days before the start.
   const linkOpen = medicalOpen;
