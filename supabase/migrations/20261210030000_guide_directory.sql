@@ -1,4 +1,4 @@
--- Synoh 2, slice 7: the Guide directory.
+-- Feature pack, slice 7: the Guide directory.
 --
 -- A public, opt-in list of Guides. A Guide is listed only when all of these hold:
 -- they chose to be listed, their licence record is linked to an account, Staff

@@ -1,4 +1,4 @@
--- Synoh 2, slice 5: tapping a Join Request opens a Direct message with the
+-- Feature pack, slice 5: tapping a Join Request opens a Direct message with the
 -- person who asked. The notice needs to know who that is, so notifications
 -- get an optional actor. Only the Join Request notice sets it for now.
 

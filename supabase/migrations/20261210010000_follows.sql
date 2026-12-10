@@ -1,4 +1,4 @@
--- Synoh 2, slice 4: Follow.
+-- Feature pack, slice 4: Follow.
 --
 -- One person choosing to see another's Posts in their Following feed and hear
 -- when they host a new Event. One-way, with no approval. Anyone with a profile

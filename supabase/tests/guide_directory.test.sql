@@ -1,4 +1,4 @@
--- Synoh 2, slice 7: the Guide directory (migration 20261210030000).
+-- Feature pack, slice 7: the Guide directory (migration 20261210030000).
 -- Runs against the seed data with `supabase test db`, rolled back at the end.
 -- Seed: Pasang (guide b...01) is account a...01 with a checked licence.
 

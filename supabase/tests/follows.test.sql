@@ -1,4 +1,4 @@
--- Synoh 2, slice 4: Follow (migration 20261210010000).
+-- Feature pack, slice 4: Follow (migration 20261210010000).
 -- Runs against the seed data with `supabase test db`, rolled back at the end.
 -- Seed genders: ...02 woman, ...03 man, ...05 woman.
 

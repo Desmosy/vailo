@@ -1,4 +1,4 @@
-# Synoh 2: plan from `Synoh-2.pdf`
+# Synoh feature pack: plan from `Synoh-2.pdf`
 
 Working notes from the grilling session. Terms live in `GLOSSARY.md`.
 
@@ -21,6 +21,20 @@ Share link fix, Notifications page, heart animation, card hover lag, feed plus b
 - Inbox sections: Requests (only when not empty), Treks, Direct
 - **Articles**: Markdown files in the repo served at `/blog/<name>`, in the sitemap. Route Articles list that Route's open Events. No editor inside the app. Claude drafts one per Route (9) plus one on permits, with the facts to check marked. Drafts stay out of the sitemap until published
 - Footer text
+
+## Round 2: from testing on the dev site (2026-12-10)
+
+Decisions the owner made while testing `synoh-dev-server.vercel.app`:
+
+- **Poster style** is the Host's choice: Photo, Framed, Colour block or Colour wash, with a poster colour and a text colour (Auto by default). New treks start as Photo, so no colour sits over the picture. Edited from an "Edit poster" button on the poster. The same colour can't be both poster and text
+- **Check-ins** open on the trek's first day (not the day before) and close the day after it ends
+- **Cancellation grace**: a Host who cancels within 24 hours of posting gets no Strike, and the trek isn't shown on their profile
+- The Host answers Questions on their own trek; they never ask them
+- Cancelling a trek is a red button that opens a warning first
+- A Big change asks before saving when others would have to Reconfirm
+- Emergency contact: the relationship is picked from a list, the phone's country code from a searchable list
+- Profile: Sign out is a red button at the bottom; the Notifications row is gone (the bell in the top bar does the job)
+- A cancelled trek's card says Cancelled
 
 ## Designed, built last (slice 7) or folded in
 
@@ -46,7 +60,7 @@ Apple Health / Fitbit, automatic message translation, voice messages, logo, Stra
 
 ## Delivery
 
-One branch and **one PR** for the whole batch, with a section for each slice, built in this order:
+One branch and **one PR** (the Synoh feature pack) for the whole batch, with a section for each slice, built in this order:
 
 1. Host form: the `covers` bucket, scrolling, the trek name on phones, Starting point, Meeting point, Region hidden when a Route is picked
 2. Explore scroll hints and sort scrolling on phones

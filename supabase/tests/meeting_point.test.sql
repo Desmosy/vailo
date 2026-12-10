@@ -1,4 +1,4 @@
--- Synoh 2, slice 1: photo buckets and the Meeting point (migration 20261210000000).
+-- Feature pack, slice 1: photo buckets and the Meeting point (migration 20261210000000).
 -- Runs against the seed data with `supabase test db`, rolled back at the end.
 -- ebc12day: host ...01, members going ...02, ...07, ...03. ...05 is not in it.
 

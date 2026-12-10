@@ -1,4 +1,4 @@
--- Synoh 2, slice 1: the host form.
+-- Feature pack, slice 1: the host form.
 --
 -- 1. The `covers` and `avatars` buckets were only declared in config.toml,
 --    which the local stack reads but a hosted project does not. Uploading a
