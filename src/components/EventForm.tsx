@@ -311,6 +311,8 @@ export function EventForm({
       <TextInput
         autoComplete="off"
         accessibilityLabel="Name your trek"
+        // Opts out of the phone-wide 16 px field size in global.css: this one is far bigger.
+        {...web({ dataSet: { bigText: 'true' } })}
         value={title}
         onChangeText={setTitle}
         maxLength={90}
