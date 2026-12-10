@@ -1,6 +1,6 @@
 import { CalendarDays, Check, ImagePlus, Minus, Plus, Sparkles } from '@/components/Icon';
 import { useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
 import { Calendar } from '@/components/Calendar';
 import { Image } from 'expo-image';
@@ -305,12 +305,12 @@ export function EventForm({
 
   const route = ROUTES.find((r) => r.key === routeKey) ?? null;
 
+  const nameStyle = { ...font.display, fontSize: nameSize, lineHeight: Math.round(nameSize * 1.16), letterSpacing: -nameSize * 0.02 };
   const nameInput = (
+    <View>
       <TextInput
         autoComplete="off"
-        accessibilityLabel="Trek name"
-        placeholder="Name your trek"
-        placeholderTextColor={t.text3}
+        accessibilityLabel="Name your trek"
         value={title}
         onChangeText={setTitle}
         maxLength={90}
@@ -320,11 +320,18 @@ export function EventForm({
         onContentSizeChange={(e) => setTitleHeight(e.nativeEvent.contentSize.height)}
         style={[
           // As big as fits: on a phone "name your trek" fills one line edge to edge.
-          { ...font.display, fontSize: nameSize, lineHeight: Math.round(nameSize * 1.16), letterSpacing: -nameSize * 0.02 },
+          nameStyle,
           { color: t.text, padding: 0, height: Math.max(titleHeight, Math.round(nameSize * 1.16) + 8) },
           web({ outlineStyle: 'none', resize: 'none', overflow: 'hidden' }),
         ]}
       />
+      {/* Our own placeholder: iPhone Safari draws a text area's placeholder far smaller than its text. */}
+      {!title ? (
+        <Text pointerEvents="none" numberOfLines={1} style={[nameStyle, { position: 'absolute', top: 0, left: 0, right: 0, color: t.text3 }]}>
+          Name your trek
+        </Text>
+      ) : null}
+    </View>
   );
 
   const form = (
