@@ -44,7 +44,7 @@ export default function Feedback() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar back title="Tell us what to build" />
-      <Page maxWidth={620}>
+      <Page maxWidth={620} footer={false}>
         <View style={{ gap: space[4] }}>
           <View style={{ gap: 4 }}>
             <T v="h1" accessibilityRole="header">

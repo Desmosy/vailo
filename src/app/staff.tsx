@@ -52,7 +52,7 @@ export default function Staff() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar back title="Staff" />
-      <Page maxWidth={760}>
+      <Page maxWidth={760} footer={false}>
         {!ready ? (
           <Loading />
         ) : !staff ? (

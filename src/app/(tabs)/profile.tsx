@@ -38,7 +38,7 @@ export default function MyProfile() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar tabTitle="Profile" />
-      <Page maxWidth={760} section="profile">
+      <Page maxWidth={760} footer={false} section="profile">
         {!ready ? (
           <Loading />
         ) : !userId || !profile ? (

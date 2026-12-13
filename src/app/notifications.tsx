@@ -114,7 +114,7 @@ export default function Notifications() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar back title="Notifications" />
-      <Page maxWidth={720} onRefresh={userId ? () => notes.refetch() : undefined}>
+      <Page maxWidth={720} footer={false} onRefresh={userId ? () => notes.refetch() : undefined}>
         <T v="h1" accessibilityRole="header" style={{ marginBottom: space[4] }}>
           Notifications
         </T>

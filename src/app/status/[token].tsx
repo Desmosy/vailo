@@ -20,7 +20,7 @@ export default function StatusPage() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar back title="Check-ins" />
-      <Page maxWidth={560}>
+      <Page maxWidth={560} footer={false}>
         {status.isLoading ? (
           <Loading />
         ) : v?.left_group ? (

@@ -147,6 +147,7 @@ export default function Inbox() {
     <View style={{ flex: 1 }}>
       <TopBar tabTitle="Messages" />
       <Page
+        footer={false}
         maxWidth={720}
         section="inbox"
         onRefresh={userId ? () => Promise.all([inbox.refetch(), waiting.refetch()]) : undefined}>

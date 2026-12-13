@@ -87,7 +87,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
     return (
       <View style={{ flex: 1 }}>
         <TopBar back title="Group chat" />
-        <Page>
+        <Page footer={false}>
           <Empty
             title="This chat is for the group"
             body="Join the trek first. Once you are in, the chat opens up."
@@ -179,7 +179,7 @@ function DirectChat({ me, other }: { me: string; other: string }) {
     return (
       <View style={{ flex: 1 }}>
         <TopBar back title="Message" />
-        <Page>
+        <Page footer={false}>
           <Empty title="Person not found" body="This profile does not exist any more." />
         </Page>
       </View>
