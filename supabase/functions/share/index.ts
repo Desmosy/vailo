@@ -74,10 +74,16 @@ async function linkPage(req: Request, key: string) {
   if (!data) return Response.redirect(`${APP_URL}/t/${link.eventId}`, 302);
 
   // Count people, not link-preview crawlers.
-  if (link.code && !BOTS.test(req.headers.get('user-agent') ?? '')) {
+  const person = !BOTS.test(req.headers.get('user-agent') ?? '');
+  if (link.code && person) {
     const { error } = await db.from('share_hits').insert({ kind: 'visit', code: link.code });
     if (error) console.error('visit not recorded', error.message);
   }
+  // People go straight to the trek. Hosted Supabase serves any HTML from a function as plain
+  // text in a sandbox, so the page below would show as source code and never move on.
+  if (person) return new Response(null, { status: 302, headers: { location: target, 'cache-control': 'no-store' } });
+
+  // Link-preview crawlers read the tags below for the title and the card.
 
   const image = `${SHARE_BASE}/card/${key}.png?size=og`;
   const title = data.member ? `I'm going: ${data.title}` : `${data.title}: who's coming?`;
