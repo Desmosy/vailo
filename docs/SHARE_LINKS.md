@@ -6,7 +6,10 @@ A shared trek gets a short link such as `synoh.app/s/v3mxw6v`. The link is print
 
 1. Someone opens `https://synoh.app/s/v3mxw6v`.
 2. Vercel passes it on to the `share` edge function of the production Supabase project (the first two rewrites in `vercel.json`). The address bar keeps `synoh.app`.
-3. The function returns a small page with the trek's title, description and card for link previews, and moves the browser straight on to `https://synoh.app/t/<trek id>?via=<code>`. Visits by people are counted; link-preview robots are not.
+3. For a person, the function counts the visit and answers with a redirect (302) to `https://synoh.app/t/<trek id>?via=<code>`.
+4. For a link-preview robot (Facebook, WhatsApp, Slack and so on, matched by user agent), it answers with a small page of tags: the trek's title, description and card. Robots are not counted.
+
+Why a redirect and not a page that moves on by itself: hosted Supabase serves any HTML from an edge function as `text/plain` in a sandbox (`content-security-policy: default-src 'none'; sandbox`), to stop phishing pages on `supabase.co`. A page would show as source code and never move on. Redirects are not affected. If trek-specific previews ever stop working for a robot that needs `text/html`, the page has to be served from synoh.app itself, for example by a Vercel function.
 
 Story Cards work the same way: `synoh.app/card/<code>.png` is drawn by the function.
 
@@ -49,6 +52,8 @@ The dev site and preview deployments have no `.env.production`, so their share s
 ## Checking it
 
 ```bash
+curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' https://synoh.app/s/<code> -A 'Mozilla/5.0'
+#   302 https://synoh.app/t/<trek id>?via=<code>
 curl -s  https://synoh.app/s/<code> -A facebookexternalhit | grep -o 'og:url" content="[^"]*'
 #   og:url" content="https://synoh.app/s/<code>
 curl -s  https://synoh.app/s/<code> -A facebookexternalhit | grep -o 'url=[^"]*'
