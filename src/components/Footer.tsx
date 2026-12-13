@@ -80,7 +80,7 @@ export function Footer() {
         </View>
       </View>
       <T v="small" tone="text3">
-        Photographs are by their authors, shared under open licences. Icons: Doodle Icons by Nicole Tang, MIT licence. Verified mark: “verify” by moon studio from Noun Project (CC BY 3.0).
+        Photographs are by their authors, shared under open licences. Icons: Doodle Icons by Nicole Tang, MIT licence. Verified mark: “verify” by moon studio from Noun Project (CC BY 3.0). Send mark: “Send” by Gregor Cresnar from Noun Project (CC BY 3.0).
       </T>
     </View>
   );

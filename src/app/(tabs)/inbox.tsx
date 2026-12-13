@@ -7,13 +7,13 @@ import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
 import { Avatar, Badge, Empty, Loading, T } from '@/components/ui';
-import { useInbox, useWaitingRequests } from '@/lib/api';
+import { useInbox, useUnread, useWaitingRequests } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import type { InboxRow, InviteWithEvent, RequestWithEvent } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
-function Row({ row }: { row: InboxRow }) {
+function Row({ row, unread = 0 }: { row: InboxRow; unread?: number }) {
   const t = useTheme();
   const [hovered, setHovered] = useState(false);
   const preview = row.last_body
@@ -44,9 +44,18 @@ function Row({ row }: { row: InboxRow }) {
               {row.last_body ? timeAgo(row.last_at) : ''}
             </T>
           </View>
-          <T v="small" tone="text2" numberOfLines={1}>
-            {preview}
-          </T>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <T v={unread ? 'label' : 'small'} tone={unread ? 'text' : 'text2'} numberOfLines={1} style={{ flex: 1 }}>
+              {preview}
+            </T>
+            {unread ? (
+              <View accessibilityLabel={`${unread} unread`} style={[styles.unread, { backgroundColor: t.accent }]}>
+                <T v="micro" tone="onPrimary">
+                  {unread > 9 ? '9+' : unread}
+                </T>
+              </View>
+            ) : null}
+          </View>
         </View>
       </Pressable>
     </Link>
@@ -126,6 +135,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 export default function Inbox() {
   const { userId, ready } = useAuth();
   const inbox = useInbox(userId);
+  const unread = useUnread(userId);
   const waiting = useWaitingRequests(userId);
   const requests = waiting.data?.requests ?? [];
   const invites = waiting.data?.invites ?? [];
@@ -172,14 +182,14 @@ export default function Inbox() {
                 {treks.length ? (
                   <Section title="Treks">
                     {treks.map((row) => (
-                      <Row key={`${row.kind}:${row.id}`} row={row} />
+                      <Row key={`${row.kind}:${row.id}`} row={row} unread={unread.data?.[`${row.kind}:${row.id}`]} />
                     ))}
                   </Section>
                 ) : null}
                 {direct.length ? (
                   <Section title="Direct">
                     {direct.map((row) => (
-                      <Row key={`${row.kind}:${row.id}`} row={row} />
+                      <Row key={`${row.kind}:${row.id}`} row={row} unread={unread.data?.[`${row.kind}:${row.id}`]} />
                     ))}
                   </Section>
                 ) : null}
@@ -194,4 +204,5 @@ export default function Inbox() {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3], borderRadius: radius.lg },
+  unread: { minWidth: 20, height: 20, borderRadius: 10, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
 });

@@ -237,6 +237,10 @@ export type Message = {
   profile?: Profile;
   /** Shown already, still on its way to the server. */
   pending?: boolean;
+  /** The message this one answers, if any. */
+  reply_to?: number | null;
+  /** One reaction per person. */
+  reactions?: { user_id: string; emoji: string }[];
 };
 
 export type InboxRow = {
@@ -250,6 +254,8 @@ export type InboxRow = {
   last_body: string | null;
   last_sender: string | null;
   last_at: string;
+  /** Messages from other people not read yet. Filled in on the phone or computer, not by the database. */
+  unread?: number;
 };
 
 export type NotificationKind =

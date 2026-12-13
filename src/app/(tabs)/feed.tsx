@@ -4,7 +4,7 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { Cover, artSource } from '@/components/Cover';
-import { ArrowUp, Camera, ChevronDown, Heart, HeartFull, MessageCircle, Plus, Share2, Trash, X } from '@/components/Icon';
+import { Camera, ChevronDown, Heart, HeartFull, MessageCircle, Plus, SendMark, Share2, Trash, X } from '@/components/Icon';
 import { Menu } from '@/components/Menu';
 import { Page } from '@/components/Page';
 import { SignedOut } from '@/components/SignedOut';
@@ -537,7 +537,7 @@ function PostCard({ post, me }: { post: Post; me: string }) {
               disabled={!text.trim() || comment.isPending}
               onPress={send}
               style={[styles.send, { backgroundColor: t.primary, opacity: text.trim() ? 1 : 0.3 }]}>
-              <ArrowUp size={18} color={t.onPrimary} />
+              <SendMark size={18} color={t.onPrimary} />
             </Tap>
           </View>
         ) : null}

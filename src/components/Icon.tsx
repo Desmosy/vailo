@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { SvgXml } from 'react-native-svg';
 
 import { ICONS, type IconName } from '@/lib/icons';
@@ -57,3 +58,9 @@ export const Timer = make('ruler');
 export const User = make('user');
 export const Users = make('users');
 export const X = make('x');
+
+/** The send mark on message and comment buttons: "Send" by Gregor Cresnar from Noun Project, tinted. */
+export function SendMark({ size = 20, color }: Props) {
+  const t = useTheme();
+  return <Image source={require('../../assets/images/send.png')} tintColor={color ?? t.onPrimary} style={{ width: size, height: size }} contentFit="contain" />;
+}

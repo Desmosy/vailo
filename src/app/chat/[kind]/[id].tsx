@@ -1,13 +1,13 @@
 import { InvitePeople } from '@/components/InvitePeople';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
 
 import { Chat } from '@/components/Chat';
 import { Cover } from '@/components/Cover';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
-import { Avatar, Button, Empty, Loading, T } from '@/components/ui';
+import { Avatar, AvatarStack, Button, Empty, Loading, T } from '@/components/ui';
 import {
   useDirectMessages,
   useProfile,
@@ -19,7 +19,17 @@ import {
   useOlderEventMessages,
   useBlocked,
   useRequestsBetween,
+  useChatReads,
+  useChatSignals,
+  useMarkChatRead,
+  useReact,
+  useUnsend,
+  type ChatRef,
 } from '@/lib/api';
+import { GroupInfo } from '@/components/GroupInfo';
+import { ReportBox } from '@/components/ReportBox';
+import { Sheet } from '@/components/Sheet';
+import type { Message } from '@/lib/types';
 import { RequestCard } from '@/components/RequestCard';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
@@ -38,6 +48,25 @@ export default function ChatScreen() {
   return kind === 'dm' ? <DirectChat key={userId + id} me={userId} other={id} /> : <GroupChat key={userId + id} me={userId} eventId={id} />;
 }
 
+/** Reactions, seen and typing for one open chat, ready to hand to <Chat>. */
+function useChatExtras(chat: ChatRef, me: string, enabled: boolean) {
+  const myProfile = useProfile(me);
+  const signals = useChatSignals(chat, me, myProfile.data?.name ?? 'Someone');
+  const reads = useChatReads(chat, me);
+  const markRead = useMarkChatRead(chat);
+  const react = useReact(chat, me);
+  return {
+    reads: reads.data,
+    typing: signals.typing,
+    onTyping: signals.sendTyping,
+    onReact: (messageId: number, emoji: string | null) =>
+      react.mutate({ messageId, emoji }, { onSuccess: () => signals.notify('reactions') }),
+    onRead: (lastId: number) => {
+      if (enabled) void markRead(lastId).then((moved) => moved && signals.notify('reads'));
+    },
+  };
+}
+
 function GroupChat({ me, eventId }: { me: string; eventId: string }) {
   const t = useTheme();
   const wide = useWide();
@@ -48,6 +77,10 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
   const messages = useEventMessages(eventId, 'group', member);
   const older = useOlderEventMessages(eventId, 'group');
   const send = useSendEventMessage(eventId, 'group', me);
+  const extras = useChatExtras({ kind: 'event', id: eventId }, me, member);
+  const unsend = useUnsend(eventId, me);
+  const [info, setInfo] = useState(false);
+  const [reporting, setReporting] = useState<Message | null>(null);
 
   if (event.isLoading) return <Loading />;
 
@@ -67,33 +100,39 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
   }
 
   const going = eventState(event.data, me).going;
+  const people = Object.fromEntries(going.map((m) => [m.user_id, { name: m.profile.name }]));
+  const names = going.map((m) => (m.user_id === me ? 'You' : m.profile.name.split(' ')[0]));
 
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: wide ? HEADER : 0 }}>
       <TopBar back title="Group chat" />
-      <Link href={`/t/${eventId}`} asChild>
-        <Pressable
-          accessibilityRole="link"
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space[3],
-            paddingHorizontal: space[4],
-            paddingVertical: space[2],
-            borderBottomWidth: 1,
-            borderBottomColor: t.border,
-          }}>
-          <Cover region={event.data.region} seed={event.data.cover_seed} url={event.data.cover_url} radius={10} aspect={1} style={{ width: 44 }} />
-          <View style={{ flex: 1 }}>
-            <T v="label" numberOfLines={1}>
-              {event.data.title}
-            </T>
-            <T v="small" tone="text2">
-              {event.data.status === 'cancelled' ? 'Cancelled · Chat remains open' : `${compactRange(event.data.start_date, event.data.end_date)} · ${going.length} in the group`}
-            </T>
-          </View>
-        </Pressable>
-      </Link>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`${event.data.title}, group details`}
+        onPress={() => setInfo(true)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space[3],
+          paddingHorizontal: space[4],
+          paddingVertical: space[2],
+          borderBottomWidth: 1,
+          borderBottomColor: t.border,
+        }}>
+        <Cover region={event.data.region} seed={event.data.cover_seed} url={event.data.cover_url} radius={10} aspect={1} style={{ width: 44 }} />
+        <View style={{ flex: 1 }}>
+          <T v="label" numberOfLines={1}>
+            {event.data.title}
+          </T>
+          <T v="small" tone="text2" numberOfLines={1}>
+            {event.data.status === 'cancelled' ? 'Cancelled · Chat remains open' : `${compactRange(event.data.start_date, event.data.end_date)} · ${names.join(', ')}`}
+          </T>
+        </View>
+        <AvatarStack people={going.map((m) => m.profile)} size={28} max={4} ring={t.bg} />
+        <T v="small" tone="text2">
+          {going.length > 4 ? `+${going.length - 4} · ` : ''}Details
+        </T>
+      </Pressable>
       {event.data.host_id === me && event.data.status === 'open' && !eventState(event.data, me).hasStarted ? (
         <View style={{ paddingHorizontal: space[4], paddingVertical: space[2], borderBottomWidth: 1, borderBottomColor: t.border, alignItems: 'center' }}>
           <View style={{ width: '100%', maxWidth: 420 }}>
@@ -110,7 +149,22 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
         onSend={(body) => send.mutateAsync(body)}
         error={send.error?.message}
         emptyText="This is the start of the group chat. Say hi and sort out where to meet."
+        people={people}
+        others={going.filter((m) => m.user_id !== me).length}
+        onUnsend={(messageId) => unsend.mutateAsync(messageId)}
+        onReport={setReporting}
+        {...extras}
       />
+      <GroupInfo event={event.data} me={me} visible={info} onClose={() => setInfo(false)} />
+      <Sheet
+        visible={!!reporting}
+        onClose={() => setReporting(null)}
+        title="Report this message"
+        body={reporting ? `${reporting.profile?.name ?? 'Someone'}: ${reporting.body.slice(0, 140)}` : undefined}>
+        {reporting ? (
+          <ReportBox type="message" targetId={String(reporting.id)} question="What is wrong with this message?" onClose={() => setReporting(null)} />
+        ) : null}
+      </Sheet>
     </View>
   );
 }
@@ -125,6 +179,7 @@ function DirectChat({ me, other }: { me: string; other: string }) {
   const blocks = useBlocked(me);
   const iBlocked = !!blocks.data?.has(other);
   const requests = useRequestsBetween(me, other);
+  const extras = useChatExtras({ kind: 'dm', id: other }, me, true);
 
   if (person.isLoading) return <Loading />;
 
@@ -182,6 +237,9 @@ function DirectChat({ me, other }: { me: string; other: string }) {
         onSend={(body) => send.mutateAsync(body)}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}
+        people={{ [other]: { name: person.data.name } }}
+        others={1}
+        {...extras}
         blocked={
           iBlocked ? (
             <T tone="text2">You blocked {person.data.name.split(' ')[0]}. Unblock them from their profile to send a message.</T>

@@ -1,5 +1,5 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type InfiniteData, type QueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { today } from './format';
 import { MESSAGE_PAGE, byTime, latestMessages, olderMessages, type MessagePage } from './messages';
@@ -721,34 +721,39 @@ export function hasEmergencyContact(p: Pick<ProfilePrivate, 'emergency_name' | '
 // Chat is live. A message you send shows at once, before the server answers, and a message from
 // someone else is put straight into the list when it arrives instead of loading the list again.
 
-type MessageRow = { id: number; user_id: string; body: string; created_at: string };
+type MessageRow = { id: number; user_id: string; body: string; created_at: string; reply_to?: number | null };
 
 /** Add or replace one message in a cached list, keeping it in time order with no repeats. */
 function putMessage(qc: QueryClient, key: unknown[], msg: Message, replaceId?: number) {
   qc.setQueryData<Message[]>(key, (old) => {
+    const was = (old ?? []).find((m) => m.id === msg.id);
     const rest = (old ?? []).filter((m) => m.id !== msg.id && m.id !== replaceId);
     // The sender's profile came with the first load; reuse it for a row that arrived on its own.
     const profile = msg.profile ?? (old ?? []).find((m) => m.user_id === msg.user_id && m.profile)?.profile;
-    return [...rest, { ...msg, profile }].sort((x, y) => Number(!!x.pending) - Number(!!y.pending) || byTime(x, y));
+    return [...rest, { ...msg, profile, reactions: msg.reactions ?? was?.reactions }].sort((x, y) => Number(!!x.pending) - Number(!!y.pending) || byTime(x, y));
   });
 }
 
 /** Temporary ids are negative so they can never meet a real one. */
 let pendingSeq = 0;
-const pendingMessage = (userId: string, body: string): Message => ({
+const pendingMessage = (userId: string, body: string, replyTo?: number | null): Message => ({
   id: -++pendingSeq,
   user_id: userId,
   body,
+  reply_to: replyTo ?? null,
   created_at: new Date().toISOString(),
   pending: true,
 });
 
-export type Outgoing = { body: string; clientId: string };
+export type Outgoing = { body: string; clientId: string; replyTo?: number | null };
+
+type DirectRow = { id: number; sender_id: string; body: string; created_at: string; reply_to?: number | null };
+const fromDirect = (r: DirectRow): Message => ({ id: r.id, user_id: r.sender_id, body: r.body, created_at: r.created_at, reply_to: r.reply_to ?? null });
 
 /** A group chat or a trek's public questions, newest first, at or before `at`. */
 function eventMessagePage(eventId: string, channel: 'public' | 'group'): MessagePage {
   return async (at, limit) => {
-    let q = supabase.from('messages').select('id, user_id, body, created_at, profile:profiles(*)')
+    let q = supabase.from('messages').select('id, user_id, body, created_at, reply_to, profile:profiles(*), reactions:message_reactions(user_id, emoji)')
       .eq('event_id', eventId).eq('channel', channel);
     if (at) q = q.lte('created_at', at);
     return unwrap<Message[]>(await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit));
@@ -758,12 +763,12 @@ function eventMessagePage(eventId: string, channel: 'public' | 'group'): Message
 /** One direct conversation, newest first, at or before `at`. */
 function directMessagePage(me: string, other: string): MessagePage {
   return async (at, limit) => {
-    let q = supabase.from('direct_messages').select('id, sender_id, body, created_at')
+    let q = supabase.from('direct_messages').select('id, sender_id, body, created_at, reply_to, reactions:dm_reactions(user_id, emoji)')
       .or(`and(sender_id.eq.${me},recipient_id.eq.${other}),and(sender_id.eq.${other},recipient_id.eq.${me})`);
     if (at) q = q.lte('created_at', at);
-    const rows = unwrap<{ id: number; sender_id: string; body: string; created_at: string }[]>(
+    const rows = unwrap<(DirectRow & { reactions: Message['reactions'] })[]>(
       await q.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(limit));
-    return rows.map((r): Message => ({ id: r.id, user_id: r.sender_id, body: r.body, created_at: r.created_at }));
+    return rows.map((r): Message => ({ ...fromDirect(r), reactions: r.reactions }));
   };
 }
 
@@ -791,7 +796,7 @@ export function useOlderDirectMessages(me: string, other: string) {
   return useOlder(['dm', me, other], directMessagePage(me, other));
 }
 
-function outgoing(value: Outgoing | string) {
+function outgoing(value: Outgoing | string): Outgoing {
   return typeof value === 'string' ? { body: value, clientId: requestId() } : value;
 }
 
@@ -808,7 +813,7 @@ export function useEventMessages(eventId: string, channel: 'public' | 'group', e
         const row = change.new as MessageRow & { channel: string };
         if (row.channel !== channel) return;
         const known = qc.getQueryData<Message[]>(key)?.some((m) => m.user_id === row.user_id && m.profile);
-        putMessage(qc, key, { id: row.id, user_id: row.user_id, body: row.body, created_at: row.created_at });
+        putMessage(qc, key, { id: row.id, user_id: row.user_id, body: row.body, created_at: row.created_at, reply_to: row.reply_to ?? null });
         // Someone who has not written here before: load once more to get their name and photo.
         if (!known) qc.invalidateQueries({ queryKey: key });
       })
@@ -840,10 +845,10 @@ export function useSendEventMessage(eventId: string, channel: 'public' | 'group'
   const key = ['messages', eventId, channel, viewer];
   return useMutation({
     mutationFn: async (value: Outgoing | string) => {
-      const { body, clientId } = outgoing(value);
-      const fields = 'id, user_id, body, created_at';
+      const { body, clientId, replyTo } = outgoing(value);
+      const fields = 'id, user_id, body, created_at, reply_to';
       const result = await supabase.from('messages')
-        .insert({ event_id: eventId, channel, user_id: userId!, body, client_id: clientId }).select(fields).single();
+        .insert({ event_id: eventId, channel, user_id: userId!, body, client_id: clientId, reply_to: replyTo ?? null }).select(fields).single();
       if (result.error?.code !== '23505') return unwrap<MessageRow>(result);
       return unwrap<MessageRow>(await supabase.from('messages').select(fields)
         .eq('user_id', userId!).eq('event_id', eventId).eq('channel', channel).eq('client_id', clientId).single());
@@ -851,7 +856,7 @@ export function useSendEventMessage(eventId: string, channel: 'public' | 'group'
     // The list may still be loading or refreshing. That load is left to finish (it carries the
     // history); if it lands over the waiting message, onSuccess puts the sent one back.
     onMutate: (body) => {
-      const temp = pendingMessage(userId!, typeof body === 'string' ? body : body.body);
+      const temp = pendingMessage(userId!, typeof body === 'string' ? body : body.body, typeof body === 'string' ? null : body.replyTo);
       putMessage(qc, key, temp);
       return { tempId: temp.id };
     },
@@ -875,10 +880,10 @@ export function useDirectMessages(me: string | null, other: string) {
     const ch = supabase
       .channel(uniqueTopic(`dm:${me}:${other}`))
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, (change) => {
-        const row = change.new as { id: number; sender_id: string; recipient_id: string; body: string; created_at: string };
+        const row = change.new as DirectRow & { recipient_id: string };
         // Only rows of this conversation; the database already hides other people's.
         const here = (row.sender_id === me && row.recipient_id === other) || (row.sender_id === other && row.recipient_id === me);
-        if (here) putMessage(qc, ['dm', me, other], { id: row.id, user_id: row.sender_id, body: row.body, created_at: row.created_at });
+        if (here) putMessage(qc, ['dm', me, other], fromDirect(row));
       })
       .subscribe();
     return () => {
@@ -900,21 +905,20 @@ export function useSendDirectMessage(me: string | null, other: string) {
   const key = ['dm', me, other];
   return useMutation({
     mutationFn: async (value: Outgoing | string) => {
-      const { body, clientId } = outgoing(value);
-      const fields = 'id, sender_id, body, created_at';
+      const { body, clientId, replyTo } = outgoing(value);
+      const fields = 'id, sender_id, body, created_at, reply_to';
       let res = await supabase.from('direct_messages')
-        .insert({ sender_id: me!, recipient_id: other, body, client_id: clientId }).select(fields).single();
+        .insert({ sender_id: me!, recipient_id: other, body, client_id: clientId, reply_to: replyTo ?? null }).select(fields).single();
       if (res.error?.code === '23505') {
         res = await supabase.from('direct_messages').select(fields).eq('sender_id', me!)
           .eq('recipient_id', other).eq('client_id', clientId).single();
       }
       // A block either way refuses the message. Say so plainly without saying who blocked whom.
       if (res.error?.message.includes('row-level security')) throw new Error('This message could not be sent.');
-      const row = unwrap<{ id: number; sender_id: string; body: string; created_at: string }>(res);
-      return { id: row.id, user_id: row.sender_id, body: row.body, created_at: row.created_at } as Message;
+      return fromDirect(unwrap<DirectRow>(res));
     },
     onMutate: (body) => {
-      const temp = pendingMessage(me!, typeof body === 'string' ? body : body.body);
+      const temp = pendingMessage(me!, typeof body === 'string' ? body : body.body, typeof body === 'string' ? null : body.replyTo);
       putMessage(qc, key, temp);
       return { tempId: temp.id };
     },
@@ -998,6 +1002,156 @@ export function useRespondToRequest() {
       qc.invalidateQueries({ queryKey: ['my-events'] });
     },
   });
+}
+
+// ---------------------------------------------------------------------------
+// chat extras: reactions, unsend, seen, unread, typing
+// ---------------------------------------------------------------------------
+
+/** Which conversation: a trek's group chat, or a direct chat with one other person. */
+export type ChatRef = { kind: 'event'; id: string } | { kind: 'dm'; id: string };
+
+const chatKey = (chat: ChatRef, viewer: string | null) =>
+  chat.kind === 'event' ? ['messages', chat.id, 'group', viewer] : ['dm', viewer, chat.id];
+
+/** Private live topic for one chat. The database only lets the people in the chat join it. */
+const chatTopic = (chat: ChatRef, me: string) =>
+  chat.kind === 'event' ? `chat:event:${chat.id}` : `chat:dm:${[me, chat.id].sort().join(':')}`;
+
+/** Add, change or (with null) take back your reaction to a message. Shown at once, undone if it fails. */
+export function useReact(chat: ChatRef, me: string) {
+  const qc = useQueryClient();
+  const key = chatKey(chat, me);
+  const table = chat.kind === 'event' ? 'message_reactions' : 'dm_reactions';
+  return useMutation({
+    mutationFn: async (v: { messageId: number; emoji: string | null }) => {
+      if (v.emoji === null) return unwrap(await supabase.from(table).delete().eq('message_id', v.messageId).eq('user_id', me));
+      return unwrap(await supabase.from(table).upsert({ message_id: v.messageId, user_id: me, emoji: v.emoji }));
+    },
+    onMutate: (v) => {
+      const before = qc.getQueryData<Message[]>(key);
+      qc.setQueryData<Message[]>(key, (rows) =>
+        rows?.map((m) => {
+          if (m.id !== v.messageId) return m;
+          const others = (m.reactions ?? []).filter((r) => r.user_id !== me);
+          return { ...m, reactions: v.emoji ? [...others, { user_id: me, emoji: v.emoji }] : others };
+        }));
+      return { before };
+    },
+    onError: (_e, _v, ctx) => qc.setQueryData(key, ctx?.before),
+  });
+}
+
+/** Take back your own message in a group chat. */
+export function useUnsend(eventId: string, me: string) {
+  const qc = useQueryClient();
+  const key = ['messages', eventId, 'group', me];
+  return useMutation({
+    mutationFn: async (messageId: number) => unwrap(await supabase.from('messages').delete().eq('id', messageId).eq('user_id', me)),
+    onSuccess: (_r, messageId) => {
+      qc.setQueryData<Message[]>(key, (rows) => rows?.filter((m) => m.id !== messageId));
+      qc.invalidateQueries({ queryKey: ['inbox'] });
+    },
+  });
+}
+
+/** The newest message each other person in the chat has read: user id → message id. */
+export function useChatReads(chat: ChatRef, me: string) {
+  return useQuery({
+    queryKey: ['chat-reads', chat.kind, chat.id, me],
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      let q = supabase.from('chat_reads').select('user_id, last_read_id').eq('kind', chat.kind).neq('user_id', me);
+      // In a direct chat the other person's row is filed under my id.
+      q = chat.kind === 'event' ? q.eq('chat_id', chat.id) : q.eq('chat_id', me).eq('user_id', chat.id);
+      const rows = unwrap<{ user_id: string; last_read_id: number }[]>(await q);
+      return Object.fromEntries(rows.map((r) => [r.user_id, r.last_read_id])) as Record<string, number>;
+    },
+  });
+}
+
+/** Tell the database how far the viewer has read. Safe to call often: only a newer message is sent. */
+export function useMarkChatRead(chat: ChatRef) {
+  const qc = useQueryClient();
+  const sent = useRef(0);
+  return (lastId: number) => {
+    if (lastId <= sent.current) return Promise.resolve(false);
+    sent.current = lastId;
+    return Promise.resolve(supabase.rpc('mark_chat_read', { p_kind: chat.kind, p_chat: chat.id, p_last: lastId })).then(({ error }) => {
+      if (error) sent.current = 0;
+      else qc.invalidateQueries({ queryKey: ['unread'] });
+      return !error;
+    });
+  };
+}
+
+/** Unread messages per chat, keyed "event:<id>" or "dm:<id>". */
+export function useUnread(userId: string | null) {
+  return useQuery({
+    queryKey: ['unread', userId],
+    enabled: !!userId,
+    refetchInterval: 30_000,
+    queryFn: async () => {
+      const rows = unwrap<{ kind: string; id: string; unread: number }[]>(await supabase.rpc('my_unread'));
+      return Object.fromEntries(rows.map((r) => [`${r.kind}:${r.id}`, r.unread])) as Record<string, number>;
+    },
+  });
+}
+
+/**
+ * Live signals for one open chat: who is typing, and a nudge to look again when someone reacts
+ * or reads. Nothing here is stored; a missed signal is caught by the regular refresh.
+ */
+export function useChatSignals(chat: ChatRef, me: string, myName: string) {
+  const qc = useQueryClient();
+  const [typing, setTyping] = useState<Record<string, { name: string; until: number }>>({});
+  const channel = useRef<ReturnType<typeof supabase.channel> | null>(null);
+  const lastTyped = useRef(0);
+  const topic = chatTopic(chat, me);
+
+  useEffect(() => {
+    const messages = chatKey(chat, me);
+    const ch = supabase
+      .channel(topic, { config: { private: true, broadcast: { self: false } } })
+      .on('broadcast', { event: 'typing' }, ({ payload }) => {
+        const from = payload as { id: string; name: string };
+        if (from.id === me) return;
+        setTyping((now) => ({ ...now, [from.id]: { name: from.name, until: Date.now() + 4000 } }));
+      })
+      .on('broadcast', { event: 'changed' }, ({ payload }) => {
+        const what = (payload as { what: string }).what;
+        if (what === 'reads') qc.invalidateQueries({ queryKey: ['chat-reads', chat.kind, chat.id] });
+        else qc.invalidateQueries({ queryKey: messages });
+      })
+      .subscribe();
+    channel.current = ch;
+    // Names drop off a few seconds after the last keystroke.
+    const sweep = setInterval(() => {
+      setTyping((now) => {
+        const live = Object.entries(now).filter(([, v]) => v.until > Date.now());
+        return live.length === Object.keys(now).length ? now : Object.fromEntries(live);
+      });
+    }, 1000);
+    return () => {
+      clearInterval(sweep);
+      channel.current = null;
+      supabase.removeChannel(ch);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [topic, me]);
+
+  return {
+    typing: Object.entries(typing).map(([id, v]) => ({ id, name: v.name })),
+    /** Call on each keystroke; at most one signal every two seconds goes out. */
+    sendTyping: () => {
+      if (Date.now() - lastTyped.current < 2000) return;
+      lastTyped.current = Date.now();
+      void channel.current?.send({ type: 'broadcast', event: 'typing', payload: { id: me, name: myName } });
+    },
+    notify: (what: 'reactions' | 'reads') => {
+      void channel.current?.send({ type: 'broadcast', event: 'changed', payload: { what } });
+    },
+  };
 }
 
 export function useInbox(userId: string | null) {
