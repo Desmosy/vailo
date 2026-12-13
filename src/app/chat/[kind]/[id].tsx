@@ -33,7 +33,8 @@ import { RequestCard } from '@/components/RequestCard';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
 import { eventState } from '@/lib/event';
-import { HEADER, space, useTheme, useWide } from '@/theme';
+import { ChevronLeft } from '@/components/Icon';
+import { HEADER, pstyle, radius, space, useTheme, useWide } from '@/theme';
 
 export default function ChatScreen() {
   const { kind, id } = useLocalSearchParams<{ kind: string; id: string }>();
@@ -45,6 +46,22 @@ export default function ChatScreen() {
 
   if (!userId) return <Loading />;
   return kind === 'dm' ? <DirectChat key={userId + id} me={userId} other={id} /> : <GroupChat key={userId + id} me={userId} eventId={id} />;
+}
+
+/** Back to the list of chats. Wide screens only: phones have the arrow in the top bar. */
+function BackToMessages() {
+  const t = useTheme();
+  const wide = useWide();
+  if (!wide) return null;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Back to messages"
+      onPress={() => (router.canGoBack() ? router.back() : router.replace('/inbox'))}
+      style={pstyle(({ hovered }) => [{ padding: 8, marginLeft: space[2], borderRadius: radius.pill }, hovered && { backgroundColor: t.pill }])}>
+      <ChevronLeft size={22} color={t.text} />
+    </Pressable>
+  );
 }
 
 /** Reactions, seen and typing for one open chat, ready to hand to <Chat>. */
@@ -105,18 +122,19 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: wide ? HEADER : 0 }}>
       <TopBar back title="Group chat" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.border }}>
+      <BackToMessages />
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${event.data.title}, group details`}
         onPress={() => setInfo(true)}
         style={{
+          flex: 1,
           flexDirection: 'row',
           alignItems: 'center',
           gap: space[3],
-          paddingHorizontal: space[4],
+          paddingHorizontal: wide ? space[2] : space[4],
           paddingVertical: space[2],
-          borderBottomWidth: 1,
-          borderBottomColor: t.border,
         }}>
         <Cover region={event.data.region} seed={event.data.cover_seed} url={event.data.cover_url} radius={10} aspect={1} style={{ width: 44 }} />
         <View style={{ flex: 1 }}>
@@ -132,6 +150,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
           {going.length > 4 ? `+${going.length - 4} · ` : ''}Details
         </T>
       </Pressable>
+      </View>
       <Chat
         me={me}
         showNames
@@ -189,17 +208,18 @@ function DirectChat({ me, other }: { me: string; other: string }) {
   return (
     <View style={{ flex: 1, backgroundColor: t.bg, paddingTop: wide ? HEADER : 0 }}>
       <TopBar back title="Message" />
+      <View style={{ flexDirection: 'row', alignItems: 'center', borderBottomWidth: 1, borderBottomColor: t.border }}>
+      <BackToMessages />
       <Link href={`/u/${other}`} asChild>
         <Pressable
           accessibilityRole="link"
           style={{
+            flex: 1,
             flexDirection: 'row',
             alignItems: 'center',
             gap: space[3],
-            paddingHorizontal: space[4],
+            paddingHorizontal: wide ? space[2] : space[4],
             paddingVertical: space[2],
-            borderBottomWidth: 1,
-            borderBottomColor: t.border,
           }}>
           <Avatar person={person.data} size={36} />
           <View style={{ flex: 1 }}>
@@ -210,6 +230,7 @@ function DirectChat({ me, other }: { me: string; other: string }) {
           </View>
         </Pressable>
       </Link>
+      </View>
       {requests.data?.length ? (
         // Join Requests between the two, with the note, before the messages.
         <View style={{ paddingHorizontal: space[4], paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: t.border, alignItems: 'center' }}>
