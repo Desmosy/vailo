@@ -23,9 +23,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta name="color-scheme" content="light" />
         <meta property="og:type" content="website" />
         <meta property="og:site_name" content="Synoh" />
-        <meta property="og:image" content="/og.jpg" />
-        <meta property="og:image:width" content="960" />
-        <meta property="og:image:height" content="504" />
+        <meta property="og:image" content="/og.jpg?v=2" />
+        <meta property="og:image:width" content="1200" />
+        <meta property="og:image:height" content="630" />
         <meta name="twitter:card" content="summary_large_image" />
         <ScrollViewStyleReset />
         {/* The built page is the phone layout. On a wide screen, wait for the app to lay itself

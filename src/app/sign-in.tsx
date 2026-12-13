@@ -497,8 +497,9 @@ const styles = StyleSheet.create({
   card: { width: '100%', maxWidth: 400, borderRadius: radius.lg, padding: space[8], paddingTop: space[10] },
   close: {
     position: 'absolute',
-    top: space[3],
-    right: space[3],
+    // Measured from the padded content, so step back out to the card's top right corner.
+    top: space[3] - space[10],
+    right: space[3] - space[8],
     width: 34,
     height: 34,
     borderRadius: 17,
