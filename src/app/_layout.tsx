@@ -15,6 +15,7 @@ import { Platform, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import '@/global.css';
+import { Analytics } from '@vercel/analytics/react';
 import { Rail } from '@/components/Rail';
 import { useNotificationsLive } from '@/lib/api';
 import { AuthProvider, useAuth } from '@/lib/auth';
@@ -108,6 +109,8 @@ export default function RootLayout() {
       <QueryClientProvider client={client}>
         <AuthProvider>
           <NotificationsLive />
+          {/* Page view counts on the website. No cookies, and it only runs on the deployed site. */}
+          {Platform.OS === 'web' && !__DEV__ ? <Analytics /> : null}
           <Gate />
           <ThemeProvider value={{ ...DefaultTheme, colors: { ...DefaultTheme.colors, background: t.bg, card: t.bg } }}>
             <StatusBar style="dark" />

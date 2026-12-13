@@ -36,7 +36,7 @@ export default function Privacy() {
         Sign-in codes, and emails about your treks: join requests, approvals, changes, cancellations and reminders. You can turn trek emails off in your profile. Sign-in codes and your emergency contact's trek plan are always sent.
       </Block>
       <Block title="Who handles it for us">
-        These services handle your information only to run Synoh for us: Supabase stores it (database, sign-in and photos), Vercel serves the website, Resend sends our emails, and Sentry receives error reports when the app breaks, which can include the page you were on. The map of treks loads its map pictures from a map service (Esri), which sees your internet address when it does, as any website you visit would.
+        These services handle your information only to run Synoh for us: Supabase stores it (database, sign-in and photos), Vercel serves the website and counts page visits without cookies and without knowing who you are, Resend sends our emails, and Sentry receives error reports when the app breaks, which can include the page you were on. The map of treks loads its map pictures from a map service (Esri), which sees your internet address when it does, as any website you visit would.
       </Block>
       <Block title="How long we keep it">
         For as long as you have an account. If you delete your account, your profile, messages and photos are removed. Records of penalties and of reports may be kept longer where that is needed to keep banned people from coming back.
