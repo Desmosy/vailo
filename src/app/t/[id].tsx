@@ -2,7 +2,7 @@ import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { CalendarDays, Check, Link2, Map as MapIcon, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import { Image } from 'expo-image';
 
@@ -56,7 +56,7 @@ import { InvitePeople } from '@/components/InvitePeople';
 import { hoursLeft, reconfirmHoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
 import { canShare, markPromptedShare, rememberVia, shouldPromptShare } from '@/lib/share';
 import type { JoinRequest, Membership, Event } from '@/lib/types';
-import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
+import { SCALE, radius, shadow, space, useTheme, useWide, web } from '@/theme';
 
 export default function EventPage() {
   const { id, via } = useLocalSearchParams<{ id: string; via?: string }>();
@@ -162,15 +162,7 @@ export default function EventPage() {
             </View>
             <View style={{ flexDirection: 'row', gap: 48 }}>
               <View style={{ flex: 1, gap: space[8] }}>{story}</View>
-              {/* Stays in view while the page scrolls. On a short window it scrolls inside itself, so the
-                  buttons at its foot can always be reached. The page is zoomed 1.15 on desktop. */}
-              <View
-                style={[
-                  { width: 360, alignSelf: 'flex-start' },
-                  web({ position: 'sticky', top: 76, maxHeight: 'calc(100vh / 1.15 - 88px)', overflowY: 'auto', scrollbarWidth: 'none' }),
-                ]}>
-                <Ticket event={t} />
-              </View>
+              <SideTicket event={t} />
             </View>
           </View>
         ) : (
@@ -247,6 +239,30 @@ function confirmedLabel(event: Event, going: { user_id: string; reconfirm: strin
   if (!going.some((m) => m.reconfirm)) return `${going.length} going`;
   const confirmed = going.filter((m) => m.reconfirm === 'done' || m.user_id === event.host_id).length;
   return `${going.length} going, ${confirmed} confirmed`;
+}
+
+/** Above the side card: the header bar (60) and a little air. */
+const SIDE_TOP = 76;
+
+/**
+ * The ticket beside the story on wide screens. It stays in view while the page scrolls and never
+ * scrolls inside itself, which clipped its top and the shadow at its corners. If it fits the window
+ * it waits just under the header. If it is taller, it moves with the page until its foot (the
+ * buttons) is in view, then stays there, the way a tall sidebar does.
+ */
+function SideTicket({ event }: { event: Event }) {
+  const { height } = useWindowDimensions();
+  const [tall, setTall] = useState(0);
+  // The page is zoomed SCALE on desktop web; the window height is in screen pixels.
+  const room = height / SCALE;
+  const top = tall ? Math.min(SIDE_TOP, room - tall - space[4]) : SIDE_TOP;
+  return (
+    <View
+      onLayout={(e) => setTall(e.nativeEvent.layout.height)}
+      style={[{ width: 360, alignSelf: 'flex-start' }, web({ position: 'sticky', top })]}>
+      <Ticket event={event} />
+    </View>
+  );
 }
 
 function Ticket({ event }: { event: Event }) {
