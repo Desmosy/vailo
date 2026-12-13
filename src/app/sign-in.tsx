@@ -1,16 +1,15 @@
 import { Image } from 'expo-image';
-import { Link, router } from 'expo-router';
+import { Link, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { X } from '@/components/Icon';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ErrorNote, Input, Loading, T } from '@/components/ui';
 import { useAuth } from '@/lib/auth';
-import { SIGN_IN, signInWithGoogle } from '@/lib/signin';
+import { SIGN_IN, sendPasswordReset, signInWithGoogle } from '@/lib/signin';
 import { supabase } from '@/lib/supabase';
 import { radius, sans, shadow, space, useTheme, web } from '@/theme';
-import { ContactLink } from '@/components/ContactLink';
 import { Enter, Tap } from '@/components/Motion';
 
 /** Warm ink at part strength, laid over the page behind the dialog. */
@@ -28,11 +27,43 @@ export default function SignIn() {
   const insets = useSafeAreaInsets();
   const { userId, needsProfile, ready } = useAuth();
 
+  const { next } = useLocalSearchParams<{ next?: string }>();
+  const dialog = useRef<ComponentRef<typeof View>>(null);
+  const [opener] = useState(() => Platform.OS === 'web' && typeof document !== 'undefined' ? document.activeElement : null);
+  useFocusEffect(useCallback(() => {
+    if (Platform.OS !== 'web') return;
+    const el = dialog.current as unknown as HTMLElement;
+    if (!el) return;
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    const controls = () => Array.from(el.querySelectorAll<HTMLElement>(
+      'button, input, a[href], [tabindex="0"]',
+    )).filter((n) => n.getClientRects().length && !n.matches(':disabled, [aria-disabled="true"]'));
+    if (!el.contains(document.activeElement)) controls()[0]?.focus();
+    const keydown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;
+      const items = controls();
+      const index = items.indexOf(document.activeElement as HTMLElement);
+      if (index < 0 || (e.shiftKey ? index === 0 : index === items.length - 1)) {
+        e.preventDefault();
+        items[e.shiftKey ? items.length - 1 : 0]?.focus();
+      }
+    };
+    document.addEventListener('keydown', keydown, true);
+    return () => {
+      document.removeEventListener('keydown', keydown, true);
+      if (opener instanceof HTMLElement) opener.focus();
+    };
+  }, [opener]));
+
   // Email, then the code. New people go on to /welcome (see Gate in _layout); everyone else goes back where they were.
   const done = ready && !!userId && !needsProfile;
   useEffect(() => {
-    if (done) close();
-  }, [done]);
+    if (!done) return;
+    if (next === 'create') router.replace('/create');
+    else close();
+  }, [done, next]);
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={[{ flex: 1 }, OVER]}>
@@ -59,6 +90,7 @@ export default function SignIn() {
         <Enter
           pop="center"
           style={[styles.card, { backgroundColor: t.card }, shadow]}>
+          <View ref={dialog} accessibilityLabel="Sign in" accessibilityViewIsModal>
           <Tap
             accessibilityRole="button"
             accessibilityLabel="Close"
@@ -67,7 +99,8 @@ export default function SignIn() {
             style={({ hovered }) => [styles.close, { backgroundColor: hovered ? t.pill : 'transparent' }]}>
             <X size={18} color={t.text2} />
           </Tap>
-          {userId ? <Loading /> : <Steps />}
+          {userId ? <Loading /> : <Steps host={next === 'create'} />}
+          </View>
         </Enter>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -95,7 +128,7 @@ const GOOGLE_G =
   );
 
 /** Google first when it is on, then email codes when those are on. */
-function Steps() {
+function Steps({ host }: { host: boolean }) {
   const t = useTheme();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -106,7 +139,7 @@ function Steps() {
     setBusy(true);
     setError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogle(host);
       // The browser is on its way to Google; leave the button busy.
     } catch {
       setBusy(false);
@@ -180,11 +213,74 @@ type StepProps = { /** Show the heading (off when Google sits above it). */ head
 function PasswordStep({ head }: StepProps) {
   const t = useTheme();
   const [creating, setCreating] = useState(false);
+  // Forgot password: the same email box, and a reset link instead of a password.
+  const [forgot, setForgot] = useState(false);
+  const [resetSent, setResetSent] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const address = email.trim().toLowerCase();
+
+  async function sendReset() {
+    if (!/^\S+@\S+\.\S+$/.test(address)) return setError('Enter a valid email address.');
+    setBusy(true);
+    setError(null);
+    const { error } = await sendPasswordReset(address);
+    setBusy(false);
+    if (error) return setError(/rate limit|security purposes/i.test(error.message) ? 'We just sent one. Wait a minute, then try again.' : error.message);
+    setResetSent(true);
+  }
+
+  if (forgot) {
+    return (
+      <View style={{ gap: space[5] }}>
+        <Head title={resetSent ? 'check your email' : 'forgot your password?'}>
+          {resetSent ? (
+            <>
+              If <T v="strong">{address}</T> has an account, we sent it a link to choose a new password. Open it on this device.
+            </>
+          ) : (
+            'We email you a link to choose a new one.'
+          )}
+        </Head>
+        {resetSent ? null : (
+          <View style={{ gap: space[3] }}>
+            <Input
+              autoFocus
+              accessibilityLabel="Email"
+              placeholder="you@email.com"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              autoCorrect={false}
+              value={email}
+              onChangeText={setEmail}
+              onSubmitEditing={sendReset}
+              returnKeyType="send"
+              style={styles.big}
+            />
+            <ErrorNote message={error} />
+            <Button label="Send reset link" size="lg" onPress={sendReset} loading={busy} full />
+          </View>
+        )}
+        <View style={styles.links}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              setForgot(false);
+              setResetSent(false);
+              setError(null);
+            }}>
+            <T v="label" style={{ color: t.accent }}>
+              Back to sign in
+            </T>
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
 
   async function submit() {
     if (!/^\S+@\S+\.\S+$/.test(address)) return setError('Enter a valid email address.');
@@ -254,9 +350,19 @@ function PasswordStep({ head }: StepProps) {
       {creating ? (
         <Agree />
       ) : (
-        <T v="micro" tone="text3" style={{ textAlign: 'center' }}>
-          Forgot your password? <ContactLink subject="Forgot my Synoh password" tone="text2">Write to us</ContactLink>
-        </T>
+        <View style={[styles.links, { marginTop: -space[2] }]}>
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            onPress={() => {
+              setForgot(true);
+              setError(null);
+            }}>
+            <T v="small" tone="text2" style={{ textDecorationLine: 'underline' }}>
+              Forgot your password?
+            </T>
+          </Pressable>
+        </View>
       )}
     </View>
   );
@@ -346,10 +452,10 @@ function EmailStep({ head, onCode }: StepProps) {
           keyboardType="number-pad"
           autoComplete="one-time-code"
           textContentType="oneTimeCode"
-          maxLength={6}
+          maxLength={16}
           value={code}
           onChangeText={(v) => {
-            const digits = v.replace(/\D/g, '');
+            const digits = v.replace(/\D/g, '').slice(0, 6);
             setCode(digits);
             if (digits.length === 6) verify(digits);
           }}

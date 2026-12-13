@@ -1,3 +1,4 @@
+import * as Linking from 'expo-linking';
 import { Platform } from 'react-native';
 
 import { supabase } from './supabase';
@@ -22,16 +23,25 @@ export const SIGN_IN = {
 // The page someone was on before the sign-in dialog, so Google can send them back to it.
 let lastPage = '/';
 export function rememberPage(path: string) {
-  if (path === '/sign-in' || path === '/welcome') return;
+  if (['/sign-in', '/welcome', '/terms', '/privacy'].includes(path)) return;
   // Keep what follows the "?" too, such as an invite link.
   lastPage = Platform.OS === 'web' ? window.location.pathname + window.location.search : path;
 }
 
 /** Leaves the site for Google's own sign-in page. Comes back signed in, on the page they were on. */
-export async function signInWithGoogle() {
+export async function signInWithGoogle(host = false) {
   const { error } = await supabase.auth.signInWithOAuth({
     provider: 'google',
-    options: { redirectTo: `${window.location.origin}${lastPage}` },
+    options: { redirectTo: `${window.location.origin}${host ? '/create' : lastPage}` },
   });
   if (error) throw error;
+}
+
+/**
+ * Emails a link to /reset-password. Supabase says nothing about whether the address has an
+ * account, so neither do we. The link only works on the device that asked (PKCE).
+ */
+export function sendPasswordReset(email: string) {
+  const redirectTo = Platform.OS === 'web' ? `${window.location.origin}/reset-password` : Linking.createURL('/reset-password');
+  return supabase.auth.resetPasswordForEmail(email, { redirectTo });
 }

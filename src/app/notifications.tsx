@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Page } from '@/components/Page';
 import { SignedOut } from '@/components/SignedOut';
 import { TopBar } from '@/components/TopBar';
-import { Badge, Chip, Empty, Loading, T } from '@/components/ui';
+import { Badge, Button, Chip, Empty, Loading, T } from '@/components/ui';
 import { useMarkNotificationsRead, useNotifications } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
@@ -17,9 +17,10 @@ type Tone = 'amber' | 'green' | 'red' | 'blue' | 'neutral';
 
 /** What each kind of notice is called, which filter it sits under, and what tapping it is for. */
 const KINDS: Record<string, { label: string; group: Group; tone: Tone; todo?: string }> = {
-  request_new: { label: 'Join request', group: 'requests', tone: 'amber', todo: 'Open the trek to answer' },
+  request_new: { label: 'Join request', group: 'requests', tone: 'amber', todo: 'Open the chat to answer' },
   place_free: { label: 'Place free', group: 'requests', tone: 'amber', todo: 'Open the trek to fill it' },
   member_left: { label: 'Someone left', group: 'requests', tone: 'neutral' },
+  followed_hosts: { label: 'Someone you follow', group: 'place', tone: 'blue', todo: 'Open the trek to ask to join' },
   invited: { label: 'Invite', group: 'place', tone: 'blue', todo: 'Open the trek to join' },
   reconfirm: { label: 'Reconfirm', group: 'place', tone: 'amber', todo: 'Open the trek to answer' },
   request_approved: { label: 'You are in', group: 'place', tone: 'green' },
@@ -60,7 +61,10 @@ function Row({ note }: { note: Notification }) {
   return (
     <Pressable
       accessibilityRole="link"
-      onPress={() => router.push(note.event_id ? `/t/${note.event_id}` : '/profile')}
+      onPress={() =>
+        // A Join Request opens a chat with the person who asked, where the Host can answer.
+        router.push(note.kind === 'request_new' && note.actor_id ? `/chat/dm/${note.actor_id}` : note.event_id ? `/t/${note.event_id}` : '/profile')
+      }
       style={pstyle(({ hovered }) => [styles.row, { backgroundColor: hovered ? t.soft : 'transparent' }])}>
       <View style={{ width: 10, paddingTop: 7 }}>
         {unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.accent }} /> : null}
@@ -94,7 +98,7 @@ export default function Notifications() {
   const notes = useNotifications(userId);
   const markRead = useMarkNotificationsRead(userId);
   const [filter, setFilter] = useState<Group | 'all'>('all');
-  const rows = notes.data ?? [];
+  const rows = notes.data?.pages.flat() ?? [];
   const unread = rows.some((n) => !n.read_at);
 
   useEffect(() => {
@@ -134,6 +138,15 @@ export default function Notifications() {
                 <Row key={n.id} note={n} />
               ))}
             </View>
+            {notes.hasNextPage ? (
+              <Button
+                label="Show older"
+                variant="secondary"
+                onPress={() => void notes.fetchNextPage()}
+                loading={notes.isFetchingNextPage}
+                style={{ alignSelf: 'center', marginTop: space[4] }}
+              />
+            ) : null}
           </>
         )}
       </Page>

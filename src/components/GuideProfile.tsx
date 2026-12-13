@@ -4,10 +4,11 @@ import { View } from 'react-native';
 
 import { EventGrid } from '@/components/EventGrid';
 import { LicenceBadge, OfferCard } from '@/components/GuideSection';
-import { Button, Card, ErrorNote, Field, Input, SectionTitle, Segmented, T } from '@/components/ui';
-import { useGuideAssignments, useMyGuide, useMyGuideOffers, useRegisterGuide } from '@/lib/api';
+import { Button, Card, Chip, ErrorNote, Field, Input, SectionTitle, Segmented, T } from '@/components/ui';
+import { useGuideAssignments, useMyGuide, useMyGuideOffers, useRegisterGuide, useSetGuideListing } from '@/lib/api';
+import { REGIONS } from '@/lib/catalog';
 import { rangeLabel } from '@/lib/format';
-import type { Guide, Profile } from '@/lib/types';
+import type { Guide, Profile, Region } from '@/lib/types';
 import { space } from '@/theme';
 
 type Gender = NonNullable<Guide['gender']> | 'unsaid';
@@ -109,6 +110,7 @@ function GuideHome({ guide }: { guide: Guide }) {
           onPress={() => router.push('/')}
         />
       </Card>
+      {guide.licence_status === 'verified' && !guide.suspended_at ? <DirectoryListing guide={guide} /> : null}
       {invites.length > 0 ? (
         <View style={{ gap: space[3] }}>
           <SectionTitle>Invites to guide</SectionTitle>
@@ -160,6 +162,85 @@ export function StaffCard() {
         Reports, guide licences, citizenship cards, appeals, strikes and bans, medical info releases and the log.
       </T>
       <Button label="Open the staff area" size="sm" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/staff')} />
+    </Card>
+  );
+}
+
+/** The Guide's own entry in the public Guide directory: off until they turn it on. */
+function DirectoryListing({ guide }: { guide: Guide }) {
+  const save = useSetGuideListing();
+  const [editing, setEditing] = useState(false);
+  const [regions, setRegions] = useState<Region[]>(guide.regions);
+  const [languages, setLanguages] = useState(guide.languages.join(', '));
+  const [about, setAbout] = useState(guide.about);
+
+  const values = (listed: boolean) => ({
+    listed,
+    regions,
+    languages: languages.split(',').map((l) => l.trim()).filter(Boolean),
+    about,
+  });
+
+  if (!editing) {
+    return (
+      <Card style={{ padding: space[5], gap: space[2] }}>
+        <T v="h3">{guide.listed ? 'You are in the Guide directory' : 'Be found in the Guide directory'}</T>
+        <T v="small" tone="text2">
+          {guide.listed
+            ? 'Anyone can see your name, photo, regions, languages, completed treks and reviews. Hosts can invite you to their treks from there.'
+            : 'A public list of licensed guides. Hosts looking for a guide can invite you from it. It is off until you turn it on.'}
+        </T>
+        <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[2], flexWrap: 'wrap' }}>
+          <Button label={guide.listed ? 'Edit my listing' : 'Set up my listing'} size="sm" variant="secondary" onPress={() => setEditing(true)} />
+          {guide.listed ? (
+            <>
+              <Button label="See the directory" size="sm" variant="ghost" onPress={() => router.push('/guides')} />
+              <Button label="Take me off" size="sm" variant="ghost" loading={save.isPending} onPress={() => save.mutate(values(false))} />
+            </>
+          ) : null}
+        </View>
+        <ErrorNote message={save.error?.message} />
+      </Card>
+    );
+  }
+
+  return (
+    <Card style={{ padding: space[5], gap: space[4] }}>
+      <T v="h3">Your directory listing</T>
+      <Field label="Regions you guide in">
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+          {REGIONS.map((r) => {
+            const on = regions.includes(r.id);
+            return (
+              <Chip
+                key={r.id}
+                label={r.short}
+                selected={on}
+                onPress={() => setRegions((cur) => (on ? cur.filter((x) => x !== r.id) : [...cur, r.id]))}
+              />
+            );
+          })}
+        </View>
+      </Field>
+      <Field label="Languages you speak">
+        <Input autoComplete="off" placeholder="Nepali, English" value={languages} onChangeText={setLanguages} maxLength={200} />
+      </Field>
+      <Field label="About you">
+        <Input
+          autoComplete="off"
+          multiline
+          placeholder="How long you have guided, what you like to walk, what groups say about you."
+          value={about}
+          onChangeText={setAbout}
+          maxLength={500}
+          style={{ minHeight: 100 }}
+        />
+      </Field>
+      <ErrorNote message={save.error?.message} />
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Button label={guide.listed ? 'Save' : 'List me'} loading={save.isPending} onPress={() => save.mutate(values(true), { onSuccess: () => setEditing(false) })} />
+        <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
+      </View>
     </Card>
   );
 }

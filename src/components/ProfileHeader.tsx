@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { useHostCancellations } from '@/lib/api';
+import { useFollowCounts, useHostCancellations } from '@/lib/api';
+import { useAuth } from '@/lib/auth';
 import { EXPERIENCE, FITNESS } from '@/lib/catalog';
 import { useRecordLine } from './Record';
 import { countryName, flag } from '@/lib/countries';
@@ -14,6 +15,8 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
   const joined = new Date(person.created_at).getFullYear();
   const cancelled = useHostCancellations(person.id).data ?? 0;
   const record = useRecordLine({ userId: person.id });
+  const { userId } = useAuth();
+  const follows = useFollowCounts(person.id, !!userId).data;
   return (
     <View style={{ alignItems: 'center', gap: space[4] }}>
       {avatar ?? <Avatar person={person} size={112} />}
@@ -44,6 +47,11 @@ export function ProfileHeader({ person, avatar, actions }: { person: Profile; av
       {record ? (
         <T v="small" tone="text2" style={{ textAlign: 'center' }}>
           {record}
+        </T>
+      ) : null}
+      {follows ? (
+        <T v="small" tone="text2" style={{ textAlign: 'center' }}>
+          <T v="strong">{follows.followers}</T> {follows.followers === 1 ? 'follower' : 'followers'} · <T v="strong">{follows.following}</T> following
         </T>
       ) : null}
       {person.bio ? <T style={{ textAlign: 'center', maxWidth: 520 }}>{person.bio}</T> : null}

@@ -24,7 +24,10 @@ export function EventCard({ event, width, onHover }: { event: Event; width?: num
   const spots = spotsLabel(s.spotsLeft);
   const [hovered, setHovered] = useState(false);
 
-  const mine = s.isHost ? (
+  // Cancelled comes first: the role on a cancelled trek no longer means anything.
+  const mine = s.isCancelled ? (
+    <Badge label="Cancelled" tone="red" />
+  ) : s.isHost ? (
     <Badge label="Hosting" tone="blue" />
   ) : s.isGoing ? (
     <Badge label="Going" tone="green" />
@@ -64,7 +67,7 @@ export function EventCard({ event, width, onHover }: { event: Event; width?: num
               web({ transitionProperty: 'opacity', transitionDuration: `${dur.hover}ms`, transitionTimingFunction: ease.out }),
             ]}
           />
-          <Poster event={event} />
+          <Poster event={event} style={s.isCancelled ? { opacity: 0.5 } : undefined} />
         </View>
         <View style={{ gap: 2 }}>
           <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 6 }}>
@@ -79,7 +82,7 @@ export function EventCard({ event, width, onHover }: { event: Event; width?: num
           <View style={styles.meta}>
             <AvatarStack people={s.going.map((m) => m.profile)} ring={t.bg} max={3} size={20} />
             <T v="small" tone="text2" numberOfLines={1} style={{ flexShrink: 1 }}>
-              {s.going.length} going{spots ? ` · ${spots.toLowerCase()}` : ''}
+              {s.going.length} going{spots && !s.isCancelled ? ` · ${spots.toLowerCase()}` : ''}
             </T>
           </View>
           {mine || event.women_only ? (

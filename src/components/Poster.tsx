@@ -5,7 +5,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 
 import { region as regionOf } from '@/lib/catalog';
 import { compactRange, durationLabel } from '@/lib/format';
-import type { Region } from '@/lib/types';
+import type { PosterStyle, Region } from '@/lib/types';
 import { ink as inkEdge, sans } from '@/theme';
 
 import { coverSource } from './Cover';
@@ -30,19 +30,59 @@ export type PosterEvent = {
   end_date: string | null;
   cover_seed: number;
   cover_url?: string | null;
+  poster_style?: PosterStyle | null;
+  poster_color?: string | null;
+  poster_text_color?: string | null;
   women_only?: boolean;
 };
+
+/** The Poster styles a Host can pick, in the order the picker shows them. */
+export const POSTER_STYLES: { key: PosterStyle; label: string }[] = [
+  { key: 'photo', label: 'Photo' },
+  { key: 'framed', label: 'Framed' },
+  { key: 'block', label: 'Colour block' },
+  { key: 'wash', label: 'Colour wash' },
+];
+
+// Before Hosts could choose, the seed picked one of the first three layouts.
+const LEGACY: PosterStyle[] = ['photo', 'block', 'wash'];
+export const posterStyleOf = (e: Pick<PosterEvent, 'poster_style' | 'cover_seed'>): PosterStyle =>
+  e.poster_style ?? LEGACY[Math.abs(e.cover_seed) % 3];
+
+const PAPER = '#F6F1E7';
+const INK_DARK = '#191613';
+
+/** Colours a Host can give the poster: the frame, the block or the wash. */
+export const POSTER_COLOURS = ['#E8472A', '#1F3FD6', '#155F43', '#191613', '#F5B81E', '#F27FA0', '#6C5CE0', '#2F7F8F', '#F6F1E7', '#FFFFFF'];
+/** Colours for the poster's text. */
+export const POSTER_TEXT_COLOURS = ['#FFFFFF', '#191613', '#F6F1E7', '#F5B81E', '#E8472A', '#1F3FD6', '#155F43', '#F27FA0'];
+
+/** Whether a style has a poster colour to pick: Photo is all photograph. */
+export const hasPosterColour = (s: PosterStyle) => s !== 'photo';
+
+/** The colours a poster is drawn in: the Host's picks, else the style's defaults. */
+export function posterColours(e: PosterEvent, kind: PosterStyle) {
+  const ink = posterInk(e.region);
+  let bg = e.poster_color ?? (kind === 'framed' ? PAPER : ink.bg);
+  let fg = e.poster_text_color ?? (kind === 'photo' ? '#FFFFFF' : kind === 'framed' ? INK_DARK : ink.fg);
+  // Auto text never lands on its own colour: black on a black frame becomes white, and so on.
+  if (!e.poster_text_color && kind !== 'photo' && fg.toUpperCase() === bg.toUpperCase()) fg = fg === INK_DARK ? '#FFFFFF' : INK_DARK;
+  // Likewise an Auto poster colour under text picked in the same colour.
+  if (e.poster_text_color && !e.poster_color && kind !== 'photo' && fg.toUpperCase() === bg.toUpperCase()) bg = fg === INK_DARK ? PAPER : INK_DARK;
+  return { bg, fg };
+}
 
 /**
  * Every event gets a poster made from its own details, set the way trail and
  * gig posters are: a photograph, the name big in lowercase, the
- * dates in small type. Three layouts, picked by the event's seed. All sizes
- * are fractions of the poster's width so it holds together at any size.
+ * dates in small type. The Host picks the Poster style; older events without
+ * one get a layout from their seed. All sizes are fractions of the poster's
+ * width so it holds together at any size.
  */
-export function Poster({ event, style, layout }: { event: PosterEvent; style?: StyleProp<ViewStyle>; layout?: 0 | 1 | 2 }) {
+export function Poster({ event, style, layout }: { event: PosterEvent; style?: StyleProp<ViewStyle>; layout?: PosterStyle }) {
   const [w, setW] = useState(0);
-  const ink = posterInk(event.region);
-  const kind = layout ?? ((Math.abs(event.cover_seed) % 3) as 0 | 1 | 2);
+  const kind = layout ?? posterStyleOf(event);
+  const { bg, fg } = posterColours(event, kind);
   const src = coverSource(event.region, event.cover_seed, event.cover_url);
   const name = event.title || 'Your trek';
   const size = w * (name.length <= 14 ? 0.125 : name.length <= 24 ? 0.1 : name.length <= 38 ? 0.085 : 0.074);
@@ -69,41 +109,55 @@ export function Poster({ event, style, layout }: { event: PosterEvent; style?: S
   );
 
   return (
-    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ aspectRatio: 0.8, backgroundColor: ink.bg, overflow: 'hidden', borderRadius: 4 }, style]}>
-      {w === 0 ? null : kind === 0 ? (
+    <View onLayout={(e) => setW(e.nativeEvent.layout.width)} style={[{ aspectRatio: 0.8, backgroundColor: bg, overflow: 'hidden', borderRadius: 4 }, style]}>
+      {w === 0 ? null : kind === 'framed' ? (
+        // A print on paper: the photograph inset, the name set under it.
+        <View style={{ flex: 1, padding: pad, gap: w * 0.035 }}>
+          <View style={{ flex: 1, borderRadius: 2, overflow: 'hidden' }}>
+            <Image source={src} style={{ flex: 1 }} contentFit="cover" transition={150} />
+          </View>
+          <View style={{ gap: w * 0.02 }}>
+            {title(fg, 2)}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: pad }}>
+              {small(place, fg, 0.75)}
+              {small(when, fg, 0.75)}
+            </View>
+          </View>
+        </View>
+      ) : kind === 'photo' ? (
         // Full photograph, name across the bottom.
         <>
           <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
           <LinearGradient colors={['rgba(0,0,0,0.45)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0)', 'rgba(0,0,0,0.78)']} locations={[0, 0.22, 0.45, 1]} style={StyleSheet.absoluteFill} />
           <View style={{ flex: 1, padding: pad, justifyContent: 'space-between' }}>
-            {meta('#FFFFFF')}
+            {meta(fg)}
             <View style={{ gap: w * 0.02 }}>
-              {small(place, '#FFFFFF', 0.9)}
-              {title('#FFFFFF', 4)}
+              {small(place, fg, 0.9)}
+              {title(fg, 4)}
             </View>
           </View>
         </>
-      ) : kind === 1 ? (
+      ) : kind === 'block' ? (
         // Flat colour with the name on top, photograph below.
         <>
           <View style={{ padding: pad, paddingBottom: pad * 0.8, gap: w * 0.03 }}>
-            {meta(ink.fg)}
-            {title(ink.fg, 3)}
+            {meta(fg)}
+            {title(fg, 3)}
           </View>
           <View style={{ flex: 1, marginHorizontal: pad, marginBottom: pad }}>
             <Image source={src} style={{ flex: 1 }} contentFit="cover" transition={150} />
           </View>
         </>
       ) : (
-        // Photograph washed in the region's colour, name set large over it.
+        // Photograph washed in the poster colour, name set large over it.
         <>
           <Image source={src} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} />
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: ink.bg, opacity: 0.62 }]} />
+          <View style={[StyleSheet.absoluteFill, { backgroundColor: bg, opacity: 0.62 }]} />
           <View style={{ flex: 1, padding: pad, justifyContent: 'space-between' }}>
-            {title(ink.fg, 4)}
+            {title(fg, 4)}
             <View style={{ gap: w * 0.015 }}>
-              {small(place, ink.fg)}
-              {meta(ink.fg)}
+              {small(place, fg)}
+              {meta(fg)}
             </View>
           </View>
         </>

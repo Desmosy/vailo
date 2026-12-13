@@ -14,7 +14,13 @@ import {
   useSendDirectMessage,
   useSendEventMessage,
   useEvent,
-  useEventMessages, useBlocked } from '@/lib/api';
+  useEventMessages,
+  useOlderDirectMessages,
+  useOlderEventMessages,
+  useBlocked,
+  useRequestsBetween,
+} from '@/lib/api';
+import { RequestCard } from '@/components/RequestCard';
 import { useAuth } from '@/lib/auth';
 import { compactRange } from '@/lib/format';
 import { eventState } from '@/lib/event';
@@ -29,7 +35,7 @@ export default function ChatScreen() {
   }, [ready, userId]);
 
   if (!userId) return <Loading />;
-  return kind === 'dm' ? <DirectChat me={userId} other={id} /> : <GroupChat me={userId} eventId={id} />;
+  return kind === 'dm' ? <DirectChat key={userId + id} me={userId} other={id} /> : <GroupChat key={userId + id} me={userId} eventId={id} />;
 }
 
 function GroupChat({ me, eventId }: { me: string; eventId: string }) {
@@ -40,6 +46,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
   // People going, and a verified guide assigned to the trek.
   const member = !!state && (state.isGoing || state.guideInChat);
   const messages = useEventMessages(eventId, 'group', member);
+  const older = useOlderEventMessages(eventId, 'group');
   const send = useSendEventMessage(eventId, 'group', me);
 
   if (event.isLoading) return <Loading />;
@@ -82,7 +89,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
               {event.data.title}
             </T>
             <T v="small" tone="text2">
-              {compactRange(event.data.start_date, event.data.end_date)} · {going.length} in the group
+              {event.data.status === 'cancelled' ? 'Cancelled · Chat remains open' : `${compactRange(event.data.start_date, event.data.end_date)} · ${going.length} in the group`}
             </T>
           </View>
         </Pressable>
@@ -99,6 +106,7 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
         showNames
         messages={messages.data}
         loading={messages.isLoading}
+        older={older}
         onSend={(body) => send.mutateAsync(body)}
         error={send.error?.message}
         emptyText="This is the start of the group chat. Say hi and sort out where to meet."
@@ -112,9 +120,11 @@ function DirectChat({ me, other }: { me: string; other: string }) {
   const wide = useWide();
   const person = useProfile(other);
   const messages = useDirectMessages(me, other);
+  const older = useOlderDirectMessages(me, other);
   const send = useSendDirectMessage(me, other);
   const blocks = useBlocked(me);
   const iBlocked = !!blocks.data?.has(other);
+  const requests = useRequestsBetween(me, other);
 
   if (person.isLoading) return <Loading />;
 
@@ -153,11 +163,22 @@ function DirectChat({ me, other }: { me: string; other: string }) {
           </View>
         </Pressable>
       </Link>
+      {requests.data?.length ? (
+        // Join Requests between the two, with the note, before the messages.
+        <View style={{ paddingHorizontal: space[4], paddingVertical: space[3], borderBottomWidth: 1, borderBottomColor: t.border, alignItems: 'center' }}>
+          <View style={{ width: '100%', maxWidth: 560, gap: space[2] }}>
+            {requests.data.slice(0, 2).map((r) => (
+              <RequestCard key={r.id} request={r} me={me} />
+            ))}
+          </View>
+        </View>
+      ) : null}
       <Chat
         me={me}
         showNames={false}
         messages={messages.data}
         loading={messages.isLoading}
+        older={older}
         onSend={(body) => send.mutateAsync(body)}
         error={send.error?.message}
         emptyText={`Start the conversation with ${person.data.name.split(' ')[0]}.`}

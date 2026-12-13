@@ -23,8 +23,10 @@ export default function StatusPage() {
       <Page maxWidth={560}>
         {status.isLoading ? (
           <Loading />
+        ) : v?.left_group ? (
+          <Empty title={`${v.first_name} is no longer on this trek`} body={v.title} />
         ) : !v ? (
-          <Empty title="This link doesn't work" body="It may have been copied wrongly. Ask for the link again." />
+          <Empty title="This link doesn't work" body="It may have expired. Links expire the day after the trek ends." />
         ) : (
           <View style={{ gap: space[5] }}>
             <View style={{ gap: space[1] }}>
@@ -52,7 +54,7 @@ export default function StatusPage() {
               <Card style={{ padding: space[5] }}>
                 <T v="strong">No check-ins yet</T>
                 <T v="small" tone="text2">
-                  Check-ins start the day before the trek.
+                  Check-ins start on the first day of the trek.
                 </T>
               </Card>
             ) : (
