@@ -63,13 +63,14 @@ async function allPages<T>(page: (from: number, to: number) => PromiseLike<{ dat
   }
 }
 
+/** Treks people can still ask to join: open and starting after today. Joining closes on the start date. */
 export function useEvents() {
   return useQuery({
     queryKey: ['events', useViewer()],
     queryFn: async () => {
       const first = today();
       return allPages<Event>((from, to) => supabase.from('events').select(EVENT_SELECT)
-        .eq('status', 'open').gte('end_date', first).order('start_date').order('id').range(from, to));
+        .eq('status', 'open').gt('start_date', first).order('start_date').order('id').range(from, to));
     },
   });
 }

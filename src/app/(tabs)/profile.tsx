@@ -22,6 +22,7 @@ import { ReviewsAbout, Standing } from '@/components/Record';
 import { SignedOut } from '@/components/SignedOut';
 import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
+import { SiteLinks } from '@/components/SiteLinks';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
 import { Button, Card, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
@@ -82,6 +83,7 @@ export default function MyProfile() {
             <Button label="Sign out" variant="destructive" onPress={() => signOut().catch(signOutFailed)} full />
           </View>
         )}
+        {editing ? null : <SiteLinks />}
       </Page>
     </View>
   );

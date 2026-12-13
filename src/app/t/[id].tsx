@@ -8,6 +8,8 @@ import { Image } from 'expo-image';
 
 import { EmergencyContactPrompt } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
+import { Gallery } from '@/components/Gallery';
+import { PhoneTabBar } from '@/components/PhoneTabBar';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
 import { Shelf } from '@/components/Shelf';
@@ -173,9 +175,7 @@ export default function EventPage() {
           </View>
         ) : (
           <View style={{ gap: space[6] }}>
-            <View style={{ width: '70%', maxWidth: 300, alignSelf: 'center' }}>
-              <Poster event={t} />
-            </View>
+            <Gallery event={t} photos={photos} />
             <Header event={t} />
             <Ticket event={t} />
             {story}
@@ -200,6 +200,7 @@ export default function EventPage() {
           </View>
         ) : null}
       </Page>
+      <PhoneTabBar />
     </View>
   );
 }

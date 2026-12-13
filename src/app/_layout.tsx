@@ -73,6 +73,11 @@ export default function RootLayout() {
     if (loaded || fontError) SplashScreen.hideAsync();
   }, [loaded, fontError]);
 
+  // Wide screens stay hidden until the first real layout (see +html.tsx).
+  useEffect(() => {
+    if (typeof document !== 'undefined') document.documentElement.classList.add('ready');
+  }, []);
+
   // Web: the filters that give heading letters a soft, slightly uneven printed edge (see `ink` in theme.ts).
   // Slow noise and a gentle threshold: the edge wobbles a little but never turns jagged or grainy.
   useEffect(() => {

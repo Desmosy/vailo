@@ -122,7 +122,7 @@ export function Page({
       style={{ flex: 1, backgroundColor: t.bg }}
       keyboardShouldPersistTaps="handled"
       refreshControl={onRefresh && Platform.OS !== 'web' ? <RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={t.text2} /> : undefined}
-      contentContainerStyle={{ paddingTop: wide ? HEADER : 0, paddingBottom: (footer ? 0 : space[12]) + insets.bottom, alignItems: 'center' }}>
+      contentContainerStyle={{ paddingTop: wide ? HEADER : 0, paddingBottom: (footer && wide ? 0 : space[12]) + insets.bottom, alignItems: 'center' }}>
       {room > 0 ? (
         <View accessibilityLiveRegion="polite" style={{ height: room, alignItems: 'center', justifyContent: 'flex-end', paddingBottom: 6, overflow: 'hidden' }}>
           <View style={{ opacity: refreshing ? 1 : Math.min(1, pull / PULL), transform: [{ rotate: refreshing ? '0deg' : `${pull * 4}deg` }] }}>
@@ -132,7 +132,8 @@ export function Page({
       ) : null}
       <View style={{ width: '100%', maxWidth, paddingHorizontal: wide ? space[6] : space[4], paddingTop: wide ? space[3] : space[2] }}>
         {children}
-        {footer ? <Footer /> : null}
+        {/* Phones have the tab bar; the footer's links live on the Profile tab (SiteLinks). */}
+        {footer && wide ? <Footer /> : null}
       </View>
     </ScrollView>
   );

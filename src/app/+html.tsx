@@ -28,6 +28,12 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:image:height" content="504" />
         <meta name="twitter:card" content="summary_large_image" />
         <ScrollViewStyleReset />
+        {/* The built page is the phone layout. On a wide screen, wait for the app to lay itself
+            out before showing it, so the phone layout does not flash first. */}
+        <style dangerouslySetInnerHTML={{ __html: '@media (min-width:900px){html:not(.ready) body{visibility:hidden}}' }} />
+        <noscript>
+          <style dangerouslySetInnerHTML={{ __html: 'body{visibility:visible!important}' }} />
+        </noscript>
         {headNodes}
       </head>
       <body {...bodyAttributes}>
