@@ -5,8 +5,8 @@ export const article: Article = {
   title: 'Mardi Himal: a ridge walk under Machapuchare',
   description: 'The Mardi Himal trek from Pokhara in about 5 days: forest camps, the open ridge to High Camp, and the view base camp at 4,500 m.',
   routeKey: 'mardi',
-  status: 'draft',
-  updated: '2026-12-10',
+  status: 'published',
+  updated: '2026-12-13',
   body: `
 Mardi Himal climbs a ridge straight towards Machapuchare, the Fishtail. It is short, close to Pokhara, and gets you high quickly, which is both the appeal and the thing to watch.
 
@@ -20,11 +20,11 @@ Mardi Himal climbs a ridge straight towards Machapuchare, the Fishtail. It is sh
 ## Things to know
 
 - Teahouses on the ridge are small and few. In season, beds go early.
-- The ridge above High Camp is exposed in wind and snow. Turn back if the weather closes in. {{check: Whether the upper view point and base camp are reachable in winter.}}
+- The ridge above High Camp is exposed in wind and snow. Turn back if the weather closes in. In winter, snow often stops groups at High Camp or the upper view point.
 
 ## Permits
 
-An Annapurna Conservation Area permit. {{check: Current fee and guide rules.}}
+An Annapurna Conservation Area permit. Foreign trekkers are also asked for a TIMS card, issued through a registered agency, and since April 2023 the national rule says they must walk with a licensed guide. Nepali citizens don't need either. Fees change, so ask for the current price when you buy the permit in Kathmandu or Pokhara.
 
 ## Walking it with others
 

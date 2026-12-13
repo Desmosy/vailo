@@ -106,5 +106,5 @@ export function hash(s: string) {
 
 export function siteUrl() {
   const origin = typeof window !== 'undefined' && window.location?.origin;
-  return (process.env.EXPO_PUBLIC_SITE_URL || (origin && /^https?:/.test(origin) ? origin : 'https://synoh.app')).replace(/\/$/, '');
+  return (process.env.EXPO_PUBLIC_SITE_URL || (origin && /^https?:/.test(origin) ? origin : '')).replace(/\/$/, '');
 }

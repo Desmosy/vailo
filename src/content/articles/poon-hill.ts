@@ -5,8 +5,8 @@ export const article: Article = {
   title: 'Poon Hill: a short trek with a big sunrise',
   description: 'The Poon Hill trek from Pokhara in about 4 days: Ghorepani, sunrise over Dhaulagiri and Annapurna, and the loop back through Ghandruk.',
   routeKey: 'poon-hill',
-  status: 'draft',
-  updated: '2026-12-10',
+  status: 'published',
+  updated: '2026-12-13',
   body: `
 Poon Hill is the short trek people choose when they have a few days around Pokhara. It stays below 3,300 m, so altitude is rarely a problem, but there are a lot of stone steps.
 
@@ -23,7 +23,7 @@ A first multi-day trek, or a group with mixed experience. In spring the forest a
 
 ## Permits
 
-An Annapurna Conservation Area permit. {{check: Current fee and guide rules.}}
+An Annapurna Conservation Area permit. Foreign trekkers are also asked for a TIMS card, issued through a registered agency, and since April 2023 the national rule says they must walk with a licensed guide. Nepali citizens don't need either. Fees change, so ask for the current price when you buy the permit in Kathmandu or Pokhara.
 
 ## Walking it with others
 

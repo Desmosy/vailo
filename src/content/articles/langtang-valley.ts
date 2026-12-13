@@ -5,14 +5,14 @@ export const article: Article = {
   title: 'Langtang Valley: the big valley closest to Kathmandu',
   description: 'The Langtang Valley trek in about 8 days: the drive to Syabrubesi, Lama Hotel, Kyanjin Gompa, Kyanjin Ri, permits and seasons.',
   routeKey: 'langtang',
-  status: 'draft',
-  updated: '2026-12-10',
+  status: 'published',
+  updated: '2026-12-13',
   body: `
 Langtang is a day's drive north of Kathmandu, with no flight. The valley was badly hit by the 2015 earthquake and has been rebuilt. Walking it supports the families who run its teahouses.
 
 ## How the days usually go
 
-- Drive from Kathmandu to Syabrubesi. {{check: Current road conditions and how long the drive takes.}}
+- Drive from Kathmandu to Syabrubesi. Allow seven to nine hours. The road is rough in places, and landslides can close it in the monsoon.
 - Through forest along the river to Lama Hotel.
 - Up to Langtang village, where the valley opens out.
 - Kyanjin Gompa, with a rest day for Kyanjin Ri or Tserko Ri.
@@ -24,7 +24,7 @@ Kyanjin Gompa is at 3,870 m and Kyanjin Ri at 4,773 m. Spending two nights at Ky
 
 ## Permits
 
-Langtang National Park entry. {{check: Current fee, and TIMS or licensed guide rules for foreign trekkers.}}
+Langtang National Park entry. Foreign trekkers are also asked for a TIMS card, issued through a registered agency, and since April 2023 the national rule says they must walk with a licensed guide. Nepali citizens don't need either. Fees change, so ask for the current price when you buy the permit.
 
 ## Walking it with others
 

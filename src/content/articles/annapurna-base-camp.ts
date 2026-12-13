@@ -5,8 +5,8 @@ export const article: Article = {
   title: 'Annapurna Base Camp: into the Sanctuary in 9 days',
   description: 'The Annapurna Base Camp trek from Pokhara: Ghandruk, Chhomrong, the gorge to the Sanctuary, permits and seasons.',
   routeKey: 'abc',
-  status: 'draft',
-  updated: '2026-12-10',
+  status: 'published',
+  updated: '2026-12-13',
   body: `
 Annapurna Base Camp sits in a ring of peaks called the Sanctuary. The trek starts a short drive from Pokhara and needs no flights, which makes it one of the easiest big treks to plan.
 
@@ -20,12 +20,12 @@ Annapurna Base Camp sits in a ring of peaks called the Sanctuary. The trek start
 
 ## Things to know
 
-- The gorge above Deurali has avalanche risk after heavy snow. Ask in Chhomrong before going up. {{check: Current advice on the avalanche section in late winter and spring.}}
+- The gorge above Deurali has avalanche risk after heavy snow. Ask in Chhomrong before going up. The risk is highest in late winter and spring, and after any big snowfall. Lodge owners know the day's conditions.
 - Rooms in the Sanctuary fill up in October and November. Groups often book ahead from Chhomrong.
 
 ## Permits
 
-You need an Annapurna Conservation Area permit. {{check: Current fee, and whether a TIMS card or a licensed guide is required for foreign trekkers.}}
+You need an Annapurna Conservation Area permit. Foreign trekkers are also asked for a TIMS card, issued through a registered agency, and since April 2023 the national rule says they must walk with a licensed guide. Nepali citizens don't need either. Fees change, so ask for the current price when you buy the permit in Kathmandu or Pokhara.
 
 ## Walking it with others
 

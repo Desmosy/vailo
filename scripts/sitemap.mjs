@@ -4,11 +4,12 @@
 //
 // Usage: node scripts/sitemap.mjs   (run by `npm run build:web`)
 
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-const site = (process.env.EXPO_PUBLIC_SITE_URL || 'https://synoh.app').replace(/\/$/, '');
+// No address yet: write no sitemap, so nothing points search engines at a domain we don't own.
+const site = (process.env.EXPO_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 
 const PAGES = ['/', '/blog', '/guides', '/about', '/safety', '/terms', '/privacy'];
 
@@ -27,6 +28,16 @@ for (const a of articles) {
   if (!a.slug || !a.status || !a.updated) throw new Error(`${a.file}: slug, status and updated must be plain strings.`);
 }
 
+const robotsPath = join(root, 'public/robots.txt');
+const robots = readFileSync(robotsPath, 'utf8').replace(/\n?Sitemap: .*\n?/g, '\n').trimEnd();
+
+if (!site) {
+  rmSync(join(root, 'public/sitemap.xml'), { force: true });
+  writeFileSync(robotsPath, `${robots}\n`);
+  console.log('sitemap.xml: skipped. Set EXPO_PUBLIC_SITE_URL to the site address to write it.');
+  process.exit(0);
+}
+
 const published = articles.filter((a) => a.status === 'published');
 const urls = [
   ...PAGES.map((p) => `  <url><loc>${site}${p === '/' ? '/' : p}</loc></url>`),
@@ -38,8 +49,6 @@ writeFileSync(
   `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join('\n')}\n</urlset>\n`,
 );
 
-const robotsPath = join(root, 'public/robots.txt');
-const robots = readFileSync(robotsPath, 'utf8').replace(/\n?Sitemap: .*\n?/g, '\n').trimEnd();
 writeFileSync(robotsPath, `${robots}\n\nSitemap: ${site}/sitemap.xml\n`);
 
 console.log(`sitemap.xml: ${urls.length} pages (${published.length} of ${articles.length} articles published) at ${site}`);

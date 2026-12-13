@@ -5,14 +5,14 @@ export const article: Article = {
   title: 'Manaslu Circuit: a remote loop over Larkya La',
   description: 'Planning the Manaslu Circuit: the restricted area rules, the climb to Samagaun, crossing Larkya La at 5,106 m, and finding a group.',
   routeKey: 'manaslu',
-  status: 'draft',
-  updated: '2026-12-10',
+  status: 'published',
+  updated: '2026-12-13',
   body: `
-Manaslu goes round the world's eighth highest mountain. It is wilder and quieter than the Annapurna Circuit, and because it is a restricted area, you cannot walk it alone.
+Manaslu goes round the world's eighth highest mountain. It is wilder and quieter than the Annapurna Circuit, and because it is a restricted area, you cannot walk it without a guide.
 
 ## Rules first
 
-The Manaslu restricted area permit is only issued to groups of at least two trekkers, through a registered agency, with a licensed guide. {{check: Current minimum group size, agency and guide rules, and permit fees by season.}} This is one of the treks where finding people to go with is not optional.
+The Manaslu restricted area permit is only issued through a registered agency, and you must walk with a licensed guide. Until March 2026 it also needed at least two trekkers. One person can now get it alone, but the guide and agency cost the same, so a group to split them with still matters here more than anywhere.
 
 ## How the days usually go
 
@@ -24,10 +24,10 @@ The Manaslu restricted area permit is only issued to groups of at least two trek
 
 ## Permits
 
-The Manaslu restricted area permit, the Manaslu Conservation Area permit, and the Annapurna Conservation Area permit for the last days. {{check: All three fees.}}
+The Manaslu restricted area permit, the Manaslu Conservation Area permit, and the Annapurna Conservation Area permit for the last days. The restricted area permit costs more from September to November than in the rest of the year. Your agency arranges all three, so ask it for the current prices.
 
 ## Walking it with others
 
-Below are groups on Synoh walking Manaslu. If none fit, post your own dates: you need at least one other person to get the permit.
+Below are groups on Synoh walking Manaslu. If none fit, post your own dates and split the guide and agency with whoever joins.
 `,
 };

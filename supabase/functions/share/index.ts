@@ -22,7 +22,7 @@ import { cardElement, type CardData, type CardSize, SIZES } from './card.ts';
 const PROJECT = Deno.env.get('SUPABASE_URL')!;
 const local = ['localhost', '127.0.0.1', 'kong'].includes(new URL(PROJECT).hostname);
 const SHARE_BASE = (Deno.env.get('SHARE_BASE_URL') || (local ? 'http://127.0.0.1:54321' : PROJECT) + '/functions/v1/share').replace(/\/$/, '');
-const APP_URL = (Deno.env.get('APP_URL') || (local ? 'http://localhost:8081' : 'https://synoh.app')).replace(/\/$/, '');
+const APP_URL = (Deno.env.get('APP_URL') || (local ? 'http://localhost:8081' : '')).replace(/\/$/, '');
 const KEY = /^[a-z0-9-]{3,40}$/;
 const BOTS = /bot|crawl|spider|facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegram|slack|discord|twitter|linkedin|preview|embed/i;
 
@@ -67,6 +67,8 @@ async function resolve(key: string): Promise<Link | null> {
 }
 
 async function linkPage(req: Request, key: string) {
+  // No website address set yet: say so rather than send people to a domain we don't own.
+  if (!APP_URL) return new Response('This link is not set up yet.', { status: 503 });
   const link = await resolve(key);
   if (!link) return new Response('Not found', { status: 404 });
   const data = await load(link);
