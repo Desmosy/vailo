@@ -20,7 +20,15 @@ They must all name the same address. With `EXPO_PUBLIC_SHARE_URL` and `SHARE_BAS
 | `.env.production` | `EXPO_PUBLIC_SHARE_URL` (what "Copy link" and the share sheet use) | `https://synoh.app` |
 | Supabase secret on the `share` function | `SHARE_BASE_URL` (what the card prints and previews use) | `https://synoh.app` |
 
-The function's `APP_URL`, where links finally lead, defaults to `https://synoh.app` and needs no secret.
+The function's `APP_URL`, where links finally lead, defaults to `https://synoh.app` since commit `1eb0bae`. Older deployed versions had no default and answered every link with "This link is not set up yet." (503). If you see that, either redeploy the function from main or set the secret `APP_URL=https://synoh.app`.
+
+The function is deployed separately from the site: a change under `supabase/functions/share` reaches production only with
+
+```bash
+supabase functions deploy share --project-ref fescqeroqdcmuefbcxye --use-api
+```
+
+Setting secrets needs the Owner or Administrator role in the Supabase organisation.
 
 ## Changing it
 
