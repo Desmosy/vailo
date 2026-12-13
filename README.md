@@ -35,6 +35,7 @@ npm run dev:code -- you@example.com     # or open Mailpit at http://127.0.0.1:54
 | `assets/photos` | Openly licensed photos and their `credits.json`. |
 | `supabase/migrations` | Tables, row level security, and the join/approve functions. |
 | `supabase/seed.sql` | Demo people and treks for local development only. |
+| `docs/LAUNCH_CHECKLIST.md` | What is left before launch, in order. |
 | `docs/SHARE_LINKS.md` | How short share links (`synoh.app/s/…`) reach the share function, and the settings behind them. |
 | `HANDOFF.md` | Start here: design rules, what is built, what was tested, what is missing. |
 
