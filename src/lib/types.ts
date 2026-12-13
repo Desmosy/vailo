@@ -174,6 +174,8 @@ export type Event = {
   /** The Poster's text colour, as #RRGGBB. Null: the style's default. */
   poster_text_color: string | null;
   route_key: string | null;
+  /** The host's own stops along the way, each [place, metres]. Null: the route's usual stops, if any. */
+  stops: [place: string, metres: number][] | null;
   status: 'open' | 'cancelled';
   created_at: string;
   cancelled_at: string | null;
@@ -227,6 +229,7 @@ export type NewEvent = Pick<
   | 'poster_color'
   | 'poster_text_color'
   | 'route_key'
+  | 'stops'
 >;
 
 export type Message = {
@@ -328,6 +331,7 @@ export type EventEdit = Partial<
     | 'poster_style'
     | 'poster_color'
     | 'poster_text_color'
+    | 'stops'
     | 'min_level'
     | 'women_only'
     | 'female_guide_only'

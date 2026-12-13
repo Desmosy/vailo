@@ -1,4 +1,4 @@
-import { CalendarDays, Check, ImagePlus, Minus, Plus, Sparkles } from '@/components/Icon';
+import { CalendarDays, Check, ImagePlus, Minus, Plus, Sparkles, X } from '@/components/Icon';
 import { useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, TextInput, View, useWindowDimensions } from 'react-native';
 
@@ -29,6 +29,19 @@ const GUIDE_SHORT: Record<GuideChoice, string> = {
  * the group size and the guide are left out: the host changes those on the
  * trek page, where the rules for a full group live.
  */
+type StopDraft = { key: number; place: string; metres: string };
+
+let stopSeq = 0;
+const nextStopKey = () => ++stopSeq;
+
+const stopDrafts = (stops: [string, number][]): StopDraft[] => stops.map(([place, m]) => ({ key: nextStopKey(), place, metres: String(m) }));
+
+/** The filled-in rows as [place, metres]. Fewer than two is no chart, so null. */
+function cleanStops(rows: StopDraft[]): [string, number][] | null {
+  const done = rows.filter((r) => r.place.trim() && /^\d{1,4}$/.test(r.metres.trim())).map((r): [string, number] => [r.place.trim(), Number(r.metres)]);
+  return done.length >= 2 ? done : null;
+}
+
 export function EventForm({
   userId,
   initial,
@@ -94,6 +107,8 @@ export function EventForm({
   const [posterOpen, setPosterOpen] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const [routeKey, setRouteKey] = useState<string | null>(initial?.route_key ?? null);
+  // The stops on the altitude chart: the host's own, or the chosen route's usual ones to start from.
+  const [stops, setStops] = useState<StopDraft[]>(() => stopDrafts(initial?.stops ?? ROUTES.find((r) => r.key === initial?.route_key)?.stops ?? []));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A host who is a woman can keep or change women-only; an existing women-only trek keeps showing it.
@@ -108,6 +123,7 @@ export function EventForm({
     if (startPoint === route.start_point) setStartPoint('');
     if (altitude === String(route.max_altitude_m)) setAltitude('');
     if (title === route.name) setTitle('');
+    if (JSON.stringify(cleanStops(stops)) === JSON.stringify(route.stops)) setStops([]);
     if (difficulty === route.difficulty) setDifficulty('moderate');
     if (meetPlace === route.start_point) {
       setMeetPlace('');
@@ -122,6 +138,7 @@ export function EventForm({
     setStartPoint(r.start_point);
     setDifficulty(r.difficulty);
     setAltitude(String(r.max_altitude_m));
+    setStops(stopDrafts(r.stops));
     if (start) setEnd(addDays(start, r.days - 1));
   }
 
@@ -169,6 +186,7 @@ export function EventForm({
     poster_color: hasPosterColour(posterStyle) ? posterColor : null,
     poster_text_color: posterTextColor,
     route_key: routeKey,
+    stops: cleanStops(stops),
   };
 
   function submit() {
@@ -183,6 +201,10 @@ export function EventForm({
     if (meetPlace.trim() && meetPlace.trim().length < 2) return setError('Add where the group meets.');
     if (!editing && guide !== 'none' && capacity < 3) return setError('With a guide, the group needs at least 3 places: you, the guide and one more.');
     if (alt != null && (!/^\d+$/.test(altitude) || !Number.isInteger(alt) || alt < 0 || alt > 8849)) return setError('Highest point should be in metres, up to 8,849.');
+    if (stops.some((row) => row.place.trim() && !/^\d{1,4}$/.test(row.metres.trim()))) return setError('Give each stop a height in metres.');
+    if (stops.some((row) => !row.place.trim() && row.metres.trim())) return setError('Give each stop a name.');
+    if (stops.some((row) => Number(row.metres) > 8849)) return setError('Stop heights should be in metres, up to 8,849.');
+    if (cleanStops(stops) === null && stops.some((row) => row.place.trim())) return setError('Add at least two stops, or clear them.');
     if (cost != null && (!Number.isFinite(cost) || cost < 0 || cost > 20000)) return setError('Cost should be a number in US dollars.');
     setError(null);
     const place = meetPlace.trim();
@@ -509,6 +531,54 @@ export function EventForm({
               maxLength={5}
             />
           </View>
+        </View>
+        <View style={{ gap: space[2] }}>
+          <View>
+            <T v="label">Stops along the way</T>
+            <T v="small" tone="text2">
+              Optional. Each place and its height draw the altitude chart on your trek page.
+            </T>
+          </View>
+          {stops.map((row, i) => (
+            <View key={row.key} style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+              <Input
+                autoComplete="off"
+                accessibilityLabel={`Stop ${i + 1}, place`}
+                placeholder={i === 0 ? 'Nayapul' : 'Place'}
+                value={row.place}
+                onChangeText={(place) => setStops((rows) => rows.map((r) => (r.key === row.key ? { ...r, place } : r)))}
+                maxLength={60}
+                style={{ flex: 2 }}
+              />
+              <Input
+                autoComplete="off"
+                accessibilityLabel={`Stop ${i + 1}, height in metres`}
+                placeholder="m"
+                keyboardType="number-pad"
+                value={row.metres}
+                onChangeText={(v) => setStops((rows) => rows.map((r) => (r.key === row.key ? { ...r, metres: v.replace(/\D/g, '') } : r)))}
+                maxLength={4}
+                style={{ flex: 1 }}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Remove stop ${i + 1}`}
+                hitSlop={8}
+                onPress={() => setStops((rows) => rows.filter((r) => r.key !== row.key))}
+                style={pstyle(({ hovered }) => [{ padding: 6, borderRadius: radius.pill }, hovered && { backgroundColor: t.pill }])}>
+                <X size={18} color={t.text} />
+              </Pressable>
+            </View>
+          ))}
+          {stops.length < 20 ? (
+            <Button
+              label="Add a stop"
+              size="sm"
+              variant="secondary"
+              style={{ alignSelf: 'flex-start' }}
+              onPress={() => setStops((rows) => [...rows, { key: nextStopKey(), place: '', metres: '' }])}
+            />
+          ) : null}
         </View>
       </Section>
 

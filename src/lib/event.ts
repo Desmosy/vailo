@@ -123,6 +123,7 @@ const EDITABLE = [
   'poster_style',
   'poster_color',
   'poster_text_color',
+  'stops',
   'min_level',
   'women_only',
   'female_guide_only',
@@ -136,7 +137,9 @@ const EDITABLE = [
 export function describeEdit(event: Event, next: NewEvent) {
   const changes: EventEdit = {};
   for (const k of EDITABLE) {
-    if (next[k] !== event[k]) (changes as Record<string, unknown>)[k] = next[k];
+    // Stops are a list, so they are compared by what they hold.
+    const same = k === 'stops' ? JSON.stringify(next[k] ?? null) === JSON.stringify(event[k] ?? null) : next[k] === event[k];
+    if (!same) (changes as Record<string, unknown>)[k] = next[k];
   }
   const big: string[] = [];
   if (next.start_date !== event.start_date || next.end_date !== event.end_date) big.push('the dates');

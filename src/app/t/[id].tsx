@@ -98,6 +98,8 @@ export default function EventPage() {
   const s = eventState(t, userId);
   const r = regionOf(t.region);
   const route = routeOf(t.route_key);
+  // The host's own stops win over the route's usual ones.
+  const stops = t.stops ?? route?.stops ?? [];
   const nearby = (others.data ?? []).filter((o) => o.region === t.region && o.id !== t.id);
   // A cancelled trek points people at the closest dates in the same region.
   const similar = s.isCancelled
@@ -120,9 +122,9 @@ export default function EventPage() {
           <T v="lead">{t.description}</T>
         </View>
       ) : null}
-      {route && route.stops.length > 1 ? (
+      {stops.length > 1 ? (
         <View>
-          <SectionTitle sub={`From ${metres(route.stops[0][1])} up to ${metres(route.max_altitude_m)}`}>Altitude along the way</SectionTitle>
+          <SectionTitle sub={`From ${metres(stops[0][1])} up to ${metres(Math.max(...stops.map((x) => x[1])))}`}>Altitude along the way</SectionTitle>
           <AltitudeProfile route={route} event={t} />
         </View>
       ) : null}

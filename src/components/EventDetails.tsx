@@ -41,19 +41,21 @@ export function Stats({ event, going }: { event: Event; going: number }) {
   );
 }
 
-/** Height of each usual stop along the route, as a filled line chart. */
-export function AltitudeProfile({ route, event }: { route: Route; event: Event }) {
+/** Height of each stop along the way, as a filled line chart: the host's own stops, or the route's usual ones. */
+export function AltitudeProfile({ route, event }: { route?: Route | null; event: Event }) {
   const t = useTheme();
   const ink = posterInk(event.region);
   const [w, setW] = useState(0);
   const H = 220;
   const pad = { l: 8, r: 8, t: 30, b: 8 };
-  const stops = route.stops;
+  const stops = event.stops ?? route?.stops ?? [];
+  if (stops.length < 2) return null;
   const max = Math.max(...stops.map((s) => s[1]));
   const min = Math.min(...stops.map((s) => s[1]));
   const lo = Math.max(0, min - (max - min) * 0.25);
   const x = (i: number) => pad.l + (i / (stops.length - 1)) * (w - pad.l - pad.r);
-  const y = (m: number) => pad.t + (1 - (m - lo) / (max - lo)) * (H - pad.t - pad.b);
+  // A host can enter stops that are all the same height; keep the scale from dividing by zero.
+  const y = (m: number) => pad.t + (1 - (m - lo) / Math.max(1, max - lo)) * (H - pad.t - pad.b);
   const line = stops.map((s, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)} ${y(s[1]).toFixed(1)}`).join(' ');
   const top = stops.findIndex((s) => s[1] === max);
   const fill = ink.bg === '#191613' ? t.accent : ink.bg;
@@ -96,7 +98,9 @@ export function AltitudeProfile({ route, event }: { route: Route; event: Event }
         ))}
       </View>
       <T v="small" tone="text3">
-        The usual stops on the {route.name} route, with rounded heights. This group's plan may differ, so read the host's plan.
+        {event.stops
+          ? 'The stops the host has planned, with rough heights.'
+          : `The usual stops on the ${route?.name} route, with rounded heights. This group's plan may differ, so read the host's plan.`}
       </T>
     </View>
   );
