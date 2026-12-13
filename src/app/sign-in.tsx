@@ -220,6 +220,8 @@ function PasswordStep({ head }: StepProps) {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A new account confirms its address with the code we email before it can sign in.
+  const [confirming, setConfirming] = useState(false);
   const address = email.trim().toLowerCase();
 
   async function sendReset() {
@@ -230,6 +232,18 @@ function PasswordStep({ head }: StepProps) {
     setBusy(false);
     if (error) return setError(/rate limit|security purposes/i.test(error.message) ? 'We just sent one. Wait a minute, then try again.' : error.message);
     setResetSent(true);
+  }
+
+  if (confirming) {
+    return (
+      <ConfirmCode
+        address={address}
+        onBack={() => {
+          setConfirming(false);
+          setError(null);
+        }}
+      />
+    );
   }
 
   if (forgot) {
@@ -292,9 +306,17 @@ function PasswordStep({ head }: StepProps) {
       ? await supabase.auth.signUp({ email: address, password })
       : await supabase.auth.signInWithPassword({ email: address, password });
     setBusy(false);
-    // Signed up but not signed in: the address has to be confirmed first.
-    if (!error && !data.session) return setError('Check your email to confirm your address, then sign in.');
+    // Signed up but not signed in: the address has to be confirmed with the emailed code first.
+    if (!error && !data.session) return setConfirming(true);
     if (!error) return; // The auth listener takes it from here.
+    if (/not confirmed/i.test(error.message)) {
+      // An account that never entered its code: send a fresh one and ask for it.
+      setBusy(true);
+      const resent = await supabase.auth.resend({ type: 'signup', email: address });
+      setBusy(false);
+      if (resent.error && !/rate limit|security purposes/i.test(resent.error.message)) return setError(resent.error.message);
+      return setConfirming(true);
+    }
     if (/already registered/i.test(error.message)) setError('That email already has an account. Sign in instead.');
     else if (/invalid login/i.test(error.message)) setError('That email and password do not match. New here? Create an account.');
     else setError(error.message);
@@ -364,6 +386,81 @@ function PasswordStep({ head }: StepProps) {
           </Pressable>
         </View>
       )}
+    </View>
+  );
+}
+
+/** After creating an account with a password: the 6-digit code from the confirmation email. */
+function ConfirmCode({ address, onBack }: { address: string; onBack: () => void }) {
+  const t = useTheme();
+  const [code, setCode] = useState('');
+  const [again, setAgain] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function verify(value: string) {
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.auth.verifyOtp({ email: address, token: value, type: 'signup' });
+    setBusy(false);
+    if (error) {
+      setError(/expired/i.test(error.message) ? 'That code has expired. Send a new one.' : 'That code did not work. Check it and try again.');
+      setCode('');
+    }
+    // On success the auth listener signs them in and moves on.
+  }
+
+  async function resend() {
+    setBusy(true);
+    setError(null);
+    const { error } = await supabase.auth.resend({ type: 'signup', email: address });
+    setBusy(false);
+    if (error) return setError(/rate limit|security purposes/i.test(error.message) ? 'We just sent one. Wait a minute, then try again.' : error.message);
+    setAgain(true);
+  }
+
+  return (
+    <View style={{ gap: space[5] }}>
+      <Head title="confirm your email">
+        We sent a 6-digit code to <T v="strong">{address}</T>. Enter it to finish creating your account.
+      </Head>
+      <View style={{ gap: space[3] }}>
+        <Input
+          autoFocus
+          accessibilityLabel="6-digit code"
+          placeholder="000000"
+          keyboardType="number-pad"
+          autoComplete="one-time-code"
+          textContentType="oneTimeCode"
+          maxLength={16}
+          value={code}
+          onChangeText={(v) => {
+            const digits = v.replace(/\D/g, '').slice(0, 6);
+            setCode(digits);
+            if (digits.length === 6) verify(digits);
+          }}
+          style={[styles.big, { fontSize: 26, letterSpacing: 8, height: 60, textAlign: 'center', fontFamily: sans.semibold }]}
+        />
+        <ErrorNote message={error} />
+        <Button label="Confirm" size="lg" onPress={() => verify(code)} loading={busy} disabled={code.length !== 6} full />
+      </View>
+      <View style={styles.links}>
+        <T v="small" tone="text2">
+          {again ? 'Sent a new code.' : 'No email yet?'}
+        </T>
+        <Pressable accessibilityRole="button" disabled={busy} onPress={resend} hitSlop={8}>
+          <T v="label" style={{ color: t.accent }}>
+            {again ? 'Send another' : 'Send a new code'}
+          </T>
+        </Pressable>
+      </View>
+      <View style={[styles.links, { marginTop: -space[3] }]}>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={onBack}>
+          <T v="label" style={{ textDecorationLine: 'underline' }}>
+            Use a different email
+          </T>
+        </Pressable>
+      </View>
     </View>
   );
 }
