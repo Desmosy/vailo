@@ -176,6 +176,11 @@ export function GroupInfo({ event, me, visible, onClose }: { event: Event; me: s
           {guide && !guideListed ? row({ id: guide.profile_id!, name: guide.name, avatar_url: null }, ['Guide'], false) : null}
         </View>
         {canRemove ? <InvitePeople event={event} flat /> : null}
+        {state.isHost && state.hasStarted && event.status === 'open' ? (
+          <T v="small" tone="text2">
+            The trek has started, so you can't remove people here. If someone is a problem, report one of their messages and our team will step in.
+          </T>
+        ) : null}
         <Button label="View the trek" variant="ghost" onPress={() => go(`/t/${event.id}`)} />
       </ScrollView>
       )}

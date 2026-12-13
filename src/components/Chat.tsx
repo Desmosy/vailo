@@ -1,4 +1,4 @@
-import { SendMark, X } from '@/components/Icon';
+import { More, Reply, SendMark, Smile, X } from '@/components/Icon';
 import * as Clipboard from 'expo-clipboard';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
@@ -32,6 +32,16 @@ function secondTap(last: { id: number; at: number }, id: number) {
   last.id = again ? 0 : id;
   last.at = again ? 0 : now;
   return again;
+}
+
+/** One line of the short menu under a message. */
+function MenuRow({ label, onPress }: { label: string; onPress: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={pstyle(({ hovered }) => [styles.menuRow, hovered && { backgroundColor: t.pill }])}>
+      <T v="small">{label}</T>
+    </Pressable>
+  );
 }
 
 const first = (name: string | undefined) => (name ?? 'Someone').split(' ')[0];
@@ -109,6 +119,8 @@ export function Chat({
   const [failed, setFailed] = useState<Outgoing[]>([]);
   /** The message whose actions are open. */
   const [open, setOpen] = useState<number | null>(null);
+  /** Which of them: the reactions, the short menu, or both after a hold on a touch screen. */
+  const [part, setPart] = useState<'react' | 'more' | 'all'>('all');
   const [confirmUnsend, setConfirmUnsend] = useState(false);
   const [copied, setCopied] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
@@ -156,15 +168,16 @@ export function Chat({
    * leave a heart. With a mouse, a click opens and closes them.
    */
   function tap(m: Message, mine: string | undefined) {
-    if (!TOUCH) return toggle(m.id);
     if (open !== null) return setOpen(null);
+    if (!TOUCH) return;
     if (secondTap(lastTap.current, m.id) && onReact && mine !== '❤️') onReact(m.id, '❤️');
   }
 
-  function toggle(id: number) {
+  function toggle(id: number, what: 'react' | 'more' | 'all' = 'all') {
     setConfirmUnsend(false);
     setCopied(false);
-    setOpen((now) => (now === id ? null : id));
+    setOpen(open === id && part === what ? null : id);
+    setPart(what);
   }
 
   async function deliver(message: Outgoing) {
@@ -223,25 +236,9 @@ export function Chat({
             for (const r of m.reactions ?? []) counts.set(r.emoji, (counts.get(r.emoji) ?? 0) + 1);
             const tally = [...counts.entries()];
 
-            return (
-              <View key={m.id}>
-                {newDay ? (
-                  <T v="micro" tone="text3" style={{ textAlign: 'center', marginVertical: space[4] }}>
-                    {dayLabel(m.created_at)}
-                  </T>
-                ) : null}
-                <View style={[styles.line, { justifyContent: mine ? 'flex-end' : 'flex-start', marginTop: grouped ? 3 : space[3] }]}>
-                  {!mine && showNames ? (
-                    <View style={{ width: 28, alignSelf: 'flex-start', marginTop: 20 }}>{!grouped && m.profile ? <Avatar person={m.profile} size={28} /> : null}</View>
-                  ) : null}
-                  <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                    {!mine && showNames && !grouped ? (
-                      <T v="micro" tone="text3" style={{ marginBottom: 3, marginLeft: 4 }}>
-                        {m.profile?.name} · {clock(m.created_at)}
-                      </T>
-                    ) : null}
-                    {isOpen && onReact ? (
-                          <View style={[styles.reactRow, { backgroundColor: t.bg, borderColor: t.border, marginBottom: 6 }]}>
+            // The reactions float over the chat, above the message, so nothing below moves.
+            const bar = isOpen && part !== 'more' && onReact ? (
+                          <View style={[styles.reactRow, styles.reactPop, TOUCH ? (mine ? { right: 0 } : { left: 0 }) : mine ? { right: -44 } : { left: -44 }, { backgroundColor: t.bg, borderColor: t.border }]}>
                             {REACTIONS.map((emoji) => {
                               const on = myReaction === emoji;
                               return (
@@ -260,11 +257,30 @@ export function Chat({
                               );
                             })}
                           </View>
-                        ) : null}
+                        ) : null;
+
+            return (
+              <View key={m.id}>
+                {newDay ? (
+                  <T v="micro" tone="text3" style={{ textAlign: 'center', marginVertical: space[4] }}>
+                    {dayLabel(m.created_at)}
+                  </T>
+                ) : null}
+                <View style={[styles.line, { justifyContent: mine ? 'flex-end' : 'flex-start', marginTop: grouped ? 3 : space[3] }]}>
+                  {!mine && showNames ? (
+                    <View style={{ width: 28, alignSelf: 'flex-start', marginTop: 20 }}>{!grouped && m.profile ? <Avatar person={m.profile} size={28} /> : null}</View>
+                  ) : null}
+                  <View style={{ maxWidth: '78%', alignItems: mine ? 'flex-end' : 'flex-start' }}>
+                    {!mine && showNames && !grouped ? (
+                      <T v="micro" tone="text3" style={{ marginBottom: 3, marginLeft: 4 }}>
+                        {m.profile?.name} · {clock(m.created_at)}
+                      </T>
+                    ) : null}
                     <Pressable
                       onHoverIn={() => setHover(m.id)}
                       onHoverOut={() => setHover((now) => (now === m.id ? null : now))}
                       style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+                    {TOUCH ? bar : null}
                     <Pressable
                       accessibilityRole="button"
                       accessibilityLabel={`Message from ${nameOf(m.user_id, m)}: ${m.body}`}
@@ -276,7 +292,7 @@ export function Chat({
                         if (!isOpen) toggle(m.id);
                       }}
                       onPress={() => tap(m, myReaction)}
-                      style={[styles.bubble, TOUCH && styles.noSelect, { flexShrink: 1 }, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : isOpen ? t.text : t.border, opacity: m.pending ? 0.6 : 1 }]}>
+                      style={[styles.bubble, TOUCH && styles.noSelect, { flexShrink: 1 }, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : t.border, opacity: m.pending ? 0.6 : 1 }]}>
                       {m.reply_to ? (
                         <View style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.borderStrong }]}>
                           <T v="micro" tone={mine ? 'onPrimary' : 'text2'} style={{ opacity: 0.85 }}>
@@ -291,26 +307,32 @@ export function Chat({
                       ) : null}
                       <T tone={mine ? 'onPrimary' : 'text'}>{m.body}</T>
                     </Pressable>
-                    {/* With a mouse, the two most used actions wait beside the message. */}
+                    {/* With a mouse, three small icons wait beside the message: react, reply, more. */}
                     {!TOUCH && !m.pending ? (
-                      <View style={{ flexDirection: 'row', gap: 2, opacity: hover === m.id || isOpen ? 1 : 0 }}>
+                      <View style={{ flexDirection: mine ? 'row-reverse' : 'row', gap: 2, opacity: hover === m.id || isOpen ? 1 : 0 }}>
+                        {bar}
                         {onReact ? (
                           <Pressable
                             accessibilityRole="button"
                             accessibilityLabel="React"
-                            onPress={() => toggle(m.id)}
-                            style={pstyle(({ hovered }) => [styles.tool, hovered && { backgroundColor: t.pill }])}>
-                            <T style={{ fontSize: 15, lineHeight: 20 }}>🙂</T>
+                            onPress={() => toggle(m.id, 'react')}
+                            style={pstyle(({ hovered }) => [styles.tool, (hovered || (isOpen && part === 'react')) && { backgroundColor: t.pill }])}>
+                            <Smile size={18} color={t.text2} />
                           </Pressable>
                         ) : null}
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel="Reply"
                           onPress={() => reply(m)}
-                          style={pstyle(({ hovered }) => [styles.tool, { paddingHorizontal: 8, width: undefined }, hovered && { backgroundColor: t.pill }])}>
-                          <T v="micro" tone="text2">
-                            Reply
-                          </T>
+                          style={pstyle(({ hovered }) => [styles.tool, hovered && { backgroundColor: t.pill }])}>
+                          <Reply size={18} color={t.text2} />
+                        </Pressable>
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="More"
+                          onPress={() => toggle(m.id, 'more')}
+                          style={pstyle(({ hovered }) => [styles.tool, (hovered || (isOpen && part === 'more')) && { backgroundColor: t.pill }])}>
+                          <More size={18} color={t.text2} />
                         </Pressable>
                       </View>
                     ) : null}
@@ -319,7 +341,7 @@ export function Chat({
                       <Pressable
                         accessibilityRole="button"
                         accessibilityLabel={`Reactions: ${(m.reactions ?? []).map((r) => `${nameOf(r.user_id)} ${r.emoji}`).join(', ')}`}
-                        onPress={() => toggle(m.id)}
+                        onPress={() => toggle(m.id, 'react')}
                         style={[styles.tally, { backgroundColor: t.bg, borderColor: t.border }]}>
                         {tally.map(([emoji, n]) => (
                           <T key={emoji} v="small">
@@ -329,53 +351,37 @@ export function Chat({
                         ))}
                       </Pressable>
                     ) : null}
-                    {isOpen ? (
-                      <View style={{ gap: 6, marginTop: 6, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                        {(m.reactions ?? []).length && showNames ? (
-                          <T v="micro" tone="text3">
-                            {(m.reactions ?? []).map((r) => `${nameOf(r.user_id)} ${r.emoji}`).join(' · ')}
-                          </T>
+                    {isOpen && part !== 'more' && (m.reactions ?? []).length && showNames ? (
+                      <T v="micro" tone="text3" style={{ marginTop: 4 }}>
+                        {(m.reactions ?? []).map((r) => `${nameOf(r.user_id)} ${r.emoji}`).join(' · ')}
+                      </T>
+                    ) : null}
+                    {isOpen && part !== 'react' ? (
+                      <View style={[styles.menu, { backgroundColor: t.bg, borderColor: t.border }]}>
+                        <T v="micro" tone="text3" style={styles.menuTime}>
+                          {clock(m.created_at)}
+                        </T>
+                        {TOUCH ? <MenuRow label="Reply" onPress={() => reply(m)} /> : null}
+                        <MenuRow label={copied ? 'Copied' : 'Copy'} onPress={() => void Clipboard.setStringAsync(m.body).then(() => setCopied(true))} />
+                        {mine && onUnsend ? (
+                          <MenuRow
+                            label={confirmUnsend ? 'Tap again to unsend' : 'Unsend'}
+                            onPress={() => {
+                              if (!confirmUnsend) return setConfirmUnsend(true);
+                              setOpen(null);
+                              void onUnsend(m.id).catch(() => undefined);
+                            }}
+                          />
                         ) : null}
-                        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
-                          <T v="micro" tone="text3" style={{ marginRight: 4 }}>
-                            {clock(m.created_at)}
-                          </T>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            label="Reply"
-                            onPress={() => reply(m)}
+                        {!mine && onReport ? (
+                          <MenuRow
+                            label="Report"
+                            onPress={() => {
+                              setOpen(null);
+                              onReport(m);
+                            }}
                           />
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            label={copied ? 'Copied' : 'Copy'}
-                            onPress={() => void Clipboard.setStringAsync(m.body).then(() => setCopied(true))}
-                          />
-                          {mine && onUnsend ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              label={confirmUnsend ? 'Tap again to unsend' : 'Unsend'}
-                              onPress={() => {
-                                if (!confirmUnsend) return setConfirmUnsend(true);
-                                setOpen(null);
-                                void onUnsend(m.id).catch(() => undefined);
-                              }}
-                            />
-                          ) : null}
-                          {!mine && onReport ? (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              label="Report"
-                              onPress={() => {
-                                setOpen(null);
-                                onReport(m);
-                              }}
-                            />
-                          ) : null}
-                        </View>
+                        ) : null}
                       </View>
                     ) : null}
                     {m.id === myNewest && seenText ? (
@@ -462,8 +468,12 @@ const styles = StyleSheet.create({
   quote: { borderLeftWidth: 2, paddingLeft: 8, marginBottom: 6 },
   tally: { flexDirection: 'row', gap: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, borderWidth: 1, marginTop: -6 },
   reactRow: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: 24, borderWidth: 1 },
+  reactPop: { position: 'absolute', bottom: '100%', marginBottom: 6, zIndex: 5, boxShadow: '0 4px 14px rgba(25,22,19,0.12)' },
   tool: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   noSelect: { userSelect: 'none' },
+  menu: { marginTop: 6, padding: 4, borderRadius: 12, borderWidth: 1, minWidth: 132 },
+  menuTime: { paddingHorizontal: 10, paddingTop: 4, paddingBottom: 2 },
+  menuRow: { paddingHorizontal: 10, paddingVertical: 7, borderRadius: 8 },
   react: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   replying: { flexDirection: 'row', alignItems: 'center', gap: space[2], borderLeftWidth: 2, paddingLeft: space[2] },
   composer: { borderTopWidth: 1, paddingTop: space[3], paddingHorizontal: space[4], alignItems: 'center' },
