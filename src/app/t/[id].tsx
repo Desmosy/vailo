@@ -74,7 +74,10 @@ export default function EventPage() {
     return (
       <View style={{ flex: 1 }}>
         <TopBar back />
-        <Loading />
+        {/* Inside Page, so it clears the wide header like every other screen. */}
+        <Page footer={false}>
+          <Loading />
+        </Page>
       </View>
     );
   }
