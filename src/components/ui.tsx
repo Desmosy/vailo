@@ -19,7 +19,6 @@ import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
 import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
 
-import { Icon } from './Icon';
 import { Enter, Tap, Trail } from './Motion';
 
 // ---------------------------------------------------------------------------
@@ -149,7 +148,8 @@ export function VerifiedTick({ size = 16 }: { size?: number }) {
   const t = useTheme();
   return (
     <View accessibilityRole="image" accessibilityLabel="Verified" {...web({ title: 'Verified: our team checked their ID' })}>
-      <Icon name="shield-check" size={size * 1.25} color={t.green} />
+      {/* "verify" by moon studio from Noun Project, tinted green. */}
+      <Image source={require('../../assets/images/verified.png')} tintColor={t.green} style={{ width: size * 1.15, height: size * 1.15 }} contentFit="contain" />
     </View>
   );
 }
