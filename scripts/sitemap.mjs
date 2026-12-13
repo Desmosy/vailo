@@ -8,8 +8,7 @@ import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname;
-// No address yet: write no sitemap, so nothing points search engines at a domain we don't own.
-const site = (process.env.EXPO_PUBLIC_SITE_URL || '').replace(/\/$/, '');
+const site = (process.env.EXPO_PUBLIC_SITE_URL || 'https://synoh.app').replace(/\/$/, '');
 
 const PAGES = ['/', '/blog', '/guides', '/about', '/safety', '/terms', '/privacy'];
 
