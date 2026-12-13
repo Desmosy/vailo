@@ -2,13 +2,14 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { ProfilePosts } from '@/components/ProfilePosts';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
 import { ReviewsAbout } from '@/components/Record';
 import { ReportBox } from '@/components/ReportBox';
 import { Button, Empty, ErrorNote, Loading, T } from '@/components/ui';
-import { useBlocked, useProfile, useToggleBlock } from '@/lib/api';
+import { useBlocked, useFollowing, useProfile, useToggleBlock, useToggleFollow } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { space } from '@/theme';
 
@@ -21,6 +22,9 @@ export default function UserPage() {
   const person = useProfile(id);
   const blocks = useBlocked(userId);
   const toggleBlock = useToggleBlock(userId);
+  const following = useFollowing(userId);
+  const toggleFollow = useToggleFollow(userId);
+  const isFollowing = !!following.data?.has(id);
   const [panel, setPanel] = useState<'none' | 'block' | 'report'>('none');
   const blocked = !!blocks.data?.has(id);
   const first = person.data?.name.split(' ')[0] ?? '';
@@ -49,7 +53,16 @@ export default function UserPage() {
                     onPress={() => toggleBlock.mutate({ other: id, blocked: true })}
                   />
                 ) : (
-                  <Button label="Message" size="sm" onPress={() => requireAuth(() => router.push(`/chat/dm/${id}`))} />
+                  <>
+                    <Button
+                      label={isFollowing ? 'Following' : 'Follow'}
+                      size="sm"
+                      variant={isFollowing ? 'secondary' : 'primary'}
+                      loading={toggleFollow.isPending}
+                      onPress={() => requireAuth(() => toggleFollow.mutate({ other: id, following: isFollowing }))}
+                    />
+                    <Button label="Message" size="sm" variant="secondary" onPress={() => requireAuth(() => router.push(`/chat/dm/${id}`))} />
+                  </>
                 )
               }
             />
@@ -85,9 +98,10 @@ export default function UserPage() {
                     <TextLink label={`Report ${first}`} onPress={() => setPanel('report')} />
                   </View>
                 )}
-                <ErrorNote message={toggleBlock.error?.message} />
+                <ErrorNote message={toggleBlock.error?.message ?? toggleFollow.error?.message} />
               </View>
             ) : null}
+            {blocked ? null : <ProfilePosts userId={id} />}
             <ReviewsAbout userId={id} />
             <Hosted userId={id} />
           </View>

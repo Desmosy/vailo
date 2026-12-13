@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { today } from './format';
+import { siteUrl, today } from './format';
 import { supabase } from './supabase';
 import type { Event } from './types';
 
@@ -15,9 +15,18 @@ const BASE = (
 
 export type ShareChannel = 'ig_story' | 'fb_story' | 'fb_group' | 'link' | 'other';
 
-export const shareLink = (code: string) => `${BASE}/s/${code}`;
+/**
+ * The link people pass around. With a share domain set it is the short /s/ link, which also
+ * gives a preview card. Without one it goes straight to the trek on this website: the
+ * function's own address cannot show a page, so its link would open as plain text.
+ */
+export function shareLink(code: string, eventId: string) {
+  if (process.env.EXPO_PUBLIC_SHARE_URL) return `${BASE}/s/${code}`;
+  return `${siteUrl()}/t/${eventId}?via=${code}`;
+}
 export const storyCard = (code: string) => `${BASE}/card/${code}.png`;
-export const facebookShare = (code: string) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(code))}`;
+export const facebookShare = (code: string, eventId: string) =>
+  `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(code, eventId))}`;
 
 /** Only upcoming treks that are still running can be shared. */
 export const canShare = (event: Pick<Event, 'status' | 'start_date'>) => event.status === 'open' && event.start_date > today();

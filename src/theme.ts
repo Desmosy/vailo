@@ -1,4 +1,4 @@
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { Platform, useWindowDimensions, type StyleProp, type ViewStyle } from 'react-native';
 
 // White page, warm ink. Colour comes from the photographs and paintings, so the
@@ -31,6 +31,9 @@ const light = {
   amberBg: '#FBEFC6',
   red: '#B5352A',
   redBg: '#FBE2DD',
+  // A solid red button (Sign out, Leave), with light type on it.
+  redSolid: '#B5352A',
+  redSolidHover: '#9C2C22',
   blue: '#2B63AD',
   blueBg: '#DEEAF8',
   // The sliding knob of a Toggle.
@@ -68,6 +71,8 @@ const dark: Theme = {
   amberBg: '#2E2614',
   red: '#F0806F',
   redBg: '#3A1E1B',
+  redSolid: '#A3342A',
+  redSolidHover: '#8A2B22',
   blue: '#86AEEA',
   blueBg: '#18253A',
   knob: '#F3F1EE',
@@ -88,8 +93,11 @@ export function useTheme(): Theme {
 }
 
 /** Tablet and desktop: side rail, search in the header, carousels with arrows. */
+const subscribe = () => () => {};
 export function useWide() {
-  return useWindowDimensions().width >= 900;
+  const { width } = useWindowDimensions();
+  // Match static HTML on the first client render, then use the actual viewport.
+  return useSyncExternalStore(subscribe, () => width >= 900, () => false);
 }
 
 /** Desktop web is zoomed in global.css; this is that factor. */
@@ -98,7 +106,8 @@ export const SCALE = 1.15;
 /** Window width in layout units: on zoomed desktop web there is less room than the window reports. */
 export function useLayoutWidth() {
   const { width } = useWindowDimensions();
-  return Platform.OS === 'web' && width >= 900 ? width / SCALE : width;
+  const wide = useWide();
+  return Platform.OS === 'web' && wide ? width / SCALE : width;
 }
 
 export const RAIL = 68;
@@ -120,7 +129,8 @@ const poster = 'DelaGothicOne_400Regular';
  * shows the clean letterforms.
  */
 export const ink = (size: number) =>
-  (Platform.OS === 'web' ? { filter: `url(#${size >= 28 ? 'ink' : 'ink-small'})` } : {}) as object;
+  // Small letters stay clean: the rough edge eats them and reads as a smudge.
+  (Platform.OS === 'web' && size >= 20 ? { filter: `url(#${size >= 28 ? 'ink' : 'ink-small'})` } : {}) as object;
 
 // Dela Gothic One in lowercase is the heading voice (chosen by the owner as
 // the stand-in for Partiful's proprietary heading face). It is always lowercase. Instrument Sans does

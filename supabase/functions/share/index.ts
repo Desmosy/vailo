@@ -10,16 +10,19 @@
 //       sharer is going on the Event, the card says so.
 //
 // Env: SHARE_BASE_URL is where /s/ links are reachable from outside (the
-// printed link uses it), APP_URL is the website. Both have local defaults.
+// printed link uses it), APP_URL is the website. Local defaults only apply inside local Supabase.
 
 import { createClient } from 'npm:@supabase/supabase-js@2.86.0';
 import satori from 'npm:satori@0.63.2';
 import { initWasm, Resvg } from 'npm:@resvg/resvg-wasm@2.6.2';
 
+import { fetchCover } from './cover.ts';
 import { cardElement, type CardData, type CardSize, SIZES } from './card.ts';
 
-const SHARE_BASE = (Deno.env.get('SHARE_BASE_URL') || 'http://127.0.0.1:54321/functions/v1/share').replace(/\/$/, '');
-const APP_URL = (Deno.env.get('APP_URL') || 'http://localhost:8081').replace(/\/$/, '');
+const PROJECT = Deno.env.get('SUPABASE_URL')!;
+const local = ['localhost', '127.0.0.1', 'kong'].includes(new URL(PROJECT).hostname);
+const SHARE_BASE = (Deno.env.get('SHARE_BASE_URL') || (local ? 'http://127.0.0.1:54321' : PROJECT) + '/functions/v1/share').replace(/\/$/, '');
+const APP_URL = (Deno.env.get('APP_URL') || (local ? 'http://localhost:8081' : '')).replace(/\/$/, '');
 const KEY = /^[a-z0-9-]{3,40}$/;
 const BOTS = /bot|crawl|spider|facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegram|slack|discord|twitter|linkedin|preview|embed/i;
 
@@ -64,6 +67,8 @@ async function resolve(key: string): Promise<Link | null> {
 }
 
 async function linkPage(req: Request, key: string) {
+  // No website address set yet: say so rather than send people to a domain we don't own.
+  if (!APP_URL) return new Response('This link is not set up yet.', { status: 503 });
   const link = await resolve(key);
   if (!link) return new Response('Not found', { status: 404 });
   const data = await load(link);
@@ -83,10 +88,10 @@ async function linkPage(req: Request, key: string) {
 <html lang="en"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)} · Vailo</title>
+<title>${esc(title)} · Synoh</title>
 <meta name="description" content="${esc(description)}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Vailo">
+<meta property="og:site_name" content="Synoh">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(`${SHARE_BASE}/s/${key}`)}">
@@ -98,7 +103,7 @@ async function linkPage(req: Request, key: string) {
 <meta http-equiv="refresh" content="0; url=${esc(target)}">
 <link rel="canonical" href="${esc(`${APP_URL}/t/${link.eventId}`)}">
 </head><body style="font-family:system-ui,sans-serif;padding:24px">
-<p><a href="${esc(target)}">Open ${esc(data.title)} on Vailo</a></p>
+<p><a href="${esc(target)}">Open ${esc(data.title)} on Synoh</a></p>
 <script>location.replace(${JSON.stringify(target)})</script>
 </body></html>`;
   return new Response(html, {
@@ -123,7 +128,7 @@ async function cardImage(url: URL, key: string) {
       // Places left change, so don't keep it long.
       'cache-control': 'public, max-age=300',
       'access-control-allow-origin': '*',
-      'content-disposition': `inline; filename="vailo-${link.eventId}${size === 'story' ? '-story' : ''}.png"`,
+      'content-disposition': `inline; filename="synoh-${link.eventId}${size === 'story' ? '-story' : ''}.png"`,
     },
   });
 }
@@ -173,7 +178,7 @@ function describe(d: CardData) {
   if (d.altitude) bits.push(`up to ${d.altitude.toLocaleString('en-US')} m`);
   if (d.closed) return `${bits.join(' · ')}. This trek is no longer taking people.`;
   const places = d.spotsLeft == null ? '' : d.spotsLeft === 0 ? ' Full, waitlist open.' : ` ${d.spotsLeft} ${d.spotsLeft === 1 ? 'place' : 'places'} left.`;
-  return `${bits.join(' · ')}. ${d.going} going.${places} See who's in and ask to join on Vailo.`;
+  return `${bits.join(' · ')}. ${d.going} going.${places} See who's in and ask to join on Synoh.`;
 }
 
 // --- Cover photo -----------------------------------------------------------
@@ -188,10 +193,10 @@ async function photo(region: string, seed: number, url: string | null): Promise<
   if (url?.startsWith('art:')) key = url.slice(4);
   else if (url) {
     try {
-      const res = await fetch(url);
-      if (res.ok) return dataUrl(new Uint8Array(await res.arrayBuffer()), res.headers.get('content-type') ?? 'image/jpeg');
-    } catch (e) {
-      console.error('cover fetch failed', e);
+      const image = await fetchCover(url, PROJECT);
+      if (image) return dataUrl(image.bytes, image.type);
+    } catch {
+      // Invalid, oversized or unavailable covers fall back to the bundled region art.
     }
   }
   if (!key || !LIBRARY.includes(key)) {

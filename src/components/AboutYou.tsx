@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { ChevronDown, Minus, Plus } from '@/components/Icon';
 import { Enter, Tap } from '@/components/Motion';
+import { PhoneField } from '@/components/PhoneField';
 import { Badge, Button, Card, Chip, ErrorNote, Field, Input, Segmented, Stepper, T } from '@/components/ui';
 import { hasEmergencyContact, useMyPrivate, useUpdatePrivate } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
@@ -18,9 +19,10 @@ export type ExperienceAnswers = { treks: number; altitude: string; fitness: numb
 
 /** Turns the typed altitude into metres, or null when empty. Returns 'bad' when it isn't a sensible height. */
 export function parseAltitude(text: string): number | null | 'bad' {
-  const digits = text.replace(/[^\d]/g, '');
-  if (!digits) return null;
-  const n = Number(digits);
+  const raw = text.trim();
+  if (!raw) return null;
+  if (!/^(?:\d+|\d,\d{3})(?:\.0+)?$/.test(raw)) return 'bad';
+  const n = Number(raw.replace(',', ''));
   return n > 8849 ? 'bad' : n;
 }
 
@@ -51,7 +53,7 @@ export function ExperienceFields({ value, onChange }: { value: ExperienceAnswers
           keyboardType="number-pad"
           value={value.altitude}
           onChangeText={(altitude) => onChange({ ...value, altitude })}
-          maxLength={5}
+          maxLength={16}
         />
       </Field>
       <Field label="How fit are you?" hint="Shown on your profile. It doesn't change your level.">
@@ -121,32 +123,41 @@ export function contactProblem(c: Contact): string | null {
   if (!any) return null;
   if (!c.emergency_name.trim()) return "Add your emergency contact's name.";
   if (!c.emergency_phone.trim() && !c.emergency_email.trim()) return 'Add a phone number or email for your emergency contact.';
+  if (!hasEmergencyContact(c)) return 'Check the phone number and email. Each one you add needs to be valid.';
   return null;
 }
 
+/** How someone knows their emergency contact. Picked from a list, saved as the label. */
+export const RELATIONSHIPS = ['Parent', 'Sibling', 'Partner', 'Spouse', 'Child', 'Relative', 'Friend', 'Other'] as const;
+
 export function EmergencyContactFields({ value, onChange }: { value: Contact; onChange: (v: Contact) => void }) {
+  const { profile } = useAuth();
   const set = (k: keyof Contact) => (text: string) => onChange({ ...value, [k]: text });
+  // Typed before the list existed: keep showing it until they pick another.
+  const legacy = value.emergency_relationship && !(RELATIONSHIPS as readonly string[]).includes(value.emergency_relationship) ? value.emergency_relationship : null;
   return (
     <View style={{ gap: space[3] }}>
       <Field label="Name">
         <Input accessibilityLabel="Emergency contact name" value={value.emergency_name} onChangeText={set('emergency_name')} maxLength={80} />
       </Field>
       <Field label="How you know them">
-        <Input
-          accessibilityLabel="Relationship"
-          placeholder="Parent, partner, friend"
-          value={value.emergency_relationship}
-          onChangeText={set('emergency_relationship')}
-          maxLength={40}
-        />
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          {[...(legacy ? [legacy] : []), ...RELATIONSHIPS].map((r) => (
+            <Chip
+              key={r}
+              label={r}
+              selected={value.emergency_relationship === r}
+              onPress={() => set('emergency_relationship')(value.emergency_relationship === r ? '' : r)}
+            />
+          ))}
+        </View>
       </Field>
-      <Field label="Phone" hint="With country code.">
-        <Input
+      <Field label="Phone">
+        <PhoneField
           accessibilityLabel="Emergency contact phone"
-          keyboardType="phone-pad"
           value={value.emergency_phone}
-          onChangeText={set('emergency_phone')}
-          maxLength={30}
+          onChange={set('emergency_phone')}
+          defaultCountry={profile?.country ?? 'NP'}
         />
       </Field>
       <Field label="Email">

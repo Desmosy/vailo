@@ -66,6 +66,23 @@ export type Guide = {
   /** Set after 3 Strikes in a year: no badge and no new treks. */
   suspended_at: string | null;
   created_at: string;
+  /** In the Guide directory: the Guide opted in. Shown only with an account and a checked licence. */
+  listed: boolean;
+  regions: Region[];
+  languages: string[];
+  /** A few lines for the directory. */
+  about: string;
+};
+
+/** One entry in the public Guide directory. */
+export type DirectoryGuide = Pick<Guide, 'id' | 'name' | 'licence_number' | 'gender' | 'regions' | 'languages' | 'about'> & {
+  profile_id: string;
+  avatar_url: string | null;
+  /** Events marked completed with this Guide. */
+  completed: number;
+  /** Public Reviews, and how many would trek with them again. */
+  reviews: number;
+  would_again: number;
 };
 
 /** The guide on one event. At most one per event. */
@@ -77,6 +94,7 @@ export type GuideAssignment = {
   attendance: 'completed' | 'no_show' | null;
   /** 'needed' while the guide is asked to reconfirm (3 days before, or after a big change). */
   reconfirm: Reconfirm | null;
+  pending_changes: string | null;
   reconfirm_asked_at: string | null;
   reconfirmed_at: string | null;
   /** When the host was told the guide hadn't answered in 24 hours. */
@@ -99,12 +117,16 @@ export type GuideOffer = {
 
 /** A place in the group. Created only when the host approves a Join Request. */
 export type Membership = {
+  agreed_budget_usd: number | null;
   user_id: string;
   status: MemberStatus;
   created_at: string;
   reconfirm: Reconfirm | null;
   /** Why they were asked: a big change, or the trek starts in 3 days. */
   reconfirm_reason: 'big_change' | 'starting_soon' | null;
+  /** They have 24 hours from here, then the place is released. */
+  pending_changes: string | null;
+  reconfirm_asked_at: string | null;
   reconfirmed_at: string | null;
   /** Marked by the host after the start (or the guide after 7 days). Null: not recorded. */
   attendance: 'completed' | 'no_show' | null;
@@ -145,11 +167,21 @@ export type Event = {
   description: string;
   cover_url: string | null;
   cover_seed: number;
+  /** How the Poster is laid out. Null: picked by cover_seed, as before styles existed. */
+  poster_style: PosterStyle | null;
+  /** The frame, block or wash colour, as #RRGGBB. Null: the style's default. */
+  poster_color: string | null;
+  /** The Poster's text colour, as #RRGGBB. Null: the style's default. */
+  poster_text_color: string | null;
   route_key: string | null;
   status: 'open' | 'cancelled';
   created_at: string;
   cancelled_at: string | null;
+  /** Cancelled within 24 hours of posting (Cancellation grace): no Strike, not on the profile. */
+  cancelled_in_grace: boolean;
   /** The last big change, which asked everyone to reconfirm. */
+  plan_version: number;
+  guide_replacement_at: string | null;
   big_change_at: string | null;
   big_change_summary: string | null;
   /** Set while a removed guide may be swapped for another at the same fee (48 hours). */
@@ -157,8 +189,20 @@ export type Event = {
   host: Profile;
   memberships: Membership[];
   join_requests: JoinRequest[];
+  /** People the host invited who have not joined yet. Only the host and the invited person see these. */
+  member_invites?: { user_id: string; created_at: string; profile: Profile }[];
   guide_assignment: GuideAssignment | null;
 };
+
+/** Where and when an Event's group first gathers. Only the group can read it. */
+export type MeetingPoint = {
+  place: string;
+  /** Free text in local time, such as "6:00 on day 1". */
+  time_note: string | null;
+};
+
+/** How a Poster is laid out; see Poster style in the glossary. */
+export type PosterStyle = 'photo' | 'block' | 'wash' | 'framed';
 
 export type NewEvent = Pick<
   Event,
@@ -179,6 +223,9 @@ export type NewEvent = Pick<
   | 'description'
   | 'cover_url'
   | 'cover_seed'
+  | 'poster_style'
+  | 'poster_color'
+  | 'poster_text_color'
   | 'route_key'
 >;
 
@@ -188,6 +235,8 @@ export type Message = {
   body: string;
   created_at: string;
   profile?: Profile;
+  /** Shown already, still on its way to the server. */
+  pending?: boolean;
 };
 
 export type InboxRow = {
@@ -216,7 +265,18 @@ export type NotificationKind =
   | 'place_free'
   | 'request_new'
   | 'request_approved'
-  | 'request_declined';
+  | 'request_declined'
+  | 'attendance_due'
+  | 'review_due'
+  | 'review_received'
+  | 'strike'
+  | 'sanction'
+  | 'appeal_decided'
+  | 'sanction_lifted'
+  | 'medical_released'
+  | 'id_reviewed'
+  | 'invited'
+  | 'followed_hosts';
 
 /** An in-app notification. Push, email and SMS come later. */
 export type Notification = {
@@ -227,6 +287,20 @@ export type Notification = {
   body: string;
   created_at: string;
   read_at: string | null;
+  /** Who caused it, when that matters: the person who asked, for a Join Request. */
+  actor_id: string | null;
+};
+
+/** A Join Request with the Event it is for, as the inbox and a Direct message thread show it. */
+export type RequestWithEvent = Omit<JoinRequest, 'expires_at'> & {
+  event: Pick<Event, 'id' | 'title' | 'host_id' | 'start_date' | 'end_date' | 'status' | 'region' | 'cover_seed' | 'cover_url' | 'poster_style' | 'poster_color' | 'poster_text_color'>;
+};
+
+/** A Member Invite waiting on the signed-in person. */
+export type InviteWithEvent = {
+  event_id: string;
+  created_at: string;
+  event: RequestWithEvent['event'] & { host: Profile };
 };
 
 /** Fields a host can change with edit_event(). Group size and the guide are changed on the trek page. */
@@ -245,6 +319,9 @@ export type EventEdit = Partial<
     | 'budget_usd'
     | 'description'
     | 'cover_url'
+    | 'poster_style'
+    | 'poster_color'
+    | 'poster_text_color'
     | 'min_level'
     | 'women_only'
     | 'female_guide_only'
@@ -300,7 +377,8 @@ export type Review = {
 };
 
 /** Public numbers on a profile or guide record. */
-export type TrekRecord = { treks: number; no_shows: number; reviews: number; yes: number };
+/** drop_outs: places given up before the start (left, or released for not reconfirming). */
+export type TrekRecord = { treks: number; no_shows: number; drop_outs?: number; reviews: number; yes: number };
 
 /** "I'm OK" at a moment, made by the person or by the host or guide for the group. */
 export type CheckIn = {
@@ -315,6 +393,7 @@ export type CheckIn = {
 
 /** What the status link shows an Emergency Contact. */
 export type StatusView = {
+  left_group?: false;
   first_name: string;
   title: string;
   start_date: string;
@@ -323,6 +402,6 @@ export type StatusView = {
   region: Region;
   status: 'open' | 'cancelled';
   check_ins: { at: string; by_role: CheckIn['by_role']; by_name: string | null; note: string }[];
-};
+} | { left_group: true; first_name: string; title: string };
 
 export type MedicalInfo = { user_id: string; notes: string; hide_from_host: boolean; updated_at: string };

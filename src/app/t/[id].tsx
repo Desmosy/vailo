@@ -1,13 +1,15 @@
 import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
-import { CalendarDays, Check, Link2, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
+import { CalendarDays, Check, Link2, Map as MapIcon, MapPin, MessageCircle, Minus, Plus, Users } from '@/components/Icon';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Image } from 'expo-image';
 
 import { EmergencyContactPrompt } from '@/components/AboutYou';
 import { LIBRARY, coverSource } from '@/components/Cover';
+import { Gallery } from '@/components/Gallery';
+import { PhoneTabBar } from '@/components/PhoneTabBar';
 import { Poster } from '@/components/Poster';
 import { ReportBox } from '@/components/ReportBox';
 import { Shelf } from '@/components/Shelf';
@@ -15,12 +17,13 @@ import { EventCard } from '@/components/EventCard';
 import { AfterTrek } from '@/components/AfterTrek';
 import { SafetySection } from '@/components/SafetySection';
 import { ShareButton, ShareSheet } from '@/components/ShareSheet';
+import { Sheet } from '@/components/Sheet';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
 import { GuideSection } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { TripPhotos } from '@/components/TripPhotos';
-import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Divider, Empty, ErrorNote, Input, Loading, SectionTitle, Stepper, T, VerifiedTick } from '@/components/ui';
 import {
   fileReport,
   hasEmergencyContact,
@@ -30,6 +33,7 @@ import {
   useResetInvite,
   useJoinEvent,
   useLeaveEvent,
+  requestId,
   useReconfirm,
   useRemoveMember,
   useRespond,
@@ -38,15 +42,18 @@ import {
   useWithdrawRequest,
   useEvent,
   useEvents,
+  useMeetingPoint,
   useEventLive,
   useEventMessages,
+  useOlderEventMessages,
 } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { DIFFICULTY, EXPERIENCE, MIN_LEVEL, region as regionOf, routeOf } from '@/lib/catalog';
 import { clearFilters, setFilters } from '@/lib/filters';
 import { countryName, flag } from '@/lib/countries';
-import { daysBetween, durationLabel, metres, rangeLabel, timeAgo, today } from '@/lib/format';
-import { hoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
+import { siteUrl, daysBetween, durationLabel, metres, rangeLabel, timeAgo, today } from '@/lib/format';
+import { InvitePeople } from '@/components/InvitePeople';
+import { hoursLeft, reconfirmHoursLeft, spotsLabel, timeLeftLabel, eventState } from '@/lib/event';
 import { canShare, markPromptedShare, rememberVia, shouldPromptShare } from '@/lib/share';
 import type { JoinRequest, Membership, Event } from '@/lib/types';
 import { radius, shadow, space, useTheme, useWide, web } from '@/theme';
@@ -78,9 +85,9 @@ export default function EventPage() {
         <TopBar back />
         <Page maxWidth={560}>
           <Empty
-            title="Trek not found"
-            body="This link may be old, or the host removed the trek."
-            action={<Button label="See all treks" onPress={() => router.replace('/')} />}
+            title={event.isError ? 'Could not load the trek' : 'Trek not found'}
+            body={event.isError ? 'Check your connection and try again.' : 'This link may be old, or the host removed the trek.'}
+            action={event.isError ? <Button label="Retry" onPress={() => void event.refetch()} /> : <Button label="See all treks" onPress={() => router.replace('/')} />}
           />
         </Page>
       </View>
@@ -104,7 +111,7 @@ export default function EventPage() {
 
   const story = (
     <>
-      <Stats event={t} going={s.going.length} />
+      {!s.isCancelled ? <Stats event={t} going={s.going.length} /> : null}
       <HostCard event={t} />
       <GuideSection event={t} />
       {t.description ? (
@@ -128,7 +135,7 @@ export default function EventPage() {
       <SafetySection event={t} />
       <AfterTrek event={t} />
       <TripPhotos eventId={t.id} />
-      <Questions event={t} />
+      <Questions key={t.id + userId} event={t} />
       <EventActions event={t} isHost={s.isHost} />
     </>
   );
@@ -155,16 +162,20 @@ export default function EventPage() {
             </View>
             <View style={{ flexDirection: 'row', gap: 48 }}>
               <View style={{ flex: 1, gap: space[8] }}>{story}</View>
-              <View style={[{ width: 360, alignSelf: 'flex-start' }, web({ position: 'sticky', top: 76 })]}>
+              {/* Stays in view while the page scrolls. On a short window it scrolls inside itself, so the
+                  buttons at its foot can always be reached. The page is zoomed 1.15 on desktop. */}
+              <View
+                style={[
+                  { width: 360, alignSelf: 'flex-start' },
+                  web({ position: 'sticky', top: 76, maxHeight: 'calc(100vh / 1.15 - 88px)', overflowY: 'auto', scrollbarWidth: 'none' }),
+                ]}>
                 <Ticket event={t} />
               </View>
             </View>
           </View>
         ) : (
           <View style={{ gap: space[6] }}>
-            <View style={{ width: '70%', alignSelf: 'center' }}>
-              <Poster event={t} />
-            </View>
+            <Gallery event={t} photos={photos} />
             <Header event={t} />
             <Ticket event={t} />
             {story}
@@ -189,6 +200,7 @@ export default function EventPage() {
           </View>
         ) : null}
       </Page>
+      <PhoneTabBar />
     </View>
   );
 }
@@ -230,6 +242,13 @@ function Header({ event }: { event: Event }) {
 
 const LEVEL_RANK = { new: 0, some: 1, seasoned: 2 } as const;
 
+/** "4 going", and once people have been asked to reconfirm, how many have. The host counts as confirmed. */
+function confirmedLabel(event: Event, going: { user_id: string; reconfirm: string | null }[]) {
+  if (!going.some((m) => m.reconfirm)) return `${going.length} going`;
+  const confirmed = going.filter((m) => m.reconfirm === 'done' || m.user_id === event.host_id).length;
+  return `${going.length} going, ${confirmed} confirmed`;
+}
+
 function Ticket({ event }: { event: Event }) {
   const t = useTheme();
   const { invite } = useLocalSearchParams<{ invite?: string }>();
@@ -240,7 +259,10 @@ function Ticket({ event }: { event: Event }) {
   const join = useJoinEvent(event.id);
   const leave = useLeaveEvent(event.id);
   const withdraw = useWithdrawRequest(event.id);
-  const reconfirm = useReconfirm(event.id);
+  const prompt = s.isGuide && !s.isHost ? event.guide_assignment : s.membership;
+  const reconfirm = useReconfirm(event.id, event.plan_version, prompt?.reconfirm_asked_at ?? null);
+  const left = reconfirmHoursLeft(prompt?.reconfirm_asked_at, event.start_date);
+  const meeting = useMeetingPoint(event.id, s.isHost || s.isGoing || s.guideInChat);
   const [note, setNote] = useState('');
   const [confirmLeave, setConfirmLeave] = useState(false);
   const spots = spotsLabel(s.spotsLeft);
@@ -292,13 +314,15 @@ function Ticket({ event }: { event: Event }) {
 
   // The ask form, shown when there is no open request. On a full group it puts
   // people on the waitlist instead.
+  // The host invited this person: joining is one tap, no approval.
+  const invited = !!userId && (event.member_invites ?? []).some((i) => i.user_id === userId);
   const askForm = (lead?: ReactNode) => (
     <>
-      {lead}
+      {lead ?? (invited && !s.isFull ? <Note tone="green" title={`${hostName} invited you`} body="Join now. You do not need to wait for approval." /> : null)}
       {blocked ?? (
         <>
           {needsContact ? <EmergencyContactPrompt /> : null}
-      <Input
+      {!invited || s.isFull ? <Input
         multiline
         accessibilityLabel="Note to the host"
         placeholder={`Say hi to ${hostName}. Your pace, past treks, why this one.`}
@@ -306,11 +330,11 @@ function Ticket({ event }: { event: Event }) {
         onChangeText={setNote}
         maxLength={500}
         style={{ minHeight: 84, backgroundColor: t.bg }}
-      />
+      /> : null}
       <Button
-        label={s.isFull ? 'Join the waitlist' : 'Request to join'}
+        label={s.isFull ? 'Join the waitlist' : invited ? 'Join the group' : 'Request to join'}
         size="lg"
-        onPress={() => requireAuth(() => join.mutate({ note: note.trim(), invite: invite ?? null }))}
+        onPress={() => requireAuth(() => join.mutate({ named: invited, note: note.trim(), invite: invite ?? null }))}
         loading={join.isPending}
         disabled={needsContact}
         full
@@ -318,7 +342,9 @@ function Ticket({ event }: { event: Event }) {
       <T v="small" tone="text3" style={{ textAlign: 'center' }}>
         {s.isFull
           ? `The group is full. If a place opens up, ${hostName} can let you in.`
-          : 'The host approves each person and has 3 days to answer.'}
+          : invited
+            ? 'Three days before the start you confirm you are coming, or your place is released.'
+            : 'The host has 3 days to answer. Three days before the start you confirm you are coming, or your place is released.'}
       </T>
         </>
       )}
@@ -327,7 +353,12 @@ function Ticket({ event }: { event: Event }) {
 
   let action: ReactNode;
   if (s.isCancelled) {
-    action = <Note title="This trek was cancelled" body="The host is no longer running it." />;
+    action = (
+      <>
+        <Note title="This trek was cancelled" body="The host is no longer running it." />
+        {s.isGoing || s.guideInChat ? chatButton : null}
+      </>
+    );
   } else if (s.isPast) {
     action = <Note title="This trek has finished" body="Have a look at what else is coming up." />;
   } else if (s.isHost) {
@@ -349,9 +380,9 @@ function Ticket({ event }: { event: Event }) {
         <Note
           tone="amber"
           title="Are you still guiding this trek?"
-          body={`The group starts on ${rangeLabel(event.start_date, event.end_date)}. Let ${hostName} know you are still coming.`}
+          body={left === 0 ? 'The confirmation deadline has passed. Contact the host.' : `${prompt?.pending_changes ?? ''} The group starts on ${rangeLabel(event.start_date, event.end_date)}. Let ${hostName} know you are still coming.`}
         />
-        <Button label="Yes, I am still guiding" size="lg" onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
+        <Button label="Yes, I am still guiding" size="lg" disabled={left === 0} onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
         {s.guideInChat ? chatButton : null}
       </>
     ) : s.guideInChat ? (
@@ -368,18 +399,19 @@ function Ticket({ event }: { event: Event }) {
     );
   } else if (s.isGoing && s.needsReconfirm) {
     const bigChange = s.membership?.reconfirm_reason === 'big_change';
+    const deadline = left == null ? 'Answer within 24 hours' : `You have ${timeLeftLabel(left)} to answer`;
     action = (
       <>
         <Note
           tone="amber"
           title={bigChange ? 'The trek changed. Are you still in?' : 'Are you still coming?'}
           body={
-            bigChange
-              ? `${event.big_change_summary ?? `${hostName} made a big change.`} You can drop out now with no penalty.`
-              : `The trek starts on ${rangeLabel(event.start_date, event.end_date)}. Reconfirm, or drop out now with no penalty. Once you reconfirm, dropping out counts as a no-show.`
+            left === 0 ? 'The deadline has passed. Your place will be released without a penalty.' : bigChange
+              ? `${prompt?.pending_changes ?? event.big_change_summary ?? `${hostName} made a big change.`} ${deadline}, or your place is released. Dropping out has no penalty.`
+              : `The trek starts on ${rangeLabel(event.start_date, event.end_date)}. ${deadline}, or your place is released. Once you reconfirm, dropping out counts as a no-show.`
           }
         />
-        <Button label="I am still in" size="lg" onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
+        <Button label="I am still in" size="lg" disabled={left === 0} onPress={() => reconfirm.mutate()} loading={reconfirm.isPending} full />
         <Button label="Drop out, no penalty" variant="secondary" onPress={() => leave.mutate()} loading={leave.isPending} full />
         {chatButton}
       </>
@@ -420,6 +452,8 @@ function Ticket({ event }: { event: Event }) {
     );
   } else if (s.hasStarted) {
     action = <Note title="This trek has started" body="It is too late to join. Have a look at what else is coming up." />;
+  } else if (invited && !s.isFull) {
+    action = askForm();
   } else if (s.isPending && s.myRequest) {
     const hours = hoursLeft(s.myRequest);
     action = (
@@ -443,7 +477,7 @@ function Ticket({ event }: { event: Event }) {
         {withdrawButton}
       </>
     );
-  } else if (s.isDeclined) {
+  } else if (s.isDeclined && !invited) {
     action = <Note title="The host declined your request" body="Other groups are heading out. Have a look around." />;
   } else if (s.myRequest?.status === 'expired') {
     action = askForm(<Note title="Your request ran out of time" body={`${hostName} did not answer within 3 days. You can ask again.`} />);
@@ -461,8 +495,17 @@ function Ticket({ event }: { event: Event }) {
         <Line icon={<MapPin size={20} color={t.text} />} title={`Starts at ${event.start_point}`}>
           {regionOf(event.region).name}, Nepal
         </Line>
-        <Line icon={<Users size={20} color={t.text} />} title={`${s.going.length} going`}>
-          {event.capacity == null
+        {s.isCancelled ? null : meeting.data && (s.isGoing || s.isHost || s.guideInChat) ? (
+          <Line icon={<MapIcon size={20} color={t.text} />} title={`Meet at ${meeting.data.place}`}>
+            {meeting.data.time_note ? `${meeting.data.time_note}. ` : ''}Only the group sees this.
+          </Line>
+        ) : s.isHost && !s.isPast ? (
+          <Line icon={<MapIcon size={20} color={t.text3} />} title="No meeting point yet">
+            Add one with Edit when you know where the group gathers.
+          </Line>
+        ) : null}
+        <Line icon={<Users size={20} color={t.text} />} title={s.isCancelled ? 'Cancelled' : confirmedLabel(event, s.going)}>
+          {s.isCancelled ? 'This group is closed to new members.' : event.capacity == null
             ? 'No limit on group size'
             : `${s.isFull ? 'The group is full' : spots}. Group of ${event.capacity}${
                 event.guide_slot === 'open' ? ', one place kept for a guide' : s.guideHeld ? ', counting the guide' : ''
@@ -518,14 +561,21 @@ function InviteLink({ event }: { event: Event }) {
   const token = useInviteToken(event.id, true);
   const reset = useResetInvite(event.id);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string>();
   const link =
     token.data == null
       ? null
-      : `${Platform.OS === 'web' ? window.location.origin : 'https://vailo.app'}/t/${event.id}?invite=${token.data}`;
+      : `${siteUrl()}/t/${event.id}?invite=${token.data}`;
 
   async function copy() {
     if (!link) return;
-    await Clipboard.setStringAsync(link);
+    setCopyError(undefined);
+    try {
+      if (!(await Clipboard.setStringAsync(link))) throw new Error();
+    } catch {
+      setCopyError('Could not copy the link. Allow clipboard access and try again.');
+      return;
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 1800);
   }
@@ -547,7 +597,7 @@ function InviteLink({ event }: { event: Event }) {
         />
         <Button label="Make a new link" size="sm" variant="ghost" onPress={() => reset.mutate()} loading={reset.isPending} />
       </View>
-      <ErrorNote message={token.error?.message ?? reset.error?.message} />
+      <ErrorNote message={copyError ?? token.error?.message ?? reset.error?.message} />
     </View>
   );
 }
@@ -627,8 +677,14 @@ function Note({ title, body, tone }: { title: string; body: string; tone?: 'gree
 function Requests({ event, pending, waitlist, isFull }: { event: Event; pending: JoinRequest[]; waitlist: JoinRequest[]; isFull: boolean }) {
   const respond = useRespond(event.id);
 
+  const canInvite = event.status === 'open' && !eventState(event, null).hasStarted;
   if (pending.length === 0 && waitlist.length === 0) {
-    return <Note title="You are hosting this trek" body="No requests waiting. Share the link to find people." />;
+    return (
+      <View style={{ gap: space[3] }}>
+        <Note title="You are hosting this trek" body="No requests waiting. Share the link, or add people you know." />
+        {canInvite ? <InvitePeople event={event} /> : null}
+      </View>
+    );
   }
 
   return (
@@ -655,6 +711,7 @@ function Requests({ event, pending, waitlist, isFull }: { event: Event; pending:
         </>
       ) : null}
       <ErrorNote message={respond.error?.message} />
+      {canInvite ? <InvitePeople event={event} /> : null}
     </View>
   );
 }
@@ -672,7 +729,7 @@ function RequestCard({ request: r, respond, isFull }: { request: JoinRequest; re
               <T v="strong">
                 {r.profile.name} {flag(r.profile.country)}
               </T>
-              {r.profile.id_verified_at ? <Badge label="Verified" tone="green" /> : null}
+              {r.profile.id_verified_at ? <VerifiedTick /> : null}
             </View>
             <T v="small" tone="text2">
               {EXPERIENCE[r.profile.experience]}
@@ -827,7 +884,9 @@ function Going({ event, members, spotsLeft, isHost }: { event: Event; members: M
   const canRemove = isHost && event.status === 'open' && event.start_date > today();
   return (
     <View>
-      <SectionTitle sub={`${members.length} going${spots ? `, ${spots.toLowerCase()}` : ''}`}>Who is going</SectionTitle>
+      {event.status === 'cancelled' ? <SectionTitle>Former group</SectionTitle> : (
+        <SectionTitle sub={`${members.length} going${spots ? `, ${spots.toLowerCase()}` : ''}`}>Who is going</SectionTitle>
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[4] }}>
         {members.map((m) => (
           <View key={m.user_id} style={{ width: 84, alignItems: 'center', gap: 6 }}>
@@ -907,20 +966,36 @@ function Questions({ event }: { event: Event }) {
   const { userId } = useAuth();
   const requireAuth = useRequireAuth();
   const messages = useEventMessages(event.id, 'public');
+  const older = useOlderEventMessages(event.id, 'public');
   const send = useSendEventMessage(event.id, 'public', userId);
+  const [clientId, setClientId] = useState(requestId);
   const [text, setText] = useState('');
   const [reporting, setReporting] = useState<number | null>(null);
+  // The host answers; everyone else asks. The host only gets a box once someone has asked.
+  const isHost = !!userId && userId === event.host_id;
+  const asked = (messages.data ?? []).some((m) => m.user_id !== event.host_id);
 
   function submit() {
     const body = text.trim();
     if (!body) return;
-    requireAuth(() => send.mutate(body, { onSuccess: () => setText('') }));
+    requireAuth(() => send.mutate({ body, clientId }, { onSuccess: () => {
+      setText((current) => current.trim() === body ? '' : current);
+      setClientId(requestId());
+    } }));
   }
 
   return (
     <View>
-      <SectionTitle sub="Anyone can ask. Answers are visible to everyone.">Questions</SectionTitle>
+      <SectionTitle sub={isHost ? 'People ask before they join. Your answers are visible to everyone.' : 'Anyone can ask. Answers are visible to everyone.'}>
+        Questions
+      </SectionTitle>
       <View style={{ gap: space[5] }}>
+        {older.hasOlder ? (
+          <View style={{ alignItems: 'flex-start', gap: space[1] }}>
+            <Button size="sm" variant="secondary" label="Show earlier questions" onPress={older.loadOlder} loading={older.loadingOlder} />
+            <ErrorNote message={older.error} />
+          </View>
+        ) : null}
         {(messages.data ?? []).map((m) =>
           m.profile ? (
             <View key={m.id} style={[styles.row, { alignItems: 'flex-start' }]}>
@@ -951,19 +1026,23 @@ function Questions({ event }: { event: Event }) {
             </View>
           ) : null,
         )}
-        {messages.data?.length === 0 ? <T tone="text2">Nobody has asked anything yet.</T> : null}
-        <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-          <Input
-            accessibilityLabel="Ask a question"
-            placeholder="Ask the host a question"
-            value={text}
-            onChangeText={setText}
-            onSubmitEditing={submit}
-            maxLength={2000}
-            style={{ flex: 1, borderRadius: 24, paddingHorizontal: 20 }}
-          />
-          <Button label="Ask" variant="secondary" onPress={submit} loading={send.isPending} disabled={!text.trim()} />
-        </View>
+        {messages.data?.length === 0 ? (
+          <T tone="text2">{isHost ? 'Nobody has asked anything yet. Questions show up here for you to answer.' : 'Nobody has asked anything yet.'}</T>
+        ) : null}
+        {!isHost || asked ? (
+          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
+            <Input
+              accessibilityLabel={isHost ? 'Answer the questions' : 'Ask a question'}
+              placeholder={isHost ? 'Write an answer' : 'Ask the host a question'}
+              value={text}
+              onChangeText={(next) => { setText(next); setClientId(requestId()); }}
+              onSubmitEditing={submit}
+              maxLength={2000}
+              style={{ flex: 1, borderRadius: 24, paddingHorizontal: 20 }}
+            />
+            <Button label={isHost ? 'Answer' : 'Ask'} variant="secondary" onPress={submit} loading={send.isPending} disabled={!text.trim()} />
+          </View>
+        ) : null}
         <ErrorNote message={send.error?.message} />
       </View>
     </View>
@@ -981,22 +1060,48 @@ function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
     daysBetween(today(), event.start_date) <= 7 && event.memberships.some((m) => m.status === 'going' && m.user_id !== event.host_id);
   const [reason, setReason] = useState('');
   const [error, setError] = useState<string | null>(null);
+  // Cancellation grace: within 24 hours of posting, cancelling costs nothing. Read once, when the page opens.
+  const [inGrace] = useState(() => Date.now() - new Date(event.created_at).getTime() < 24 * 60 * 60 * 1000);
 
   if (isHost) {
     if (event.status === 'cancelled') return null;
-    return mode === 'confirmCancel' ? (
-      <View style={{ gap: space[2] }}>
-        <T tone="text2">
-          Cancel this trek? Everyone in the group and anyone waiting for an answer is told. Cancelled treks show on your profile.
-          {lateCancel ? ' People have joined and it starts within 7 days, so cancelling now is a strike.' : ''}
-        </T>
-        <View style={{ flexDirection: 'row', gap: space[2] }}>
-          <Button label="Yes, cancel it" size="sm" variant="danger" onPress={() => cancel.mutate()} loading={cancel.isPending} />
-          <Button label="Keep it" size="sm" variant="secondary" onPress={() => setMode('idle')} />
-        </View>
-      </View>
-    ) : (
-      <TextLink label="Cancel this trek" onPress={() => setMode('confirmCancel')} />
+    const others = event.memberships.filter((m) => m.status === 'going' && m.user_id !== event.host_id).length;
+    return (
+      <>
+        <Button label="Cancel this trek" variant="destructive" size="lg" full onPress={() => setMode('confirmCancel')} />
+        <Sheet
+          visible={mode === 'confirmCancel'}
+          onClose={() => setMode('idle')}
+          title="Cancel this trek?"
+          body="This can't be undone. The trek closes and can't be joined again.">
+          <View style={{ gap: space[3] }}>
+            <View style={{ gap: space[2] }}>
+              <T tone="text2">
+                {others > 0
+                  ? `${others === 1 ? 'The 1 person' : `All ${others} people`} in the group and anyone waiting for an answer will be told straight away.`
+                  : 'Anyone waiting for an answer will be told straight away.'}
+              </T>
+              <T tone={inGrace ? 'text2' : 'red'}>
+                {inGrace
+                  ? 'You posted it less than 24 hours ago, so this is not shown on your profile and is not a strike.'
+                  : lateCancel
+                    ? 'People have joined and it starts within 7 days, so cancelling now is a strike. It also shows on your profile.'
+                    : 'Cancelled treks show on your profile.'}
+              </T>
+            </View>
+            <ErrorNote message={cancel.error?.message} />
+            <Button
+              label="Yes, cancel the trek"
+              variant="destructive"
+              size="lg"
+              full
+              loading={cancel.isPending}
+              onPress={() => cancel.mutate(undefined, { onSuccess: () => setMode('idle') })}
+            />
+            <Button label="Keep it" variant="ghost" size="lg" full onPress={() => setMode('idle')} />
+          </View>
+        </Sheet>
+      </>
     );
   }
 

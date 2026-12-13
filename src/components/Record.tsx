@@ -16,6 +16,7 @@ export function recordLine(r: TrekRecord | undefined) {
   if (!r) return null;
   const parts = [r.treks === 1 ? '1 trek done' : `${r.treks} treks done`];
   if (r.no_shows) parts.push(r.no_shows === 1 ? '1 no-show' : `${r.no_shows} no-shows`);
+  if (r.drop_outs) parts.push(r.drop_outs === 1 ? 'dropped out once' : `dropped out ${r.drop_outs} times`);
   if (r.reviews >= MIN_REVIEWS) parts.push(`${Math.round((100 * r.yes) / r.reviews)}% would trek again (${r.reviews} reviews)`);
   else if (r.reviews > 0) parts.push(r.reviews === 1 ? '1 review' : `${r.reviews} reviews`);
   return parts.join(' · ');

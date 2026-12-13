@@ -29,7 +29,7 @@ export function ReportBox({
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
         <T v="small" tone="text2">
-          Thanks. The Vailo team will take a look.
+          Thanks. The Synoh team will take a look.
         </T>
         <Button label="Close" size="sm" variant="ghost" onPress={onClose} />
       </View>

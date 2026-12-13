@@ -1,12 +1,12 @@
 import { TabList, TabSlot, TabTrigger, Tabs, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Camera, Compass, Map, MessageCircle, User } from '@/components/Icon';
+import { pressSection, type Section } from '@/lib/signals';
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type PressableProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Tap } from '@/components/Motion';
 import { T } from '@/components/ui';
-import { useUnreadCount } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useTheme, useWide, type Theme } from '@/theme';
 
@@ -18,12 +18,22 @@ function TabButton({
   isFocused,
   t,
   badge,
+  hidden,
+  section,
+  onPress,
   ...props
-}: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme; badge?: number }) {
+}: TabTriggerSlotProps & { icon: IconType; label: string; t: Theme; badge?: number; hidden?: boolean; section: Section }) {
+  // The route still has to be listed for the tabs to know it, so a hidden tab is only not drawn.
+  if (hidden) return <View style={{ display: 'none' }} />;
   return (
     <Tap
       {...(props as Omit<PressableProps, 'style' | 'ref'>)}
       scale={0.94}
+      onPress={(e) => {
+        // Already here: back to the top and reload.
+        if (isFocused) pressSection(section);
+        onPress?.(e);
+      }}
       accessibilityRole="tab"
       accessibilityLabel={badge ? `${label}, ${badge} new` : label}
       accessibilityState={{ selected: !!isFocused }}
@@ -44,11 +54,10 @@ export default function TabsLayout() {
   const wide = useWide();
   const insets = useSafeAreaInsets();
   const { userId } = useAuth();
-  const unread = useUnreadCount(userId);
 
-  const trigger = (name: string, href: string, icon: IconType, label: string, badge?: number): ReactNode => (
+  const trigger = (name: string, href: string, icon: IconType, label: string, badge?: number, hidden?: boolean): ReactNode => (
     <TabTrigger name={name} href={href as never} asChild>
-      <TabButton icon={icon} label={label} t={t} badge={badge} />
+      <TabButton icon={icon} label={label} t={t} badge={badge} hidden={hidden} section={name as Section} />
     </TabTrigger>
   );
 
@@ -63,10 +72,11 @@ export default function TabsLayout() {
           wide && { display: 'none' },
         ])}>
         {trigger('index', '/', Compass, 'Explore')}
-        {trigger('feed', '/feed', Camera, 'Feed')}
-        {trigger('trips', '/trips', Map, 'My treks')}
-        {trigger('inbox', '/inbox', MessageCircle, 'Messages', unread)}
-        {trigger('profile', '/profile', User, 'Profile')}
+        {/* Signed out, only Explore and Sign in mean anything. */}
+        {trigger('feed', '/feed', Camera, 'Feed', 0, !userId)}
+        {trigger('trips', '/trips', Map, 'My treks', 0, !userId)}
+        {trigger('inbox', '/inbox', MessageCircle, 'Messages', 0, !userId)}
+        {trigger('profile', '/profile', User, userId ? 'Profile' : 'Sign in')}
       </TabList>
     </Tabs>
   );

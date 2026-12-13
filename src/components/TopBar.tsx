@@ -1,11 +1,13 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
-import { ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
+import { Bell, ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
 import { useCallback, type ReactNode } from 'react';
-import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { useAuth, useRequireAuth } from '@/lib/auth';
+import { useUnreadCount } from '@/lib/api';
+import { signOutFailed, useAuth, useRequireAuth } from '@/lib/auth';
 import { REGIONS } from '@/lib/catalog';
+import { contactUrl } from '@/lib/contact';
 import { setFilters, useFilters } from '@/lib/filters';
 import { HEADER, font, sans, space, useTheme, useWide, web } from '@/theme';
 
@@ -70,6 +72,52 @@ export function SearchPill() {
   );
 }
 
+const ACCOUNT = [
+  { value: 'profile', label: 'Your profile' },
+  { value: 'trips', label: 'My treks' },
+  { value: 'inbox', label: 'Messages' },
+  { value: 'notifications', label: 'Notifications' },
+  { value: 'about', label: 'How it works' },
+  { value: 'feedback', label: 'Suggest a feature' },
+  { value: 'problem', label: 'Report a problem' },
+  { value: 'out', label: 'Sign out' },
+];
+
+/** Your photo in the header opens the account menu. */
+function AccountMenu() {
+  const { profile, signOut } = useAuth();
+  if (!profile) return null;
+  const pick = (v: string) => {
+    if (v === 'out') signOut().then(() => router.navigate('/'), signOutFailed);
+    else if (v === 'problem') Linking.openURL(contactUrl('Problem with Synoh'));
+    else router.navigate(`/${v}` as never);
+  };
+  return (
+    <Menu options={ACCOUNT} value="" onChange={pick} label="Your account" width={220}>
+      {() => <Avatar person={profile} size={38} />}
+    </Menu>
+  );
+}
+
+/** The bell: opens notifications and shows a dot when something is new. */
+function BellButton() {
+  const t = useTheme();
+  const { userId, profile } = useAuth();
+  const unread = useUnreadCount(userId);
+  if (!userId || !profile) return null;
+  return (
+    <Tap
+      accessibilityRole="link"
+      accessibilityLabel={unread ? `Notifications, ${unread} new` : 'Notifications'}
+      onPress={() => router.push('/notifications')}
+      hitSlop={6}
+      style={({ hovered }) => [styles.bell, { backgroundColor: hovered ? t.pill : 'transparent' }]}>
+      <Bell size={22} />
+      {unread ? <View style={[styles.bellDot, { backgroundColor: t.accent, borderColor: t.bg }]} /> : null}
+    </Tap>
+  );
+}
+
 /**
  * Header for every screen.
  * Wide: search on the left, host and account on the right (the rail has the sections).
@@ -80,7 +128,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
   const name = tabTitle ?? title;
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS === 'web') document.title = name ? `${name} · Vailo` : 'Vailo: find people to hike and trek with';
+      if (Platform.OS === 'web') document.title = name ? `${name} · Synoh` : 'Synoh: find people to hike and trek with';
     }, [name]),
   );
   const t = useTheme();
@@ -89,23 +137,21 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
   const path = usePathname();
   const { userId, profile, ready } = useAuth();
   const requireAuth = useRequireAuth();
-  const host = () => requireAuth(() => router.push('/create'));
+  const host = () => requireAuth(() => router.push('/create'), 'create');
 
   if (wide) {
     // Floats over the top of the page. Only the controls take the pointer, so
     // the wheel still scrolls the page when it is over the empty parts.
     return (
       <View pointerEvents="box-none" style={[styles.wide, { backgroundColor: t.bg, borderBottomColor: t.border }]}>
-        <View style={{ flex: 1, maxWidth: 520 }}>
+        <View style={{ flex: 1, minWidth: 0, maxWidth: 520, marginRight: 'auto' }}>
           <SearchPill />
         </View>
-        <View style={{ flex: 1 }} pointerEvents="none" />
         {right}
-        {path.startsWith('/create') ? null : <Button label="Host a trek" icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.6} />} onPress={host} />}
+        <BellButton />
+        {path.startsWith('/create') ? null : <Button label="Host" icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.6} />} onPress={host} />}
         {!ready ? null : userId && profile ? (
-          <Tap accessibilityRole="link" accessibilityLabel="Your profile" onPress={() => router.navigate('/profile')}>
-            <Avatar person={profile} size={38} />
-          </Tap>
+          <AccountMenu />
         ) : (
           <Button label="Sign in" variant="secondary" onPress={() => router.push('/sign-in')} />
         )}
@@ -123,8 +169,8 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
             <ChevronLeft size={26} color={t.text} />
           </Pressable>
         ) : (
-          <Pressable accessibilityRole="link" accessibilityLabel="Vailo home" onPress={() => router.navigate('/')} style={styles.brand}>
-            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>vailo</T>
+          <Pressable accessibilityRole="link" accessibilityLabel="Synoh home" onPress={() => router.navigate('/')} style={styles.brand}>
+            <T style={[font.h2, { fontSize: 26, lineHeight: 30 }]}>synoh</T>
           </Pressable>
         )}
         {back && title ? (
@@ -135,6 +181,7 @@ export function TopBar({ title, tabTitle, back, right }: { title?: string; /** B
           <View style={{ flex: 1 }} />
         )}
         {right}
+        {back ? null : <BellButton />}
         {back ? null : ready && !userId ? <Button label="Sign in" size="sm" variant="secondary" style={{ alignSelf: 'center' }} onPress={() => router.push('/sign-in')} /> : null}
         {back ? null : <Button label="Host" size="sm" style={{ alignSelf: 'center' }} icon={<Plus size={16} color={t.onPrimary} strokeWidth={2.4} />} onPress={host} />}
       </View>
@@ -160,6 +207,8 @@ const styles = StyleSheet.create({
   where: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 38, paddingHorizontal: 10, maxWidth: 170 },
   searchButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   hostPill: { flexDirection: 'row', alignItems: 'center', gap: 7, height: 46, paddingHorizontal: 20, borderRadius: 23 },
+  bell: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  bellDot: { position: 'absolute', top: 6, right: 7, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   inner: { height: 52, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[4], gap: space[2] },
   brand: { flexDirection: 'row', alignItems: 'flex-start', gap: 2 },
 });

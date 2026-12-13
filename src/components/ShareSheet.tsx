@@ -83,8 +83,8 @@ export function ShareSheet({
     if (!codes) return;
     let live = true;
     Promise.all([
-      prepareCard(storyCard(codes.ig_story), `vailo-${event.id}-instagram`),
-      prepareCard(storyCard(codes.fb_story), `vailo-${event.id}-facebook`),
+      prepareCard(storyCard(codes.ig_story), `synoh-${event.id}-instagram`),
+      prepareCard(storyCard(codes.fb_story), `synoh-${event.id}-facebook`),
     ])
       .then(([ig, fb]) => {
         if (live) setCards({ ig_story: ig, fb_story: fb });
@@ -111,7 +111,7 @@ export function ShareSheet({
       // Normally made when the sheet opened; if that failed, try again now.
       let card = cards[channel];
       if (!card) {
-        card = await prepareCard(storyCard(codes[channel]), `vailo-${event.id}-${channel === 'ig_story' ? 'instagram' : 'facebook'}`);
+        card = await prepareCard(storyCard(codes[channel]), `synoh-${event.id}-${channel === 'ig_story' ? 'instagram' : 'facebook'}`);
         setCards((c) => ({ ...c, [channel]: card }));
       }
       const how = await shareCard(card, event.title);
@@ -125,26 +125,42 @@ export function ShareSheet({
 
   async function facebookGroup() {
     if (!codes) return;
-    const url = facebookShare(codes.fb_group);
-    if (Platform.OS === 'web') window.open(url, '_blank', 'noopener,noreferrer');
-    else await Linking.openURL(url);
+    const url = facebookShare(codes.fb_group, event.id);
+    setError(null);
+    setStatus(null);
+    try {
+      if (Platform.OS === 'web') {
+        const tab = window.open('about:blank', '_blank');
+        if (!tab) throw new Error();
+        tab.opener = null;
+        tab.location.replace(url);
+      } else await Linking.openURL(url);
+    } catch {
+      setError('Could not open Facebook. Allow pop-ups or copy the link instead.');
+    }
   }
 
   async function copy() {
     if (!codes) return;
-    await Clipboard.setStringAsync(shareLink(codes.link));
-    setStatus('Link copied.');
+    setStatus(null);
+    setError(null);
+    try {
+      if (!(await Clipboard.setStringAsync(shareLink(codes.link, event.id)))) throw new Error();
+      setStatus('Link copied.');
+    } catch {
+      setError('Could not copy the link. Allow clipboard access and try again.');
+    }
   }
 
   async function more() {
     if (!codes) return;
-    const url = shareLink(codes.other);
-    const message = `${event.title} on Vailo. Who's coming? ${url}`;
+    const url = shareLink(codes.other, event.id);
+    const message = `${event.title} on Synoh. Who's coming? ${url}`;
     try {
-      if (Platform.OS === 'web') await navigator.share({ title: event.title, text: `${event.title} on Vailo. Who's coming?`, url });
+      if (Platform.OS === 'web') await navigator.share({ title: event.title, text: `${event.title} on Synoh. Who's coming?`, url });
       else await Share.share({ message });
-    } catch {
-      // Closed the sheet.
+    } catch (error) {
+      if ((error as Error).name !== 'AbortError') setError('Sharing is unavailable. Try copying the link.');
     }
   }
 

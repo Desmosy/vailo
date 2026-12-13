@@ -17,8 +17,17 @@ const make = (name: IconName) => {
   return C;
 };
 
+const HEART_FULL = ICONS.heart.replace('fill="none"', 'fill="currentColor"');
+
+/** The same hand-drawn heart, filled in: a photo you have liked. */
+export function HeartFull({ size = 24, color }: Props) {
+  const t = useTheme();
+  return <SvgXml xml={HEART_FULL} width={size} height={size} color={color ?? t.accent} />;
+}
+
 // Named exports so screens can write <Plus /> or <Search />.
 export const ArrowUp = make('arrow-up');
+export const Bell = make('bell');
 export const BadgeCheck = make('shield-check');
 export const CalendarDays = make('calendar');
 export const Camera = make('camera');
@@ -40,6 +49,7 @@ export const Mountain = make('clouds');
 export const Plus = make('plus');
 export const Search = make('search');
 export const Send = make('send');
+export const Share2 = make('share');
 export const Trash = make('trash');
 export const Shuffle = make('refresh-cw');
 export const Sparkles = make('stars');

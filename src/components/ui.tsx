@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -19,6 +19,7 @@ import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
 import { dur, ease, font, radius, sans, space, useScheme, useTheme, web } from '@/theme';
 
+import { Icon } from './Icon';
 import { Enter, Tap, Trail } from './Motion';
 
 // ---------------------------------------------------------------------------
@@ -44,7 +45,8 @@ export function T({
 type ButtonProps = {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  /** danger: red text on a pale red. destructive: white on solid red, for leaving or signing out. */
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'destructive';
   size?: 'lg' | 'md' | 'sm';
   icon?: ReactNode;
   loading?: boolean;
@@ -68,7 +70,7 @@ export function Button({
   const t = useTheme();
   const off = disabled || loading;
   const fg =
-    variant === 'primary' ? t.onPrimary : variant === 'danger' ? t.red : variant === 'ghost' ? t.text2 : t.text;
+    variant === 'primary' || variant === 'destructive' ? t.onPrimary : variant === 'danger' ? t.red : variant === 'ghost' ? t.text2 : t.text;
 
   return (
     <Tap
@@ -89,6 +91,10 @@ export function Button({
                 ? hovered
                   ? t.pill
                   : 'transparent'
+                : variant === 'destructive'
+                  ? hovered
+                    ? t.redSolidHover
+                    : t.redSolid
                 : variant === 'danger'
                   ? t.redBg
                   : hovered
@@ -134,6 +140,16 @@ export function Badge({
   return (
     <View style={[styles.badge, { backgroundColor: bg }]}>
       <Text style={[font.micro, { color: fg, fontFamily: sans.semibold }]}>{label}</Text>
+    </View>
+  );
+}
+
+/** The tick beside a name: our team checked this person's ID. */
+export function VerifiedTick({ size = 16 }: { size?: number }) {
+  const t = useTheme();
+  return (
+    <View accessibilityRole="image" accessibilityLabel="Verified" {...web({ title: 'Verified: our team checked their ID' })}>
+      <Icon name="shield-check" size={size * 1.25} color={t.green} />
     </View>
   );
 }
@@ -239,7 +255,7 @@ export function AvatarStack({
 // Inputs
 // ---------------------------------------------------------------------------
 
-export function Input({ style, ...props }: TextInputProps) {
+export function Input({ style, ...props }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const t = useTheme();
   return (
     <TextInput

@@ -1,4 +1,4 @@
-# Vailo
+# Synoh
 
 A place to find people to trek with and a licensed guide to take you, starting with Nepal's main trekking regions.
 
@@ -11,6 +11,26 @@ _Avoid_: Trip, hike, outing
 **Route**:
 A well-known trekking path, such as Langtang Valley, with its stops, altitudes and permits. An Event may follow one.
 _Avoid_: Trail, path, itinerary
+
+**Region**:
+The broad trekking area an Event is in, such as Everest or Langtang. It comes from the Route when there is one.
+_Avoid_: Area, zone, location
+
+**Starting point**:
+Where an Event's walking starts, such as Lukla. It comes from the Route when there is one.
+_Avoid_: Trailhead (too technical for someone starting out), start location
+
+**Meeting point**:
+Where and when an Event's group first gathers, such as a guesthouse in Thamel at 6:00 on day one. Only the group sees it, and changing it is not a Big change.
+_Avoid_: Pickup, rendezvous, start location
+
+**Poster**:
+The picture that stands for an Event on Explore and on its page: a photo with the Event's name, region and dates set on it.
+_Avoid_: Cover, thumbnail, banner
+
+**Poster style**:
+How an Event's Poster is laid out, chosen by the Host: the photo with the name over it, a colour block above the photo, the photo washed in a colour, or the photo in a frame. The Host can also pick the frame, block or wash colour and the text colour. Changing any of it is not a Big change.
+_Avoid_: Theme, filter, template
 
 **Host**:
 The person who posted an Event and approves who joins it. The Host is also a member of the group.
@@ -37,12 +57,16 @@ A change to an Event that alters what a member pays, where, when or who with: th
 _Avoid_: Major edit, material change
 
 **Reconfirm**:
-A member or the Guide saying they are still coming, asked after a Big change and 3 days before the start. Dropping out before reconfirming has no penalty; after reconfirming it counts as a no-show.
+A member or the Guide saying they are still coming, asked after a Big change and 3 days before the start (or on approval, if that is closer than 3 days). A member has 24 hours to answer; after that their place is released with no Strike. Dropping out before reconfirming has no penalty; after reconfirming it counts as a no-show.
 _Avoid_: RSVP, check in, confirm attendance
 
 **Join Request**:
 A person's ask to join an Event, waiting on the Host. It is waitlisted, approved, declined, expired or withdrawn.
 _Avoid_: Application, pending membership
+
+**Member Invite**:
+A Host's offer of a place to a named person who has a profile. The person is told and joins with one tap, with no Join Request, but every joining check still runs. Stored as `member_invites`.
+_Avoid_: Add member, invite link (that is the women-only Event Invite)
 
 **Waitlist**:
 The Join Requests on an Event that arrived while its group was full.
@@ -79,8 +103,12 @@ A proposal to fill an Event's Guide slot: either a Host invites a Guide, or a Gu
 _Avoid_: Guide request, guide application, booking
 
 **Strike**:
-A recorded reliability failure against a person or a Guide: a no-show, or leaving after reconfirming. Three lead to a ban.
+A recorded reliability failure against a person or a Guide: a no-show, leaving after reconfirming, or a Host cancelling within 7 days of the start after people joined. Three lead to a ban.
 _Avoid_: Warning, penalty point, demerit
+
+**Cancellation grace**:
+The first 24 hours after a Host posts an Event. Cancelling inside it brings no Strike and is not shown on their profile.
+_Avoid_: Cooling-off, undo window
 
 **Penalty**:
 What Strikes lead to: a warning, then a 30-day block on joining and hosting, then a ban. Staff can ban straight away for safety or fraud. Each penalty can be appealed once. Stored as `sanctions`.
@@ -101,7 +129,7 @@ Anyone who is not a Local.
 _Avoid_: Foreigner, tourist, international user
 
 **Staff**:
-A member of the Vailo team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
+A member of the Synoh team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
 _Avoid_: Admin, moderator, ops
 
 **Experience level**:
@@ -111,6 +139,10 @@ _Avoid_: Fitness level, skill, rank
 **Verified**:
 Said of a person whose ID Staff have checked by hand. Shown as a badge for Hosts to weigh when they answer a Join Request. Being Verified is not needed to join, host or take part in the Feed.
 _Avoid_: Approved, trusted, confirmed
+
+**Follow**:
+One person choosing to see another's Posts in their Following feed and hear when they host a new Event. One-way, with no approval needed.
+_Avoid_: Friend, connect, subscribe
 
 ## Safety
 
@@ -129,7 +161,7 @@ _Avoid_: Health profile, medical record
 ## Feed
 
 **Feed**:
-One shared stream of Posts, newest first, readable by anyone signed in.
+One shared stream of Posts, newest first, readable by anyone signed in. It can be narrowed to the people you Follow.
 _Avoid_: Timeline, wall, community
 
 **Post**:
@@ -143,7 +175,7 @@ _Avoid_: Poster, flyer, share image
 ## Route Packs
 
 **Route Pack**:
-Everything Vailo's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
+Everything Synoh's team has written about one Route for groups walking it: a map that works offline, the Teahouses, permit checkpoints, climbs and descents, and what to watch out for. Being tried out on selected Events, not launched.
 _Avoid_: Trek guide, route guide, premium map
 
 **Teahouse**:
@@ -157,3 +189,13 @@ _Avoid_: Booking, reservation
 **Porter Request**:
 A Host's ask for a number of Porters for an Event's dates. Staff find the Porters and confirm who is coming. The group pays the Porters directly.
 _Avoid_: Porter booking, hire
+
+**Custom route**:
+The Host's own list of stops for one Event that follows no Route. It belongs to that Event only and is never reused or checked by Staff. Planned alongside Route Packs, not launched.
+_Avoid_: User route, own route, itinerary
+
+## Articles
+
+**Article**:
+A public piece of writing by the Synoh team, written for people searching the web, such as a Route's days and permits or how to choose a trek. One about a Route lists its open Events.
+_Avoid_: Blog post, post (that is the Feed), guide (that is a person)

@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
-import { Heart } from '@/components/Icon';
+import { Heart, HeartFull } from '@/components/Icon';
+import { haptic } from '@/lib/haptics';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
@@ -13,7 +14,7 @@ import { font, radius, sans, space, useTheme, useWide } from '@/theme';
 
 import { posterInk } from './Poster';
 import { T } from './ui';
-import { Tap } from './Motion';
+import { Beat, Tap } from './Motion';
 
 /** The numbers people look for first, in one row. */
 export function Stats({ event, going }: { event: Event; going: number }) {
@@ -132,13 +133,14 @@ export function BeforeYouGo({ event, route }: { event: Event; route?: Route }) {
       </View>
       {route && route.permits.length > 0 ? (
         <View style={{ gap: space[2] }}>
-          <T v="h3">Permits this route normally needs</T>
+          <T v="h3">Permits and guides</T>
           {route.permits.map((p) => (
             <View key={p} style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
               <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: t.accent }} />
               <T>{p}</T>
             </View>
           ))}
+          <T style={{ marginTop: space[1] }}>{route.guide}</T>
           <T v="small" tone="text2">
             Permit and guide rules change. Check the current ones with the Nepal Tourism Board or a registered agency before you go.
           </T>
@@ -160,6 +162,7 @@ export function SaveButton({ eventId, bare }: { eventId: string; bare?: boolean 
   const saved = useSaved(userId);
   const toggle = useToggleSave(userId);
   const on = saved.data?.has(eventId) ?? false;
+  const [plays, setPlays] = useState(0);
 
   return (
     <Tap
@@ -170,14 +173,18 @@ export function SaveButton({ eventId, bare }: { eventId: string; bare?: boolean 
         e.preventDefault?.();
         e.stopPropagation?.();
         if (!userId) router.push('/sign-in');
-        else toggle.mutate({ eventId, saved: on });
+        else {
+          if (!on) setPlays((n) => n + 1);
+          haptic.tap();
+          toggle.mutate({ eventId, saved: on });
+        }
       }}
       style={
         bare
-          ? { width: 28, height: 28, borderRadius: 14, backgroundColor: on ? t.accentBg : 'transparent', alignItems: 'center', justifyContent: 'center', marginTop: -3, marginRight: -4 }
-          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 32, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1.5, borderColor: on ? t.accent : t.text, backgroundColor: on ? t.accentBg : t.bg, flex: 1 }
+          ? { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', marginTop: -3, marginRight: -4 }
+          : { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 32, paddingHorizontal: 14, borderRadius: 16, borderWidth: 1.5, borderColor: t.text, backgroundColor: t.bg, flex: 1 }
       }>
-      <Heart size={bare ? 17 : 15} color={on ? t.accent : t.text} />
+      <Beat plays={plays}>{on ? <HeartFull size={bare ? 19 : 16} color="#E5352B" /> : <Heart size={bare ? 19 : 16} />}</Beat>
       {bare ? null : <T v="label">{on ? 'Saved' : 'Save'}</T>}
     </Tap>
   );

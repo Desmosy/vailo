@@ -85,6 +85,8 @@ export type Route = {
   stops: [place: string, metres: number][];
   /** Entry permits the route normally needs. Rules change, so the page says to check. */
   permits: string[];
+  /** Who needs a guide on this route, in one line. Checked against official sources on 3 Dec 2026 (docs/research/route-facts.md). */
+  guide: string;
 };
 
 /**
@@ -95,47 +97,56 @@ export const ROUTES: Route[] = [
   {
     key: 'ebc', name: 'Everest Base Camp', region: 'everest', start_point: 'Lukla', days: 12, max_altitude_m: 5364, difficulty: 'hard',
     stops: [['Lukla', 2860], ['Phakding', 2610], ['Namche Bazaar', 3440], ['Tengboche', 3860], ['Dingboche', 4410], ['Lobuche', 4940], ['Gorak Shep', 5160], ['Base Camp', 5364]],
-    permits: ['Sagarmatha National Park entry', 'Khumbu Pasang Lhamu municipality entry'],
+    permits: ['Sagarmatha National Park entry', 'Khumbu Pasang Lhamu Rural Municipality trek card'],
+    guide: 'Foreigners: the national rule lists a licensed guide, but the Khumbu municipality does not require one here. Nepali citizens don’t need a guide.',
   },
   {
     key: 'gokyo', name: 'Gokyo Lakes', region: 'everest', start_point: 'Lukla', days: 12, max_altitude_m: 5357, difficulty: 'hard',
     stops: [['Lukla', 2860], ['Namche Bazaar', 3440], ['Dole', 4040], ['Machhermo', 4470], ['Gokyo', 4790], ['Gokyo Ri', 5357]],
-    permits: ['Sagarmatha National Park entry', 'Khumbu Pasang Lhamu municipality entry'],
+    permits: ['Sagarmatha National Park entry', 'Khumbu Pasang Lhamu Rural Municipality trek card'],
+    guide: 'Foreigners: the national rule lists a licensed guide, but the Khumbu municipality does not require one here. Nepali citizens don’t need a guide.',
   },
   {
     key: 'abc', name: 'Annapurna Base Camp', region: 'annapurna', start_point: 'Pokhara', days: 9, max_altitude_m: 4130, difficulty: 'moderate',
     stops: [['Nayapul', 1070], ['Ghandruk', 1940], ['Chhomrong', 2170], ['Bamboo', 2310], ['Deurali', 3230], ['Machapuchare BC', 3700], ['Annapurna BC', 4130]],
-    permits: ['Annapurna Conservation Area permit'],
+    permits: ['Annapurna Conservation Area permit', 'TIMS card (foreigners, through a registered agency)'],
+    guide: 'Foreigners need a licensed guide on this route (rule since April 2023). Nepali citizens don’t.',
   },
   {
     key: 'circuit', name: 'Annapurna Circuit', region: 'annapurna', start_point: 'Besisahar', days: 14, max_altitude_m: 5416, difficulty: 'hard',
     stops: [['Besisahar', 760], ['Chame', 2670], ['Pisang', 3200], ['Manang', 3540], ['Yak Kharka', 4050], ['Thorong Phedi', 4450], ['Thorong La', 5416], ['Muktinath', 3760]],
-    permits: ['Annapurna Conservation Area permit'],
+    permits: ['Annapurna Conservation Area permit', 'TIMS card (foreigners, through a registered agency)'],
+    guide: 'Foreigners need a licensed guide on this route (rule since April 2023). Nepali citizens don’t.',
   },
   {
     key: 'poon-hill', name: 'Poon Hill', region: 'annapurna', start_point: 'Nayapul, Pokhara', days: 4, max_altitude_m: 3210, difficulty: 'easy',
     stops: [['Nayapul', 1070], ['Tikhedhunga', 1540], ['Ghorepani', 2860], ['Poon Hill', 3210], ['Tadapani', 2630], ['Ghandruk', 1940]],
-    permits: ['Annapurna Conservation Area permit'],
+    permits: ['Annapurna Conservation Area permit', 'TIMS card (foreigners, through a registered agency)'],
+    guide: 'Foreigners need a licensed guide on this route (rule since April 2023). Nepali citizens don’t.',
   },
   {
     key: 'mardi', name: 'Mardi Himal', region: 'annapurna', start_point: 'Kande, Pokhara', days: 5, max_altitude_m: 4500, difficulty: 'moderate',
     stops: [['Kande', 1770], ['Forest Camp', 2550], ['Low Camp', 2990], ['High Camp', 3580], ['Mardi Himal BC', 4500]],
-    permits: ['Annapurna Conservation Area permit'],
+    permits: ['Annapurna Conservation Area permit', 'TIMS card (foreigners, through a registered agency)'],
+    guide: 'Foreigners need a licensed guide on this route (rule since April 2023). Nepali citizens don’t.',
   },
   {
     key: 'langtang', name: 'Langtang Valley', region: 'langtang', start_point: 'Syabrubesi', days: 8, max_altitude_m: 4773, difficulty: 'moderate',
     stops: [['Syabrubesi', 1500], ['Lama Hotel', 2470], ['Langtang village', 3430], ['Kyanjin Gompa', 3870], ['Kyanjin Ri', 4773]],
-    permits: ['Langtang National Park entry'],
+    permits: ['Langtang National Park entry', 'TIMS card (foreigners, through a registered agency)'],
+    guide: 'Foreigners need a licensed guide on this route (rule since April 2023). Nepali citizens don’t.',
   },
   {
     key: 'manaslu', name: 'Manaslu Circuit', region: 'manaslu', start_point: 'Machha Khola', days: 14, max_altitude_m: 5106, difficulty: 'strenuous',
     stops: [['Machha Khola', 870], ['Jagat', 1340], ['Deng', 1860], ['Namrung', 2630], ['Samagaun', 3530], ['Samdo', 3875], ['Dharamsala', 4460], ['Larkya La', 5106], ['Bimthang', 3590]],
-    permits: ['Manaslu restricted area permit', 'Manaslu Conservation Area permit', 'Annapurna Conservation Area permit'],
+    permits: ['Manaslu restricted area permit (through a registered agency)', 'Manaslu Conservation Area permit', 'Annapurna Conservation Area permit', 'TIMS card (foreigners, through a registered agency)'],
+    guide: 'Foreigners need a licensed guide and a registered agency; since March 2026 one person can get the permit alone, and a guide leads at most 7.',
   },
   {
     key: 'shivapuri', name: 'Shivapuri day hike', region: 'kathmandu', start_point: 'Budhanilkantha gate', days: 1, max_altitude_m: 2732, difficulty: 'moderate',
     stops: [],
     permits: ['Shivapuri Nagarjun National Park entry'],
+    guide: 'Foreigners, including SAARC visitors, need a park nature guide. Nepali citizens don’t.',
   },
 ];
 

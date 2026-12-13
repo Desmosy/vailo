@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Platform, useColorScheme } from 'react-native';
 
 import { palettes, SchemeContext, type Scheme } from '@/theme';
@@ -7,7 +7,7 @@ import { palettes, SchemeContext, type Scheme } from '@/theme';
 /** What the person picked in Profile. System follows the phone or computer. */
 export type Appearance = 'system' | 'light' | 'dark';
 
-// Saved on this device only, so it works signed out. public/index.html reads the
+// Saved on this device only, so it works signed out. src/app/+html.tsx reads the
 // same key before the app loads, so the page starts in the right colour.
 const KEY = 'vailo.appearance';
 
@@ -19,6 +19,8 @@ const AppearanceContext = createContext<{ appearance: Appearance; setAppearance:
 export function useAppearance() {
   return useContext(AppearanceContext);
 }
+
+const subscribe = () => () => {};
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
@@ -46,14 +48,19 @@ export function AppearanceProvider({ children }: { children: ReactNode }) {
     else AsyncStorage.setItem(KEY, a);
   }, []);
 
-  const scheme: Scheme = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
+  // The static web pages are built light. Match them on the first client render, then switch,
+  // so hydration does not fail (React error 418). +html.tsx keeps a dark page hidden meanwhile.
+  const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
+  const chosen: Scheme = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
+  const scheme: Scheme = hydrated ? chosen : 'light';
 
   // Web: the page behind the app, form controls and the browser bar follow along.
   useEffect(() => {
-    if (Platform.OS !== 'web') return;
+    if (Platform.OS !== 'web' || !hydrated) return;
     document.documentElement.dataset.theme = scheme;
+    document.documentElement.classList.add('themed');
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palettes[scheme].bg);
-  }, [scheme]);
+  }, [scheme, hydrated]);
 
   const value = useMemo(() => ({ appearance, setAppearance }), [appearance, setAppearance]);
   return (
