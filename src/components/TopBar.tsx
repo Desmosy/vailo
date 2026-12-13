@@ -1,13 +1,12 @@
 import { router, useFocusEffect, usePathname } from 'expo-router';
 import { Bell, ChevronDown, ChevronLeft, Plus, Search, X } from '@/components/Icon';
 import { useCallback, type ReactNode } from 'react';
-import { Linking, Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useUnreadCount } from '@/lib/api';
 import { signOutFailed, useAuth, useRequireAuth } from '@/lib/auth';
 import { REGIONS } from '@/lib/catalog';
-import { contactUrl } from '@/lib/contact';
 import { setFilters, useFilters } from '@/lib/filters';
 import { HEADER, font, sans, space, useTheme, useWide, web } from '@/theme';
 
@@ -77,9 +76,6 @@ const ACCOUNT = [
   { value: 'trips', label: 'My treks' },
   { value: 'inbox', label: 'Messages' },
   { value: 'notifications', label: 'Notifications' },
-  { value: 'about', label: 'How it works' },
-  { value: 'feedback', label: 'Suggest a feature' },
-  { value: 'problem', label: 'Report a problem' },
   { value: 'out', label: 'Sign out' },
 ];
 
@@ -89,7 +85,6 @@ function AccountMenu() {
   if (!profile) return null;
   const pick = (v: string) => {
     if (v === 'out') signOut().then(() => router.navigate('/'), signOutFailed);
-    else if (v === 'problem') Linking.openURL(contactUrl('Problem with Synoh'));
     else router.navigate(`/${v}` as never);
   };
   return (

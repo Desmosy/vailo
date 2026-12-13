@@ -91,7 +91,7 @@ export function FilterPill({ icon, label, active, open }: { icon: ReactNode; lab
 }
 
 const styles = StyleSheet.create({
-  menu: { position: 'absolute', borderRadius: radius.md, borderWidth: 1.5, paddingVertical: 6 },
-  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16, paddingVertical: 9 },
+  menu: { position: 'absolute', borderRadius: radius.md, borderWidth: 1.5, padding: 6, gap: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 10, paddingVertical: 8, borderRadius: 8 },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17, borderWidth: 1.5 },
 });
