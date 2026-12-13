@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 
 import { MapPin, MessageCircle } from '@/components/Icon';
+import { InvitePeople } from '@/components/InvitePeople';
 import { Sheet } from '@/components/Sheet';
 import { Avatar, Badge, Button, ErrorNote, Input, T, VerifiedTick } from '@/components/ui';
 import { useMeetingPoint, useRemoveMember } from '@/lib/api';
@@ -174,7 +175,8 @@ export function GroupInfo({ event, me, visible, onClose }: { event: Event; me: s
           )}
           {guide && !guideListed ? row({ id: guide.profile_id!, name: guide.name, avatar_url: null }, ['Guide'], false) : null}
         </View>
-        <Button label="View the trek" variant="secondary" onPress={() => go(`/t/${event.id}`)} />
+        {canRemove ? <InvitePeople event={event} flat /> : null}
+        <Button label="View the trek" variant="ghost" onPress={() => go(`/t/${event.id}`)} />
       </ScrollView>
       )}
     </Sheet>

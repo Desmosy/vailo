@@ -22,6 +22,18 @@ function dayLabel(iso: string) {
 /** The reactions people can leave. The database accepts exactly these. */
 export const REACTIONS = ['❤️', '😂', '😮', '😢', '👍', '🙏'];
 
+/** A phone or tablet: no mouse to hover with, so actions open on a hold. */
+const TOUCH = Platform.OS !== 'web' || (typeof window !== 'undefined' && !!window.matchMedia?.('(hover: none)').matches);
+
+/** True on the second of two quick taps on the same message. Keeps track in `last`. */
+function secondTap(last: { id: number; at: number }, id: number) {
+  const now = Date.now();
+  const again = last.id === id && now - last.at < 320;
+  last.id = again ? 0 : id;
+  last.at = again ? 0 : now;
+  return again;
+}
+
 const first = (name: string | undefined) => (name ?? 'Someone').split(' ')[0];
 
 /** "Maya", "Maya and Tashi", "Maya, Tashi and 2 more". */
@@ -101,6 +113,9 @@ export function Chat({
   const [copied, setCopied] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const box = useRef<ComponentRef<typeof TextInput>>(null);
+  /** The message under the mouse. */
+  const [hover, setHover] = useState<number | null>(null);
+  const lastTap = useRef({ id: 0, at: 0 });
 
   const nameOf = (id: string, m?: Message) => (id === me ? 'You' : first(people?.[id]?.name ?? m?.profile?.name));
   const byId = new Map((messages ?? []).map((m) => [m.id, m]));
@@ -129,6 +144,22 @@ export function Chat({
       : seenBy.length >= others
         ? 'Seen by everyone'
         : `Seen by ${nameList(seenBy.map((id) => nameOf(id)))}`;
+
+  function reply(m: Message) {
+    setReplyTo(m);
+    setOpen(null);
+    box.current?.focus();
+  }
+
+  /**
+   * On a touch screen a hold opens the actions, so a tap only closes them, and two quick taps
+   * leave a heart. With a mouse, a click opens and closes them.
+   */
+  function tap(m: Message, mine: string | undefined) {
+    if (!TOUCH) return toggle(m.id);
+    if (open !== null) return setOpen(null);
+    if (secondTap(lastTap.current, m.id) && onReact && mine !== '❤️') onReact(m.id, '❤️');
+  }
 
   function toggle(id: number) {
     setConfirmUnsend(false);
@@ -209,46 +240,8 @@ export function Chat({
                         {m.profile?.name} · {clock(m.created_at)}
                       </T>
                     ) : null}
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Message from ${nameOf(m.user_id, m)}: ${m.body}`}
-                      accessibilityHint="Opens reactions, reply and more"
-                      accessibilityState={{ expanded: isOpen }}
-                      disabled={m.pending}
-                      onPress={() => toggle(m.id)}
-                      style={[styles.bubble, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : isOpen ? t.text : t.border, opacity: m.pending ? 0.6 : 1 }]}>
-                      {m.reply_to ? (
-                        <View style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.borderStrong }]}>
-                          <T v="micro" tone={mine ? 'onPrimary' : 'text2'} style={{ opacity: 0.85 }}>
-                            {quoted ? nameOf(quoted.user_id, quoted) : 'Earlier message'}
-                          </T>
-                          {quoted ? (
-                            <T v="small" tone={mine ? 'onPrimary' : 'text2'} numberOfLines={2} style={{ opacity: 0.85 }}>
-                              {quoted.body}
-                            </T>
-                          ) : null}
-                        </View>
-                      ) : null}
-                      <T tone={mine ? 'onPrimary' : 'text'}>{m.body}</T>
-                    </Pressable>
-                    {tally.length ? (
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={`Reactions: ${(m.reactions ?? []).map((r) => `${nameOf(r.user_id)} ${r.emoji}`).join(', ')}`}
-                        onPress={() => toggle(m.id)}
-                        style={[styles.tally, { backgroundColor: t.bg, borderColor: t.border }]}>
-                        {tally.map(([emoji, n]) => (
-                          <T key={emoji} v="small">
-                            {emoji}
-                            {n > 1 ? ` ${n}` : ''}
-                          </T>
-                        ))}
-                      </Pressable>
-                    ) : null}
-                    {isOpen ? (
-                      <View style={{ gap: 6, marginTop: 6, alignItems: mine ? 'flex-end' : 'flex-start' }}>
-                        {onReact ? (
-                          <View style={[styles.reactRow, { backgroundColor: t.bg, borderColor: t.border }]}>
+                    {isOpen && onReact ? (
+                          <View style={[styles.reactRow, { backgroundColor: t.bg, borderColor: t.border, marginBottom: 6 }]}>
                             {REACTIONS.map((emoji) => {
                               const on = myReaction === emoji;
                               return (
@@ -268,6 +261,76 @@ export function Chat({
                             })}
                           </View>
                         ) : null}
+                    <Pressable
+                      onHoverIn={() => setHover(m.id)}
+                      onHoverOut={() => setHover((now) => (now === m.id ? null : now))}
+                      style={{ flexDirection: mine ? 'row-reverse' : 'row', alignItems: 'center', gap: 4, maxWidth: '100%' }}>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Message from ${nameOf(m.user_id, m)}: ${m.body}`}
+                      accessibilityHint="Hold for reactions, reply and more. Double tap to like."
+                      accessibilityState={{ expanded: isOpen }}
+                      disabled={m.pending}
+                      delayLongPress={280}
+                      onLongPress={() => {
+                        if (!isOpen) toggle(m.id);
+                      }}
+                      onPress={() => tap(m, myReaction)}
+                      style={[styles.bubble, TOUCH && styles.noSelect, { flexShrink: 1 }, { backgroundColor: mine ? t.primary : t.card, borderWidth: 1, borderColor: mine ? t.primary : isOpen ? t.text : t.border, opacity: m.pending ? 0.6 : 1 }]}>
+                      {m.reply_to ? (
+                        <View style={[styles.quote, { borderLeftColor: mine ? t.onPrimary : t.borderStrong }]}>
+                          <T v="micro" tone={mine ? 'onPrimary' : 'text2'} style={{ opacity: 0.85 }}>
+                            {quoted ? nameOf(quoted.user_id, quoted) : 'Earlier message'}
+                          </T>
+                          {quoted ? (
+                            <T v="small" tone={mine ? 'onPrimary' : 'text2'} numberOfLines={2} style={{ opacity: 0.85 }}>
+                              {quoted.body}
+                            </T>
+                          ) : null}
+                        </View>
+                      ) : null}
+                      <T tone={mine ? 'onPrimary' : 'text'}>{m.body}</T>
+                    </Pressable>
+                    {/* With a mouse, the two most used actions wait beside the message. */}
+                    {!TOUCH && !m.pending ? (
+                      <View style={{ flexDirection: 'row', gap: 2, opacity: hover === m.id || isOpen ? 1 : 0 }}>
+                        {onReact ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            accessibilityLabel="React"
+                            onPress={() => toggle(m.id)}
+                            style={pstyle(({ hovered }) => [styles.tool, hovered && { backgroundColor: t.pill }])}>
+                            <T style={{ fontSize: 15, lineHeight: 20 }}>🙂</T>
+                          </Pressable>
+                        ) : null}
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Reply"
+                          onPress={() => reply(m)}
+                          style={pstyle(({ hovered }) => [styles.tool, { paddingHorizontal: 8, width: undefined }, hovered && { backgroundColor: t.pill }])}>
+                          <T v="micro" tone="text2">
+                            Reply
+                          </T>
+                        </Pressable>
+                      </View>
+                    ) : null}
+                    </Pressable>
+                    {tally.length ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Reactions: ${(m.reactions ?? []).map((r) => `${nameOf(r.user_id)} ${r.emoji}`).join(', ')}`}
+                        onPress={() => toggle(m.id)}
+                        style={[styles.tally, { backgroundColor: t.bg, borderColor: t.border }]}>
+                        {tally.map(([emoji, n]) => (
+                          <T key={emoji} v="small">
+                            {emoji}
+                            {n > 1 ? ` ${n}` : ''}
+                          </T>
+                        ))}
+                      </Pressable>
+                    ) : null}
+                    {isOpen ? (
+                      <View style={{ gap: 6, marginTop: 6, alignItems: mine ? 'flex-end' : 'flex-start' }}>
                         {(m.reactions ?? []).length && showNames ? (
                           <T v="micro" tone="text3">
                             {(m.reactions ?? []).map((r) => `${nameOf(r.user_id)} ${r.emoji}`).join(' · ')}
@@ -281,11 +344,7 @@ export function Chat({
                             size="sm"
                             variant="ghost"
                             label="Reply"
-                            onPress={() => {
-                              setReplyTo(m);
-                              setOpen(null);
-                              box.current?.focus();
-                            }}
+                            onPress={() => reply(m)}
                           />
                           <Button
                             size="sm"
@@ -403,6 +462,8 @@ const styles = StyleSheet.create({
   quote: { borderLeftWidth: 2, paddingLeft: 8, marginBottom: 6 },
   tally: { flexDirection: 'row', gap: 6, paddingHorizontal: 8, paddingVertical: 2, borderRadius: 12, borderWidth: 1, marginTop: -6 },
   reactRow: { flexDirection: 'row', gap: 2, padding: 4, borderRadius: 24, borderWidth: 1 },
+  tool: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  noSelect: { userSelect: 'none' },
   react: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   replying: { flexDirection: 'row', alignItems: 'center', gap: space[2], borderLeftWidth: 2, paddingLeft: space[2] },
   composer: { borderTopWidth: 1, paddingTop: space[3], paddingHorizontal: space[4], alignItems: 'center' },

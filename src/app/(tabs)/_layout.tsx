@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Tap } from '@/components/Motion';
 import { T } from '@/components/ui';
+import { useUnreadMessages } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useTheme, useWide, type Theme } from '@/theme';
 
@@ -54,6 +55,7 @@ export default function TabsLayout() {
   const wide = useWide();
   const insets = useSafeAreaInsets();
   const { userId } = useAuth();
+  const unreadMessages = useUnreadMessages(userId);
 
   const trigger = (name: string, href: string, icon: IconType, label: string, badge?: number, hidden?: boolean): ReactNode => (
     <TabTrigger name={name} href={href as never} asChild>
@@ -75,7 +77,7 @@ export default function TabsLayout() {
         {/* Signed out, only Explore and Sign in mean anything. */}
         {trigger('feed', '/feed', Camera, 'Feed', 0, !userId)}
         {trigger('trips', '/trips', Map, 'My treks', 0, !userId)}
-        {trigger('inbox', '/inbox', MessageCircle, 'Messages', 0, !userId)}
+        {trigger('inbox', '/inbox', MessageCircle, 'Messages', unreadMessages, !userId)}
         {trigger('profile', '/profile', User, userId ? 'Profile' : 'Sign in')}
       </TabList>
     </Tabs>

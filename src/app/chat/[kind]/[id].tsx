@@ -1,4 +1,3 @@
-import { InvitePeople } from '@/components/InvitePeople';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -133,13 +132,6 @@ function GroupChat({ me, eventId }: { me: string; eventId: string }) {
           {going.length > 4 ? `+${going.length - 4} · ` : ''}Details
         </T>
       </Pressable>
-      {event.data.host_id === me && event.data.status === 'open' && !eventState(event.data, me).hasStarted ? (
-        <View style={{ paddingHorizontal: space[4], paddingVertical: space[2], borderBottomWidth: 1, borderBottomColor: t.border, alignItems: 'center' }}>
-          <View style={{ width: '100%', maxWidth: 420 }}>
-            <InvitePeople event={event.data} />
-          </View>
-        </View>
-      ) : null}
       <Chat
         me={me}
         showNames

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import type { IconName } from '@/lib/icons';
+import { useUnreadMessages } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { pressSection, type Section } from '@/lib/signals';
 import { RAIL, font, useTheme } from '@/theme';
@@ -16,6 +17,7 @@ export function Rail() {
   const t = useTheme();
   const path = usePathname();
   const { userId, profile } = useAuth();
+  const unreadMessages = useUnreadMessages(userId);
   const requireAuth = useRequireAuth();
   /** Go to a section, or if it is already in front, send it back to the top and reload it. */
   const go = (section: Section, href: string) => () => (path === href ? pressSection(section) : router.navigate(href as never));
@@ -49,7 +51,7 @@ export function Rail() {
         {userId ? item('Feed', 'camera', path === '/feed', go('feed', '/feed')) : null}
         {userId ? item('My treks', 'map', path.startsWith('/trips'), go('trips', '/trips')) : null}
         {item('Host', 'flag', path.startsWith('/create'), () => requireAuth(() => router.push('/create'), 'create'))}
-        {userId ? item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), go('inbox', '/inbox')) : null}
+        {userId ? item('Messages', 'chat', path.startsWith('/inbox') || path.startsWith('/chat'), go('inbox', '/inbox'), unreadMessages) : null}
       </View>
       <View style={{ flex: 1 }} />
       {item(userId ? 'Profile' : 'Sign in', profile ? <Avatar person={profile} size={28} /> : 'user', path.startsWith('/profile'), () => (userId ? go('profile', '/profile')() : router.push('/sign-in')))}

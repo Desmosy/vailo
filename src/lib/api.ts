@@ -1087,6 +1087,22 @@ export function useMarkChatRead(chat: ChatRef) {
 
 /** Unread messages per chat, keyed "event:<id>" or "dm:<id>". */
 export function useUnread(userId: string | null) {
+  const qc = useQueryClient();
+
+  // Counts move the moment a message arrives. The slow refetch is only a safety net.
+  useEffect(() => {
+    if (!userId) return;
+    const refresh = () => qc.invalidateQueries({ queryKey: ['unread'] });
+    const ch = supabase
+      .channel(uniqueTopic(`unread:${userId}`))
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'direct_messages' }, refresh)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'messages', filter: 'channel=eq.group' }, refresh)
+      .subscribe();
+    return () => {
+      supabase.removeChannel(ch);
+    };
+  }, [userId, qc]);
+
   return useQuery({
     queryKey: ['unread', userId],
     enabled: !!userId,
@@ -1096,6 +1112,12 @@ export function useUnread(userId: string | null) {
       return Object.fromEntries(rows.map((r) => [`${r.kind}:${r.id}`, r.unread])) as Record<string, number>;
     },
   });
+}
+
+/** How many messages are waiting across every chat, for the mark on "Messages". */
+export function useUnreadMessages(userId: string | null) {
+  const unread = useUnread(userId);
+  return Object.values(unread.data ?? {}).reduce((sum, n) => sum + n, 0);
 }
 
 /**

@@ -3,6 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Camera, Compass, Map, MessageCircle, User } from '@/components/Icon';
+import { useUnreadMessages } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { useTheme, useWide } from '@/theme';
 
@@ -19,6 +20,7 @@ export function PhoneTabBar() {
   const wide = useWide();
   const insets = useSafeAreaInsets();
   const { userId } = useAuth();
+  const unreadMessages = useUnreadMessages(userId);
   if (wide) return null;
   // Signed out, only Explore and Sign in mean anything, as on the tabs themselves.
   const tabs = [
@@ -36,7 +38,10 @@ export function PhoneTabBar() {
     <View accessibilityRole="tablist" style={[styles.bar, { backgroundColor: t.bg, borderTopColor: t.border, paddingBottom: insets.bottom }]}>
       {tabs.map(({ href, icon: Icon, label }) => (
         <Tap key={href} scale={0.94} accessibilityRole="tab" accessibilityLabel={label} onPress={() => router.navigate(href as never)} style={styles.tab}>
-          <Icon size={23} color={t.text3} strokeWidth={1.7} />
+          <View>
+            <Icon size={23} color={t.text3} strokeWidth={1.7} />
+            {href === '/inbox' && unreadMessages ? <View style={[styles.dot, { backgroundColor: t.accent, borderColor: t.bg }]} /> : null}
+          </View>
           <T v="micro" tone="text3">
             {label}
           </T>
@@ -48,5 +53,6 @@ export function PhoneTabBar() {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: 1 },
+  dot: { position: 'absolute', top: -2, right: -4, width: 10, height: 10, borderRadius: 5, borderWidth: 2 },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, height: 58 },
 });
