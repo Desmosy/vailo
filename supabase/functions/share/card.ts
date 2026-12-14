@@ -30,6 +30,11 @@ export type CardData = {
   member: boolean;
   photo: string | null;
   link: string;
+  /** The Host's poster, as the trek page draws it (src/components/Poster.tsx). */
+  posterStyle: string | null;
+  posterColor: string | null;
+  posterTextColor: string | null;
+  seed: number;
 };
 
 // The poster inks from src/components/Poster.tsx.
@@ -53,6 +58,29 @@ const REGION_NAME: Record<string, string> = {
 };
 const PAPER = '#FFFFFF';
 const INK_DARK = '#191613';
+// The trek page poster's paper, for the Framed style.
+const POSTER_PAPER = '#F6F1E7';
+
+type PosterKind = 'photo' | 'framed' | 'block' | 'wash';
+const LEGACY: PosterKind[] = ['photo', 'block', 'wash'];
+
+/** The poster's style and colours, worked out exactly as Poster.tsx does. */
+function posterLook(d: CardData) {
+  const kind = (['photo', 'framed', 'block', 'wash'].includes(d.posterStyle ?? '') ? d.posterStyle : LEGACY[Math.abs(d.seed) % 3]) as PosterKind;
+  const ink = INK[d.region] ?? INK.other;
+  let bg = d.posterColor ?? (kind === 'framed' ? POSTER_PAPER : ink.bg);
+  let fg = d.posterTextColor ?? (kind === 'photo' ? '#FFFFFF' : kind === 'framed' ? INK_DARK : ink.fg);
+  if (!d.posterTextColor && kind !== 'photo' && fg.toUpperCase() === bg.toUpperCase()) fg = fg === INK_DARK ? '#FFFFFF' : INK_DARK;
+  if (d.posterTextColor && !d.posterColor && kind !== 'photo' && fg.toUpperCase() === bg.toUpperCase()) bg = fg === INK_DARK ? POSTER_PAPER : INK_DARK;
+  return { kind, bg, fg };
+}
+
+/** The colours around the poster: the poster's own, but readable when the poster is all photograph. */
+function cardInk(d: CardData) {
+  const look = posterLook(d);
+  if (look.kind === 'photo' && !d.posterTextColor) return { bg: look.bg, fg: (INK[d.region] ?? INK.other).fg };
+  return { bg: look.bg, fg: look.fg };
+}
 
 type Style = Record<string, string | number>;
 type Node = { type: string; props: { style?: Style; children?: unknown; [k: string]: unknown } };
@@ -107,7 +135,7 @@ export function cardElement(d: CardData, size: CardSize): Node {
 }
 
 function story(d: CardData): Node {
-  const ink = INK[d.region] ?? INK.other;
+  const ink = cardInk(d);
   const big = bigNumber(d);
   const places = placesLine(d);
   const W = 1080;
@@ -185,25 +213,95 @@ function story(d: CardData): Node {
   );
 }
 
+/** The trek's poster as the trek page shows it, at width w (4:5). */
+function poster(d: CardData, w: number): Node {
+  const H = Math.round(w * 1.25);
+  const { kind, bg, fg } = posterLook(d);
+  const name = d.title || 'Your trek';
+  const size = w * (name.length <= 14 ? 0.125 : name.length <= 24 ? 0.1 : name.length <= 38 ? 0.085 : 0.074);
+  const pad = Math.round(w * 0.06);
+  // satori doesn't take padding out of a box's size, so content sits in an explicitly sized box.
+  const inner = w - pad * 2;
+  const innerH = H - pad * 2;
+  const long = d.days === 1 ? 'Day hike' : `${d.days} days`;
+  const place = (REGION_NAME[d.region] ?? 'Nepal') + (d.womenOnly ? ' · Women only' : '');
+  const title = (color: string, lines: number) =>
+    h('div', { width: inner, fontFamily: 'Dela', fontSize: size, lineHeight: 1.12, letterSpacing: -size * 0.02, color, textTransform: 'lowercase', lineClamp: lines, overflow: 'hidden' }, name);
+  const small = (text: string, color: string, opacity = 1) =>
+    h('div', { fontSize: w * 0.045, fontWeight: 700, letterSpacing: w * 0.004, textTransform: 'uppercase', whiteSpace: 'nowrap', color, opacity }, text);
+  // The left text gives way (with an ellipsis) so the right one always shows.
+  const row = (left: Node, right: Node) =>
+    h(
+      'div',
+      { width: inner, justifyContent: 'space-between' },
+      h('div', { flexShrink: 1, minWidth: 0, overflow: 'hidden', marginRight: pad }, { ...left, props: { ...left.props, style: { ...left.props.style, overflow: 'hidden', textOverflow: 'ellipsis' } } }),
+      h('div', { flexShrink: 0 }, right),
+    );
+  const meta = (color: string) => row(small(d.when, color), small(long, color, 0.85));
+  // The photograph fills whatever room the type leaves.
+  const fill = (style: Style = {}) =>
+    h(
+      'div',
+      { width: inner, flexGrow: 1, flexShrink: 1, minHeight: 0, overflow: 'hidden', backgroundColor: 'rgba(25,22,19,0.25)', ...style },
+      d.photo ? img(d.photo, { width: inner, height: '100%', objectFit: 'cover' }) : null,
+    );
+  const full = { position: 'absolute', top: 0, left: 0, width: w, height: H } as Style;
+  const content = (style: Style, ...kids: unknown[]) =>
+    h('div', { position: 'absolute', top: pad, left: pad, width: inner, height: innerH, flexDirection: 'column', ...style }, ...kids);
+  const backdrop = (...over: unknown[]) =>
+    h('div', { width: w, height: H, position: 'relative', backgroundColor: bg }, d.photo ? img(d.photo, { ...full, objectFit: 'cover' }) : null, ...over);
+
+  if (kind === 'framed') {
+    // A print on paper: the photograph inset, the name set under it.
+    return h(
+      'div',
+      { width: w, height: H, position: 'relative', backgroundColor: bg },
+      content({}, fill({ borderRadius: 2 }), h('div', { marginTop: w * 0.035 }, title(fg, 2)), h('div', { marginTop: w * 0.02 }, row(small(place, fg, 0.75), small(d.when, fg, 0.75)))),
+    );
+  }
+  if (kind === 'block') {
+    // Flat colour with the name on top, photograph below.
+    return h(
+      'div',
+      { width: w, height: H, position: 'relative', backgroundColor: bg },
+      content({}, meta(fg), h('div', { marginTop: w * 0.03 }, title(fg, 3)), fill({ marginTop: pad * 0.8 })),
+    );
+  }
+  if (kind === 'photo') {
+    // Full photograph, name across the bottom.
+    return backdrop(
+      h('div', { ...full, backgroundImage: 'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0) 22%, rgba(0,0,0,0) 45%, rgba(0,0,0,0.78) 100%)' }),
+      content({ justifyContent: 'space-between' }, meta(fg), h('div', { flexDirection: 'column' }, small(place, fg, 0.9), h('div', { marginTop: w * 0.02 }, title(fg, 4)))),
+    );
+  }
+  // Wash: photograph washed in the poster colour, name set large over it.
+  return backdrop(
+    h('div', { ...full, backgroundColor: bg, opacity: 0.62 }),
+    content({ justifyContent: 'space-between' }, title(fg, 4), h('div', { flexDirection: 'column' }, small(place, fg), h('div', { marginTop: w * 0.015 }, meta(fg)))),
+  );
+}
+
+/** The link preview: the Host's own poster, and beside it why to click. */
 function preview(d: CardData): Node {
-  const ink = INK[d.region] ?? INK.other;
+  const ink = cardInk(d);
   const big = bigNumber(d);
   const places = placesLine(d);
-  const titleSize = d.title.length <= 22 ? 44 : d.title.length <= 40 ? 36 : 30;
+  const PW = 504; // 630 high at the poster's 4:5
+  const pad = 56;
+  const inner = 1200 - PW - pad * 2;
 
   return h(
     'div',
     { width: 1200, height: 630, backgroundColor: ink.bg, color: ink.fg, fontFamily: 'Sans' },
-    d.photo ? img(d.photo, { width: 520, height: 630, objectFit: 'cover' }) : h('div', { width: 520, height: 630 }),
+    poster(d, PW),
     h(
       'div',
-      { flexDirection: 'column', width: 680 - 112, height: 630 - 112, margin: 56 },
-      h('div', { fontFamily: 'Dela', fontSize: 64, lineHeight: 1.02, letterSpacing: -2, whiteSpace: 'pre-wrap' }, d.member ? "i'm going.\ncome with us?" : "who's coming?"),
-      h('div', { marginTop: 22, fontFamily: 'Dela', fontSize: titleSize, lineHeight: 1.1, textTransform: 'lowercase', opacity: 0.92 }, d.title),
+      { flexDirection: 'column', width: inner, height: 630 - pad * 2, margin: pad },
+      h('div', { fontFamily: 'Dela', fontSize: 64, lineHeight: 1.02, letterSpacing: -2, whiteSpace: 'pre-wrap' }, d.member ? "i'm going.\ncome with us?" : "who's\ncoming?"),
       h('div', { flexGrow: 1 }),
       h(
         'div',
-        { alignItems: 'flex-end', justifyContent: 'space-between' },
+        { width: inner, alignItems: 'flex-end', justifyContent: 'space-between' },
         h(
           'div',
           { flexDirection: 'column' },
@@ -214,12 +312,12 @@ function preview(d: CardData): Node {
           'div',
           { flexDirection: 'column', alignItems: 'flex-end', paddingBottom: 6 },
           h('div', { fontSize: 30, fontWeight: 700 }, d.when),
-          h('div', { fontSize: 22, opacity: 0.8, marginTop: 2 }, `${d.days === 1 ? 'Day hike' : `${d.days} days`}${d.womenOnly ? ' · Women only' : ''}`),
+          h('div', { fontSize: 22, opacity: 0.8, marginTop: 2 }, d.days === 1 ? 'Day hike' : `${d.days} days`),
         ),
       ),
       h(
         'div',
-        { marginTop: 28, alignItems: 'center', justifyContent: 'space-between' },
+        { width: inner, marginTop: 28, alignItems: 'center', justifyContent: 'space-between' },
         h('div', { alignItems: 'center' }, people(d, 48, ink.fg, ink.bg), h('div', { marginLeft: 14, fontSize: 24, fontWeight: 700 }, goingLabel(d))),
         places
           ? h('div', { backgroundColor: ink.fg, color: ink.bg, borderRadius: 999, paddingLeft: 20, paddingRight: 20, paddingTop: 10, paddingBottom: 10, fontSize: 22, fontWeight: 700 }, places)
