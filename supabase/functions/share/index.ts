@@ -24,6 +24,9 @@ const local = ['localhost', '127.0.0.1', 'kong'].includes(new URL(PROJECT).hostn
 const SHARE_BASE = (Deno.env.get('SHARE_BASE_URL') || (local ? 'http://127.0.0.1:54321' : PROJECT) + '/functions/v1/share').replace(/\/$/, '');
 const APP_URL = (Deno.env.get('APP_URL') || (local ? 'http://localhost:8081' : 'https://synoh.app')).replace(/\/$/, '');
 const KEY = /^[a-z0-9-]{3,40}$/;
+const OG_SCALE = 2;
+// Bump when the preview's design changes, so Facebook fetches the new picture.
+const OG_VERSION = 3;
 const BOTS = /bot|crawl|spider|facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegram|slack|discord|twitter|linkedin|preview|embed/i;
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -83,9 +86,11 @@ async function linkPage(req: Request, key: string) {
   // text in a sandbox, so the page below would show as source code and never move on.
   if (person) return new Response(null, { status: 302, headers: { location: target, 'cache-control': 'no-store' } });
 
-  // Link-preview crawlers read the tags below for the title and the card.
+  // Link-preview crawlers read the tags below for the title and the card. No meta refresh or
+  // canonical link to the trek page: Facebook follows those and shows that page's generic tags.
 
-  const image = `${SHARE_BASE}/card/${key}.png?size=og`;
+  // Facebook keeps preview images by address: bump v when the picture's look changes so it fetches the new one.
+  const image = `${SHARE_BASE}/card/${key}.png?size=og&v=${OG_VERSION}`;
   const title = data.member ? `I'm going: ${data.title}` : `${data.title}: who's coming?`;
   const description = describe(data);
   const html = `<!doctype html>
@@ -100,12 +105,10 @@ async function linkPage(req: Request, key: string) {
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(`${SHARE_BASE}/s/${key}`)}">
 <meta property="og:image" content="${esc(image)}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="${1200 * OG_SCALE}">
+<meta property="og:image:height" content="${630 * OG_SCALE}">
 <meta property="og:image:alt" content="${esc(`${data.title}, ${data.when}`)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta http-equiv="refresh" content="0; url=${esc(target)}">
-<link rel="canonical" href="${esc(`${APP_URL}/t/${link.eventId}`)}">
 </head><body style="font-family:system-ui,sans-serif;padding:24px">
 <p><a href="${esc(target)}">Open ${esc(data.title)} on Synoh</a></p>
 <script>location.replace(${JSON.stringify(target)})</script>
@@ -125,7 +128,8 @@ async function cardImage(url: URL, key: string) {
   const [fonts] = await Promise.all([fontsReady, wasmReady]);
   const { width, height } = SIZES[size];
   const svg = await satori(cardElement(data, size) as never, { width, height, fonts });
-  const png = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
+  // The link preview is drawn at twice its layout size so it stays sharp on high-density screens.
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: size === 'og' ? width * OG_SCALE : width } }).render().asPng();
   return new Response(png, {
     headers: {
       'content-type': 'image/png',
@@ -141,7 +145,7 @@ async function load(link: Link): Promise<CardData | null> {
   const id = link.eventId;
   const { data: e } = await db
     .from('events')
-    .select('id, title, region, start_date, end_date, max_altitude_m, capacity, guide_slot, women_only, status, cover_url, cover_seed, host_id')
+    .select('id, title, region, start_date, end_date, max_altitude_m, capacity, guide_slot, women_only, status, cover_url, cover_seed, host_id, poster_style, poster_color, poster_text_color')
     .eq('id', id)
     .maybeSingle();
   if (!e) return null;
@@ -174,6 +178,10 @@ async function load(link: Link): Promise<CardData | null> {
     member: !!sharer && (goingIds.includes(sharer) || guideProfile === sharer),
     photo: await photo(e.region, e.cover_seed, e.cover_url),
     link: `${SHARE_BASE.replace(/^https?:\/\//, '')}/s/${link.code ?? e.id}`,
+    posterStyle: e.poster_style,
+    posterColor: e.poster_color,
+    posterTextColor: e.poster_text_color,
+    seed: e.cover_seed,
   };
 }
 
