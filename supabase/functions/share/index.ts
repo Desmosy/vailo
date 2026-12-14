@@ -24,6 +24,7 @@ const local = ['localhost', '127.0.0.1', 'kong'].includes(new URL(PROJECT).hostn
 const SHARE_BASE = (Deno.env.get('SHARE_BASE_URL') || (local ? 'http://127.0.0.1:54321' : PROJECT) + '/functions/v1/share').replace(/\/$/, '');
 const APP_URL = (Deno.env.get('APP_URL') || (local ? 'http://localhost:8081' : 'https://synoh.app')).replace(/\/$/, '');
 const KEY = /^[a-z0-9-]{3,40}$/;
+const OG_SCALE = 2;
 const BOTS = /bot|crawl|spider|facebookexternalhit|facebookcatalog|meta-externalagent|whatsapp|telegram|slack|discord|twitter|linkedin|preview|embed/i;
 
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
@@ -101,8 +102,8 @@ async function linkPage(req: Request, key: string) {
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${esc(`${SHARE_BASE}/s/${key}`)}">
 <meta property="og:image" content="${esc(image)}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
+<meta property="og:image:width" content="${1200 * OG_SCALE}">
+<meta property="og:image:height" content="${630 * OG_SCALE}">
 <meta property="og:image:alt" content="${esc(`${data.title}, ${data.when}`)}">
 <meta name="twitter:card" content="summary_large_image">
 </head><body style="font-family:system-ui,sans-serif;padding:24px">
@@ -124,7 +125,8 @@ async function cardImage(url: URL, key: string) {
   const [fonts] = await Promise.all([fontsReady, wasmReady]);
   const { width, height } = SIZES[size];
   const svg = await satori(cardElement(data, size) as never, { width, height, fonts });
-  const png = new Resvg(svg, { fitTo: { mode: 'width', value: width } }).render().asPng();
+  // The link preview is drawn at twice its layout size so it stays sharp on high-density screens.
+  const png = new Resvg(svg, { fitTo: { mode: 'width', value: size === 'og' ? width * OG_SCALE : width } }).render().asPng();
   return new Response(png, {
     headers: {
       'content-type': 'image/png',
