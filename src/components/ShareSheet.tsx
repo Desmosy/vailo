@@ -60,6 +60,8 @@ export function ShareSheet({
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<ShareChannel | null>(null);
+  // The poster image: the server draws it, which takes a few seconds after the links exist.
+  const [poster, setPoster] = useState<'loading' | 'shown' | 'failed'>('loading');
 
   // Make the links and the two cards as soon as the sheet opens, so sharing is
   // instant (browsers only allow sharing straight after a tap).
@@ -192,10 +194,23 @@ export function ShareSheet({
   const cardPreview = (height: number) => (
     <View style={{ height, aspectRatio: 9 / 16, borderRadius: radius.md, overflow: 'hidden', backgroundColor: t.pill, alignItems: 'center', justifyContent: 'center' }}>
       {preview ? (
-        <Image source={{ uri: preview }} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} accessibilityLabel="Your story card" />
-      ) : (
-        <ActivityIndicator color={t.text2} />
-      )}
+        <Image
+          source={{ uri: preview }}
+          style={StyleSheet.absoluteFill}
+          contentFit="cover"
+          transition={200}
+          accessibilityLabel="Your story card"
+          onLoad={() => setPoster('shown')}
+          onError={() => setPoster('failed')}
+        />
+      ) : null}
+      {/* Keep the spinner until the poster itself has arrived, not just its link. */}
+      {poster === 'loading' ? <ActivityIndicator color={t.text2} /> : null}
+      {poster === 'failed' ? (
+        <T v="small" tone="text2" style={{ textAlign: 'center', padding: space[3] }}>
+          Could not load the card preview.
+        </T>
+      ) : null}
     </View>
   );
 

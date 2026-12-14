@@ -69,6 +69,17 @@ textarea:focus-visible {
   outline: none;
 }
 
+/* Safari can lay a textarea's placeholder out on one line under the desktop zoom, which
+   made the "Say hi to…" box scroll sideways. Multi-line boxes wrap and never scroll sideways. */
+textarea {
+  overflow-x: hidden;
+  overflow-wrap: break-word;
+}
+textarea::placeholder {
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+
 /* Reduce motion: nothing slides or scales, but fades stay because they explain a change.
    Components pick the fade-only version themselves (see components/Motion.tsx); this
    stops the remaining transitions that move things. */

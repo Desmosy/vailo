@@ -116,14 +116,14 @@ select throws_ok($$select respond_to_request(2, true)$$, 'P0001', 'This trek has
   'J06: a request can''t be approved on the start day');
 reset role;
 
--- J07: the database itself holds the 3-pending-requests limit ----------------------
+-- J07: no limit on waiting requests for launch (migration 20261214020000) ----------
 insert into join_requests (event_id, user_id, status, expires_at) values
   ('abc-share', 'c0000000-0000-4000-8000-000000000001', 'pending', now() + interval '72 hours'),
   ('langtang', 'c0000000-0000-4000-8000-000000000001', 'pending', now() + interval '72 hours'),
   ('gokyo', 'c0000000-0000-4000-8000-000000000001', 'pending', now() + interval '72 hours');
-select throws_ok($$insert into join_requests (event_id, user_id, status, expires_at)
-  values ('ebc12day', 'c0000000-0000-4000-8000-000000000001', 'pending', now() + interval '72 hours')$$, 'P0001', null,
-  'J07: a 4th pending request is refused');
+select lives_ok($$insert into join_requests (event_id, user_id, status, expires_at)
+  values ('ebc12day', 'c0000000-0000-4000-8000-000000000001', 'pending', now() + interval '72 hours')$$,
+  'J07: a 4th pending request is allowed');
 
 -- C08: leaving a cancelled trek is never a late drop-out -----------------------------
 -- Last, because it cancels abc-share.

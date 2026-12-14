@@ -5,6 +5,8 @@
   "framework": null,
   "cleanUrls": true,
   "rewrites": [
+    { "source": "/s/:code", "destination": "https://fescqeroqdcmuefbcxye.supabase.co/functions/v1/share/s/:code" },
+    { "source": "/card/:file", "destination": "https://fescqeroqdcmuefbcxye.supabase.co/functions/v1/share/card/:file" },
     { "source": "/t/:id", "destination": "/t/[id]" },
     { "source": "/u/:id", "destination": "/u/[id]" },
     { "source": "/edit/:id", "destination": "/edit/[id]" },

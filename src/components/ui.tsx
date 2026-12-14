@@ -2,6 +2,7 @@ import { Image } from 'expo-image';
 import { useState, type ComponentRef, type ReactNode, type Ref } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -17,7 +18,7 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { hash, initials } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { haptic } from '@/lib/haptics';
-import { dur, ease, font, radius, sans, space, useTheme, web } from '@/theme';
+import { dur, ease, font, radius, sans, space, useTheme, useWide, web } from '@/theme';
 
 import { Enter, Tap, Trail } from './Motion';
 
@@ -245,10 +246,16 @@ export function AvatarStack({
 
 export function Input({ style, ...props }: TextInputProps & { ref?: Ref<ComponentRef<typeof TextInput>> }) {
   const t = useTheme();
-  return (
+  const wide = useWide();
+  // Safari lays out a textarea's placeholder without the desktop zoom (global.css), so it
+  // runs about 15% wider than the box and hits the right edge. On zoomed desktop, multi-line
+  // boxes draw their placeholder as ordinary text instead, inside the same padding.
+  const ownHint = Platform.OS === 'web' && wide && !!props.multiline && !!props.placeholder;
+  const field = (
     <TextInput
       placeholderTextColor={t.text3}
       {...props}
+      placeholder={ownHint ? undefined : props.placeholder}
       style={[
         styles.input,
         { backgroundColor: t.soft, borderColor: t.soft, color: t.text },
@@ -257,6 +264,20 @@ export function Input({ style, ...props }: TextInputProps & { ref?: Ref<Componen
         style,
       ]}
     />
+  );
+  if (!ownHint) return field;
+  return (
+    <View>
+      {field}
+      {props.value ? null : (
+        <Text
+          aria-hidden
+          pointerEvents="none"
+          style={{ position: 'absolute', top: 13, left: 15, right: 15, fontSize: 15, fontFamily: sans.regular, color: t.text3 }}>
+          {props.placeholder}
+        </Text>
+      )}
+    </View>
   );
 }
 
