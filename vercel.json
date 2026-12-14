@@ -4,6 +4,9 @@
   "outputDirectory": "dist",
   "framework": null,
   "cleanUrls": true,
+  "headers": [
+    { "source": "/s/:code", "headers": [{ "key": "Content-Type", "value": "text/html; charset=utf-8" }] }
+  ],
   "rewrites": [
     { "source": "/s/:code", "destination": "https://fescqeroqdcmuefbcxye.supabase.co/functions/v1/share/s/:code" },
     { "source": "/card/:file", "destination": "https://fescqeroqdcmuefbcxye.supabase.co/functions/v1/share/card/:file" },

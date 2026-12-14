@@ -175,7 +175,7 @@ export function ShareSheet({
     <View style={{ gap: space[2] }}>
       <Option icon={<Camera size={22} color={t.text} />} label="Instagram story" hint={cardHint} onPress={() => story('ig_story')} disabled={!ready || making} busy={busy === 'ig_story' || making} />
       <Option icon={<Camera size={22} color={t.text} />} label="Facebook story" onPress={() => story('fb_story')} disabled={!ready || making} busy={busy === 'fb_story' || making} />
-      <Option icon={<Users size={22} color={t.text} />} label="Facebook group" hint="Facebook asks where to post it. Pick a group." onPress={facebookGroup} disabled={!ready} />
+      <Option icon={<Users size={22} color={t.text} />} label="Facebook group" hint="Posts the link with the trek’s poster. In Facebook, tap Feed at the top and choose a group." onPress={facebookGroup} disabled={!ready} />
       <Option icon={status === 'Link copied.' ? <Check size={22} color={t.green} /> : <Link2 size={22} color={t.text} />} label="Copy link" onPress={copy} disabled={!ready} />
       {canWebShare ? <Option icon={<Send size={22} color={t.text} />} label="More" onPress={more} disabled={!ready} /> : null}
       {status ? (
