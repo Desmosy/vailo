@@ -83,7 +83,8 @@ async function linkPage(req: Request, key: string) {
   // text in a sandbox, so the page below would show as source code and never move on.
   if (person) return new Response(null, { status: 302, headers: { location: target, 'cache-control': 'no-store' } });
 
-  // Link-preview crawlers read the tags below for the title and the card.
+  // Link-preview crawlers read the tags below for the title and the card. No meta refresh or
+  // canonical link to the trek page: Facebook follows those and shows that page's generic tags.
 
   const image = `${SHARE_BASE}/card/${key}.png?size=og`;
   const title = data.member ? `I'm going: ${data.title}` : `${data.title}: who's coming?`;
@@ -104,8 +105,6 @@ async function linkPage(req: Request, key: string) {
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="${esc(`${data.title}, ${data.when}`)}">
 <meta name="twitter:card" content="summary_large_image">
-<meta http-equiv="refresh" content="0; url=${esc(target)}">
-<link rel="canonical" href="${esc(`${APP_URL}/t/${link.eventId}`)}">
 </head><body style="font-family:system-ui,sans-serif;padding:24px">
 <p><a href="${esc(target)}">Open ${esc(data.title)} on Synoh</a></p>
 <script>location.replace(${JSON.stringify(target)})</script>
