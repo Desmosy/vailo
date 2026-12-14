@@ -87,7 +87,8 @@ async function linkPage(req: Request, key: string) {
   // Link-preview crawlers read the tags below for the title and the card. No meta refresh or
   // canonical link to the trek page: Facebook follows those and shows that page's generic tags.
 
-  const image = `${SHARE_BASE}/card/${key}.png?size=og`;
+  // Facebook keeps preview images by address: bump v when the picture's look changes so it fetches the new one.
+  const image = `${SHARE_BASE}/card/${key}.png?size=og&v=${OG_SCALE}`;
   const title = data.member ? `I'm going: ${data.title}` : `${data.title}: who's coming?`;
   const description = describe(data);
   const html = `<!doctype html>
