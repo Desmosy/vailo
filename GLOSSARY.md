@@ -129,8 +129,20 @@ Anyone who is not a Local.
 _Avoid_: Foreigner, tourist, international user
 
 **Staff**:
-A member of the Synoh team who reviews licences and ID, handles reports, Strikes and appeals, and releases Medical Info.
+A member of the Synoh team who reviews licences and ID, handles reports, Strikes and appeals, releases Medical Info, and watches how the app is doing.
 _Avoid_: Admin, moderator, ops
+
+**Test account**:
+An account made by the team for trying the app, not a real person. Left out of every count and list Staff see unless they ask for it, as are Staff's own accounts.
+_Avoid_: Seed user, fake account, dummy
+
+**Last seen**:
+When a person last used the app while signed in. Only the person and Staff can see it.
+_Avoid_: Last login, last online
+
+**Active**:
+Said of a person whose Last seen falls within a stated window, such as the last 7 days. Without a window it means nothing.
+_Avoid_: Current user, online, engaged
 
 **Experience level**:
 New, Some or Seasoned, worked out from how many multi-day treks a person has done and the highest altitude they have reached.

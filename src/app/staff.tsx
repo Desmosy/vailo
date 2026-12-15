@@ -1,10 +1,12 @@
 import { Image } from 'expo-image';
 import { Link, router } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { View } from 'react-native';
 
 import { artSource } from '@/components/Cover';
 import { Page } from '@/components/Page';
+import { Overview, People, Treks } from '@/components/StaffDashboard';
 import { Appeals, FeedbackNotes, IdCards, MedicalRelease, OtherReports, Penalties, QueueTitle, ShareTotals, StaffLog, Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, Empty, ErrorNote, Input, Loading, T } from '@/components/ui';
@@ -24,19 +26,25 @@ import { useAuth } from '@/lib/auth';
 import { timeAgo } from '@/lib/format';
 import { space } from '@/theme';
 
-type Queue = 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'notes' | 'log';
+type Queue = 'overview' | 'people' | 'treks' | 'reports' | 'content' | 'licences' | 'penalties' | 'appeals' | 'medical' | 'ids' | 'sharing' | 'notes' | 'log';
 
-/** Staff only: every queue the team works from. The database refuses anyone else, and logs every action. */
+/** Staff only: how the app is doing, and every queue the team works from. The database refuses anyone else, and logs every action. */
 export default function Staff() {
   const { ready, profile } = useAuth();
   const staff = !!profile?.is_staff;
-  const [queue, setQueue] = useState<Queue>('reports');
+  const [queue, setQueue] = useState<Queue>('overview');
+  // Test accounts and Staff are left out everywhere unless this is on; it carries across tabs.
+  const [includeTest, setIncludeTest] = useState(false);
+  const qc = useQueryClient();
   const licences = usePendingLicences(staff);
   const content = useContentReports(staff);
   const others = useOtherReports(staff);
   const appeals = useOpenAppeals(staff);
   const ids = useIdQueue(staff);
   const tabs: { key: Queue; label: string; badge?: number }[] = [
+    { key: 'overview', label: 'Overview' },
+    { key: 'people', label: 'People' },
+    { key: 'treks', label: 'Treks' },
     { key: 'reports', label: 'Treks, people, messages', badge: others.data?.length },
     { key: 'content', label: 'Posts and comments', badge: content.data?.length },
     { key: 'licences', label: 'Guide licences', badge: licences.data?.length },
@@ -52,7 +60,10 @@ export default function Staff() {
   return (
     <View style={{ flex: 1 }}>
       <TopBar back title="Staff" />
-      <Page maxWidth={760} footer={false}>
+      <Page
+        maxWidth={queue === 'overview' || queue === 'people' || queue === 'treks' ? 1100 : 760}
+        footer={false}
+        onRefresh={staff ? () => qc.invalidateQueries({ queryKey: ['staff'] }) : undefined}>
         {!ready ? (
           <Loading />
         ) : !staff ? (
@@ -64,6 +75,9 @@ export default function Staff() {
         ) : (
           <View style={{ gap: space[6] }}>
             <Tabs tabs={tabs} value={queue} onChange={setQueue} />
+            {queue === 'overview' ? <Overview includeTest={includeTest} onIncludeTest={setIncludeTest} /> : null}
+            {queue === 'people' ? <People includeTest={includeTest} onIncludeTest={setIncludeTest} /> : null}
+            {queue === 'treks' ? <Treks includeTest={includeTest} onIncludeTest={setIncludeTest} /> : null}
             {queue === 'reports' ? <OtherReports /> : null}
             {queue === 'content' ? <ContentQueue reports={content} /> : null}
             {queue === 'licences' ? <LicenceQueue licences={licences} /> : null}

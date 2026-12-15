@@ -2121,6 +2121,182 @@ export function useShareTotals(enabled: boolean) {
 }
 
 // ---------------------------------------------------------------------------
+// staff: overview, people, treks
+// ---------------------------------------------------------------------------
+
+/** Records Last seen. The database writes at most once every 15 minutes, so calling it often is fine. */
+export async function touchLastSeen() {
+  await supabase.rpc('touch_last_seen');
+}
+
+type Funnel = { signed_up: number; profiled: number; acted: number; member: number; finished: number };
+
+/** Everything the Overview shows. Counts leave out Test accounts and Staff unless `includeTest`. Days are Nepal days. */
+export type StaffOverview = {
+  today: string;
+  growth: {
+    people: number;
+    people_week: number;
+    signups_today: number;
+    active_7: number;
+    active_30: number;
+    locals: number;
+    visitors: number;
+    unknown_origin: number;
+    verified: number;
+    guides: number;
+    guides_waiting: number;
+  };
+  treks: {
+    posted: number;
+    posted_week: number;
+    upcoming: number;
+    now: number;
+    finished: number;
+    cancelled: number;
+    with_guide: number;
+    without_guide: number;
+    /** 0 to 1, or null with no Events that have a Group size. */
+    avg_fill: number | null;
+  };
+  joining: {
+    sent: number;
+    sent_week: number;
+    approved: number;
+    declined: number;
+    waiting: number;
+    waitlisted: number;
+    expired: number;
+    withdrawn: number;
+    invites: number;
+    invites_week: number;
+  };
+  social: Record<
+    | 'posts' | 'posts_week' | 'comments' | 'comments_week' | 'likes' | 'likes_week' | 'follows' | 'follows_week'
+    | 'direct_messages' | 'direct_messages_week' | 'group_messages' | 'group_messages_week',
+    number
+  >;
+  trust: {
+    open_reports: number;
+    reports_week: number;
+    strikes: number;
+    strikes_week: number;
+    bans: number;
+    reviews: number;
+    /** Share of Reviews that would trek again, 0 to 1. */
+    would_again: number | null;
+  };
+  reach: { visits: number; visits_week: number; signups: number; join_requests: number };
+  daily: { day: string; signups: number; treks: number; requests: number }[];
+  funnel: { all: Funnel; week: Funnel };
+};
+
+export function useStaffOverview(includeTest: boolean, enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'overview', includeTest, useViewer()],
+    enabled,
+    queryFn: async () => unwrap<StaffOverview>(await supabase.rpc('staff_overview', { p_include_test: includeTest })),
+  });
+}
+
+export const STAFF_PAGE = 50;
+
+export type StaffPerson = {
+  id: string;
+  name: string;
+  email: string | null;
+  country: string | null;
+  avatar_url: string | null;
+  is_local: boolean | null;
+  verified: boolean;
+  is_guide: boolean;
+  is_staff: boolean;
+  is_test: boolean;
+  created_at: string;
+  last_seen: string | null;
+  hosted: number;
+  joined: number;
+  strikes: number;
+  total: number;
+};
+
+export type PeopleFilters = {
+  search: string;
+  origin: 'local' | 'visitor' | null;
+  verified: boolean | null;
+  guide: boolean | null;
+  active: boolean | null;
+  strikes: boolean | null;
+  includeTest: boolean;
+};
+
+export function useStaffPeople(f: PeopleFilters, page: number) {
+  return useQuery({
+    queryKey: ['staff', 'people-list', f, page, useViewer()],
+    placeholderData: (previous) => previous,
+    queryFn: async () =>
+      unwrap<StaffPerson[]>(
+        await supabase.rpc('staff_people', {
+          p_search: f.search.trim(),
+          p_origin: f.origin,
+          p_verified: f.verified,
+          p_guide: f.guide,
+          p_active: f.active,
+          p_strikes: f.strikes,
+          p_include_test: f.includeTest,
+          p_limit: STAFF_PAGE,
+          p_offset: page * STAFF_PAGE,
+        }),
+      ),
+  });
+}
+
+/** One log entry per settled search. */
+export async function logPeopleSearch(search: string) {
+  await supabase.rpc('staff_log_people_search', { p_search: search.trim() });
+}
+
+export const useMarkTest = () =>
+  useStaffMutation((v: { userId: string; test: boolean; note: string }) =>
+    supabase.rpc('staff_mark_test', { p_user: v.userId, p_test: v.test, p_note: v.note }),
+  );
+
+export type TrekPhase = 'upcoming' | 'now' | 'finished' | 'cancelled';
+
+export type StaffTrek = {
+  id: string;
+  title: string;
+  region: string;
+  start_date: string;
+  end_date: string;
+  phase: TrekPhase;
+  capacity: number | null;
+  members: number;
+  has_guide: boolean;
+  waiting: number;
+  host_id: string;
+  host_name: string;
+  created_at: string;
+  total: number;
+};
+
+export function useStaffTreks(phase: TrekPhase | null, includeTest: boolean, page: number) {
+  return useQuery({
+    queryKey: ['staff', 'trek-list', phase, includeTest, page, useViewer()],
+    placeholderData: (previous) => previous,
+    queryFn: async () =>
+      unwrap<StaffTrek[]>(
+        await supabase.rpc('staff_treks', {
+          p_phase: phase,
+          p_include_test: includeTest,
+          p_limit: STAFF_PAGE,
+          p_offset: page * STAFF_PAGE,
+        }),
+      ),
+  });
+}
+
+// ---------------------------------------------------------------------------
 // citizenship card (Locals)
 // ---------------------------------------------------------------------------
 
