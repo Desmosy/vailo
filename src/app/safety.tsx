@@ -5,6 +5,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Safety on Synoh',
     description: 'How Synoh helps groups stay safe: emergency contacts, check-ins, licensed guides and reconfirming before a trek.',
+    alternates: { canonical: 'https://synoh.app/safety' },
   };
 }
 

@@ -1,6 +1,31 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import type { PropsWithChildren } from 'react';
 
+/** Tells search engines the site's name and the other ways people type it,
+ *  so a search for any of them finds synoh.app. */
+const SITE_DATA = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@graph': [
+    {
+      '@type': 'WebSite',
+      '@id': 'https://synoh.app/#website',
+      name: 'Synoh',
+      alternateName: ['synoh.app', 'Synoh App', 'synohdotapp'],
+      url: 'https://synoh.app/',
+      publisher: { '@id': 'https://synoh.app/#organization' },
+    },
+    {
+      '@type': 'Organization',
+      '@id': 'https://synoh.app/#organization',
+      name: 'Synoh',
+      alternateName: ['synoh.app', 'synohdotapp'],
+      url: 'https://synoh.app/',
+      logo: 'https://synoh.app/icon.png',
+      description: 'Find people to hike and trek with in Nepal.',
+    },
+  ],
+});
+
 /**
  * The HTML around every page of the static web build (ADR 0003). Runs only in
  * Node at build time. Page titles and descriptions come from each route's
@@ -27,6 +52,9 @@ export default function Root({ children }: PropsWithChildren) {
         <meta property="og:image:width" content="1200" />
         <meta property="og:image:height" content="630" />
         <meta name="twitter:card" content="summary_large_image" />
+        <meta name="application-name" content="Synoh" />
+        <meta name="apple-mobile-web-app-title" content="Synoh" />
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: SITE_DATA }} />
         <ScrollViewStyleReset />
         {/* The built page is the phone layout. On a wide screen, wait for the app to lay itself
             out before showing it, so the phone layout does not flash first. */}

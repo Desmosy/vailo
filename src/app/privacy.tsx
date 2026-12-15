@@ -8,6 +8,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Privacy · Synoh',
     description: 'What Synoh collects, who sees it, and how to have it deleted.',
+    alternates: { canonical: 'https://synoh.app/privacy' },
   };
 }
 

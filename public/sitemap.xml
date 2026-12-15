@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://synoh.app/</loc></url>
-  <url><loc>https://synoh.app/blog</loc></url>
-  <url><loc>https://synoh.app/guides</loc></url>
-  <url><loc>https://synoh.app/about</loc></url>
-  <url><loc>https://synoh.app/safety</loc></url>
-  <url><loc>https://synoh.app/terms</loc></url>
-  <url><loc>https://synoh.app/privacy</loc></url>
+  <url><loc>https://synoh.app/</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://synoh.app/blog</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://synoh.app/guides</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://synoh.app/about</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://synoh.app/safety</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://synoh.app/terms</loc><lastmod>2026-12-15</lastmod></url>
+  <url><loc>https://synoh.app/privacy</loc><lastmod>2026-12-15</lastmod></url>
   <url><loc>https://synoh.app/blog/annapurna-base-camp</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://synoh.app/blog/annapurna-circuit</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://synoh.app/blog/everest-base-camp</loc><lastmod>2026-12-13</lastmod></url>

@@ -23,7 +23,11 @@ export async function generateStaticParams(): Promise<Record<string, string>[]> 
 export function generateMetadata(_req: unknown, params: { slug?: string }): Metadata {
   const article = params?.slug ? articleBySlug(params.slug, DRAFTS) : undefined;
   if (!article) return { title: 'Article not found · Synoh' };
-  return { title: `${article.title} · Synoh`, description: article.description };
+  return {
+    title: `${article.title} · Synoh`,
+    description: article.description,
+    alternates: { canonical: `https://synoh.app/blog/${article.slug}` },
+  };
 }
 
 export default function ArticlePage() {

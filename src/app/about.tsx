@@ -11,6 +11,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'About Synoh',
     description: 'What Synoh is, who it is for, and how joining a trek works.',
+    alternates: { canonical: 'https://synoh.app/about' },
   };
 }
 

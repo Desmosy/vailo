@@ -55,6 +55,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Synoh: find people to hike and trek with',
     description: 'Find people to hike and trek with. Join a group that is already going, or post your own dates and let others join you.',
+    alternates: { canonical: 'https://synoh.app/' },
   };
 }
 
