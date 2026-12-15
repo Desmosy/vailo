@@ -21,6 +21,7 @@ const SITE_DATA = JSON.stringify({
       alternateName: ['synoh.app', 'synohdotapp'],
       url: 'https://synoh.app/',
       logo: 'https://synoh.app/icon.png',
+      sameAs: ['https://www.instagram.com/synoh.app/'],
       description: 'Find people to hike and trek with in Nepal.',
     },
   ],
