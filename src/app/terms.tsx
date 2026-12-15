@@ -8,6 +8,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Terms of use · Synoh',
     description: 'The rules for using Synoh.',
+    alternates: { canonical: 'https://synoh.app/terms' },
   };
 }
 

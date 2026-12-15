@@ -11,6 +11,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Trek articles · Synoh',
     description: 'How the main Nepal treks go day by day, the permits they need, and how to find people to walk them with.',
+    alternates: { canonical: 'https://synoh.app/blog' },
   };
 }
 

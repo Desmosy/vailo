@@ -5,7 +5,12 @@
   "framework": null,
   "cleanUrls": true,
   "headers": [
-    { "source": "/s/:code", "headers": [{ "key": "Content-Type", "value": "text/html; charset=utf-8" }] }
+    { "source": "/s/:code", "headers": [{ "key": "Content-Type", "value": "text/html; charset=utf-8" }] },
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": "(?<sub>.*)\\.vercel\\.app" }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    }
   ],
   "rewrites": [
     { "source": "/s/:code", "destination": "https://fescqeroqdcmuefbcxye.supabase.co/functions/v1/share/s/:code" },

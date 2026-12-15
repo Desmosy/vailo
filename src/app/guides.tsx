@@ -17,6 +17,7 @@ export function generateMetadata(): Metadata {
   return {
     title: 'Licensed trekking guides · Synoh',
     description: 'Licensed trekking guides in Nepal, with the regions they know, the languages they speak, and reviews from the groups they have walked with.',
+    alternates: { canonical: 'https://synoh.app/guides' },
   };
 }
 
