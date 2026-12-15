@@ -1,9 +1,10 @@
 import type { Session } from '@supabase/supabase-js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Alert, Platform } from 'react-native';
+import { Alert, AppState, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
+import { touchLastSeen } from './api';
 import { creditShare } from './share';
 import { supabase } from './supabase';
 import type { Profile } from './types';
@@ -75,6 +76,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (userId && createdAt) creditShare('signup', { accountCreatedAt: createdAt });
   }, [userId, createdAt]);
+
+  // Last seen, for Staff's Active counts. The database writes at most every 15 minutes.
+  const hasProfile = !!profile.data;
+  useEffect(() => {
+    if (!userId || !hasProfile) return;
+    const touch = () => void touchLastSeen().catch(() => {});
+    touch();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') touch();
+    });
+    return () => sub.remove();
+  }, [userId, hasProfile]);
 
   const value: AuthState = {
     ready: ready && (!userId || !profile.isLoading),
