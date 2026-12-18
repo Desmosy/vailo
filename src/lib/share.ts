@@ -24,7 +24,22 @@ export function shareLink(code: string, eventId: string) {
   if (process.env.EXPO_PUBLIC_SHARE_URL) return `${BASE}/s/${code}`;
   return `${siteUrl()}/t/${eventId}?via=${code}`;
 }
-export const storyCard = (code: string) => `${BASE}/card/${code}.png`;
+/**
+ * The Story Card's address. `version` changes whenever what the card shows changes, so an
+ * edited poster gets a new address and no cache (the image cache, the browser, the server's
+ * five minutes) hands back the old picture.
+ */
+export const storyCard = (code: string, version?: string) => `${BASE}/card/${code}.png${version ? `?v=${version}` : ''}`;
+
+/** A short fingerprint of everything the Story Card draws from the Event. */
+export function cardVersion(
+  e: Pick<Event, 'title' | 'region' | 'start_date' | 'end_date' | 'max_altitude_m' | 'women_only' | 'cover_url' | 'cover_seed' | 'poster_style' | 'poster_color' | 'poster_text_color'>,
+) {
+  const text = [e.title, e.region, e.start_date, e.end_date, e.max_altitude_m, e.women_only, e.cover_url, e.cover_seed, e.poster_style, e.poster_color, e.poster_text_color].join('|');
+  let h = 5381;
+  for (let i = 0; i < text.length; i++) h = ((h << 5) + h + text.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
 export const facebookShare = (code: string, eventId: string) =>
   `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareLink(code, eventId))}`;
 

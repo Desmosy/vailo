@@ -250,18 +250,22 @@ export function EventForm({
             <Poster event={posterEvent} />
           </View>
 
-          {/* Colours right under the preview, so each pick shows without scrolling. A colour
-              already used for the poster can't be the text colour, and the other way round. */}
+          {/* Colours right under the preview, so each pick shows without scrolling. Every colour
+              can be picked: taking the other row's colour swaps the two, so text never sits on its
+              own colour and any pair (orange on pink, pink on orange) is one tap away. */}
           {hasPosterColour(posterStyle) ? (
             <Swatches
               label={posterStyle === 'framed' ? 'Frame colour' : posterStyle === 'block' ? 'Block colour' : 'Wash colour'}
               colours={POSTER_COLOURS}
               value={posterColor}
               onChange={(c) => {
+                if (c && c.toUpperCase() === shownColours.fg.toUpperCase()) {
+                  // The text was in this colour: it takes the old poster colour, if it can be text.
+                  const prev = posterColor ?? shownColours.bg;
+                  setPosterTextColor(POSTER_TEXT_COLOURS.includes(prev) && prev !== c ? prev : null);
+                }
                 setPosterColor(c);
-                if (c && c === posterTextColor) setPosterTextColor(null);
               }}
-              blocked={shownColours.fg}
             />
           ) : null}
           <Swatches
@@ -269,11 +273,16 @@ export function EventForm({
             colours={POSTER_TEXT_COLOURS}
             value={posterTextColor}
             onChange={(c) => {
+              if (c && hasPosterColour(posterStyle) && c.toUpperCase() === shownColours.bg.toUpperCase()) {
+                // The poster was in this colour: it takes the old text colour.
+                const prev = posterTextColor ?? shownColours.fg;
+                setPosterColor(POSTER_COLOURS.includes(prev) && prev !== c ? prev : null);
+              } else if (c && c === posterColor) {
+                // Picked while on Photo, which hides the poster colour: drop a poster colour it would match.
+                setPosterColor(null);
+              }
               setPosterTextColor(c);
-              // Picked while on Photo, which hides the poster colour: drop a poster colour it would match.
-              if (c && c === posterColor) setPosterColor(null);
             }}
-            blocked={hasPosterColour(posterStyle) ? shownColours.bg : null}
           />
 
           <View style={{ gap: space[2] }}>
@@ -738,28 +747,23 @@ function Swatches({
   colours,
   value,
   onChange,
-  blocked,
 }: {
   label: string;
   colours: string[];
   value: string | null;
   onChange: (c: string | null) => void;
-  /** A colour that can't be picked here because the other row already uses it. */
-  blocked?: string | null;
 }) {
   const t = useTheme();
   const dot = (c: string | null) => {
     const on = value === c;
-    const off = !!c && c === blocked && !on;
     return (
       <Pressable
         key={c ?? 'auto'}
         accessibilityRole="button"
-        accessibilityLabel={c ? `${label} ${c}${off ? ', not available: same as the other colour' : ''}` : `${label}: automatic`}
-        accessibilityState={{ selected: on, disabled: off }}
-        disabled={off}
+        accessibilityLabel={c ? `${label} ${c}` : `${label}: automatic`}
+        accessibilityState={{ selected: on }}
         onPress={() => onChange(c)}
-        style={{ padding: 2, borderRadius: 20, borderWidth: 2, borderColor: on ? t.text : 'transparent', opacity: off ? 0.25 : 1 }}>
+        style={{ padding: 2, borderRadius: 20, borderWidth: 2, borderColor: on ? t.text : 'transparent' }}>
         <View
           style={{
             width: 30,

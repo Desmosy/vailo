@@ -6,8 +6,8 @@ import { ActivityIndicator, Modal, Platform, Pressable, ScrollView, Share, Style
 
 import { Camera, Check, Link2, Send, Users, X } from '@/components/Icon';
 import { Button, T } from '@/components/ui';
-import { canShare, facebookShare, shareCode, shareLink, storyCard, type ShareChannel } from '@/lib/share';
-import { cardHint, prepareCard, shareCard, type ReadyCard } from '@/lib/storyCard';
+import { canShare, cardVersion, facebookShare, shareCode, shareLink, storyCard, type ShareChannel } from '@/lib/share';
+import { cardHint, prepareCard, shareCard, stickerHint, type ReadyCard } from '@/lib/storyCard';
 import type { Event } from '@/lib/types';
 import { pstyle, radius, shadow, space, useTheme, useWide, web } from '@/theme';
 
@@ -56,12 +56,13 @@ export function ShareSheet({
   const t = useTheme();
   const wide = useWide();
   const [codes, setCodes] = useState<Codes | null>(null);
-  const [cards, setCards] = useState<Partial<Record<'ig_story' | 'fb_story', ReadyCard>>>({});
+  // The cards made, and the version of the trek they were made for: older ones are ignored.
+  const [made, setMade] = useState<{ version: string } & Partial<Record<'ig_story' | 'fb_story', ReadyCard>>>({ version: '' });
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<string | null>(null);
   const [busy, setBusy] = useState<ShareChannel | null>(null);
   // The poster image: the server draws it, which takes a few seconds after the links exist.
-  const [poster, setPoster] = useState<'loading' | 'shown' | 'failed'>('loading');
+  const [shown, setShown] = useState<{ version: string; ok: boolean } | null>(null);
 
   // Make the links and the two cards as soon as the sheet opens, so sharing is
   // instant (browsers only allow sharing straight after a tap).
@@ -80,16 +81,21 @@ export function ShareSheet({
     };
   }, [visible, codes, event.id]);
 
-  // Once the links exist, fetch the two cards (each prints its own link).
+  // Changes when the trek's poster or details change, so an edit makes fresh cards.
+  const version = cardVersion(event);
+  const cards: Partial<Record<'ig_story' | 'fb_story', ReadyCard>> = made.version === version ? made : {};
+  const poster = shown?.version !== version ? 'loading' : shown.ok ? 'shown' : 'failed';
+
+  // Once the links exist, fetch the two cards (each prints its own link). Again after an edit.
   useEffect(() => {
     if (!codes) return;
     let live = true;
     Promise.all([
-      prepareCard(storyCard(codes.ig_story), `synoh-${event.id}-instagram`),
-      prepareCard(storyCard(codes.fb_story), `synoh-${event.id}-facebook`),
+      prepareCard(storyCard(codes.ig_story, version), `synoh-${event.id}-instagram`),
+      prepareCard(storyCard(codes.fb_story, version), `synoh-${event.id}-facebook`),
     ])
       .then(([ig, fb]) => {
-        if (live) setCards({ ig_story: ig, fb_story: fb });
+        if (live) setMade({ version, ig_story: ig, fb_story: fb });
       })
       .catch((e: Error) => {
         if (live) setError(e.message || 'Could not make the card. Try again.');
@@ -97,7 +103,7 @@ export function ShareSheet({
     return () => {
       live = false;
     };
-  }, [codes, event.id]);
+  }, [codes, event.id, version]);
 
   const close = () => {
     setStatus(null);
@@ -113,11 +119,23 @@ export function ShareSheet({
       // Normally made when the sheet opened; if that failed, try again now.
       let card = cards[channel];
       if (!card) {
-        card = await prepareCard(storyCard(codes[channel]), `synoh-${event.id}-${channel === 'ig_story' ? 'instagram' : 'facebook'}`);
-        setCards((c) => ({ ...c, [channel]: card }));
+        card = await prepareCard(storyCard(codes[channel], version), `synoh-${event.id}-${channel === 'ig_story' ? 'instagram' : 'facebook'}`);
+        setMade((c) => ({ ...(c.version === version ? c : {}), version, [channel]: card }));
       }
+      // Copy the trek's link too, so a Link sticker in the story is a paste away. Started before
+      // the share and not awaited: browsers only allow sharing straight after the tap.
+      const copied = Clipboard.setStringAsync(shareLink(codes[channel], event.id)).catch(() => false);
       const how = await shareCard(card, event.title);
-      if (how === 'saved') setStatus('Card saved. Send it to your phone, then add it to your story.');
+      const linked = await copied;
+      if (how === 'saved') {
+        setStatus(
+          linked
+            ? 'Card saved and link copied. Post the card to your story, then add a Link sticker and paste the link.'
+            : 'Card saved. Send it to your phone, then add it to your story.',
+        );
+      } else if (linked) {
+        setStatus('Link copied. In your story, tap the sticker button, choose Link and paste it so people can tap through.');
+      }
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -169,12 +187,12 @@ export function ShareSheet({
   const ready = !!codes;
   // Still making the cards (and nothing went wrong): show a spinner.
   const making = ready && !error && !(cards.ig_story && cards.fb_story);
-  const preview = codes ? storyCard(codes.ig_story) : null;
+  const preview = codes ? storyCard(codes.ig_story, version) : null;
 
   const options = (
     <View style={{ gap: space[2] }}>
       <Option icon={<Camera size={22} color={t.text} />} label="Instagram story" hint={cardHint} onPress={() => story('ig_story')} disabled={!ready || making} busy={busy === 'ig_story' || making} />
-      <Option icon={<Camera size={22} color={t.text} />} label="Facebook story" onPress={() => story('fb_story')} disabled={!ready || making} busy={busy === 'fb_story' || making} />
+      <Option icon={<Camera size={22} color={t.text} />} label="Facebook story" hint={stickerHint} onPress={() => story('fb_story')} disabled={!ready || making} busy={busy === 'fb_story' || making} />
       <Option icon={<Users size={22} color={t.text} />} label="Facebook group" hint="Posts the link with the trek’s poster. In Facebook, tap Feed at the top and choose a group." onPress={facebookGroup} disabled={!ready} />
       <Option icon={status === 'Link copied.' ? <Check size={22} color={t.green} /> : <Link2 size={22} color={t.text} />} label="Copy link" onPress={copy} disabled={!ready} />
       {canWebShare ? <Option icon={<Send size={22} color={t.text} />} label="More" onPress={more} disabled={!ready} /> : null}
@@ -200,8 +218,8 @@ export function ShareSheet({
           contentFit="cover"
           transition={200}
           accessibilityLabel="Your story card"
-          onLoad={() => setPoster('shown')}
-          onError={() => setPoster('failed')}
+          onLoad={() => setShown({ version, ok: true })}
+          onError={() => setShown({ version, ok: false })}
         />
       ) : null}
       {/* Keep the spinner until the poster itself has arrived, not just its link. */}
