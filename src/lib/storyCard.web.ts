@@ -34,7 +34,10 @@ export async function shareCard(card: ReadyCard, title: string): Promise<'shared
   return 'saved';
 }
 
+/** The trek's link is copied when the card is shared, for a Link sticker in the story. */
+export const stickerHint = 'We copy the link too: add a Link sticker in your story and paste it.';
+
 export const cardHint =
   typeof navigator !== 'undefined' && typeof navigator.canShare === 'function'
-    ? 'Pick Instagram or Facebook, then add it to your story.'
-    : 'On a computer we save the card, so you can post it from your phone.';
+    ? `Pick Instagram, then add it to your story. ${stickerHint}`
+    : 'On a computer we save the card, so you can post it from your phone. We copy the link too, for a Link sticker.';

@@ -22,4 +22,7 @@ export async function shareCard(card: ReadyCard, title: string): Promise<'shared
   return 'shared';
 }
 
-export const cardHint = 'Pick Instagram or Facebook, then add it to your story.';
+/** The trek's link is copied when the card is shared, for a Link sticker in the story. */
+export const stickerHint = 'We copy the link too: add a Link sticker in your story and paste it.';
+
+export const cardHint = `Pick Instagram, then add it to your story. ${stickerHint}`;
