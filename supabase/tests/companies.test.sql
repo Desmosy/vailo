@@ -3,7 +3,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(23);
+select plan(27);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('f0000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@co.check'),
@@ -92,6 +92,19 @@ reset role;
 select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
 set local role authenticated;
 select is((select count(*)::int from porter_requests where id = (select id from preq)), 1, 'the company still sees the request it answered after it is filled');
+reset role;
+
+-- Logo, photos and social page.
+select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+set local role authenticated;
+select lives_ok($$ select set_company_media((select id from co), 'http://127.0.0.1:54321/storage/v1/object/public/covers/a/1.jpg',
+  array['http://127.0.0.1:54321/storage/v1/object/public/covers/a/2.jpg'], 'https://instagram.com/x') $$, 'a manager adds a logo, a photo and a social page');
+select throws_ok($$ select set_company_media((select id from co), 'https://evil.test/logo.png', '{}', '') $$, 'Upload the logo here.', 'logos must be Synoh uploads');
+select throws_ok($$ select set_company_media((select id from co), null, '{}', 'javascript:alert(1)') $$, 'Start the social page link with https://', 'social links must be https');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-000000000005","role":"authenticated"}', true);
+set local role authenticated;
+select throws_ok($$ select set_company_media((select id from co), null, '{}', '') $$, null, 'people who do not manage it cannot change it');
 reset role;
 
 -- Staff tick and removal.

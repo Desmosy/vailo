@@ -2,6 +2,7 @@ import type { Metadata } from 'expo-router/server';
 import { router } from 'expo-router';
 import { Pressable, View } from 'react-native';
 
+import { CompanyLogo } from '@/components/CompanyMedia';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { Button, Card, Loading, T, VerifiedTick } from '@/components/ui';
@@ -46,12 +47,15 @@ export default function Companies() {
             <View style={{ gap: space[3] }}>
               {(companies.data ?? []).map((c) => (
                 <Pressable key={c.id} accessibilityRole="link" onPress={() => router.push(`/c/${c.slug}`)}>
-                  <Card style={{ padding: space[5], gap: space[1] }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-                      <T v="h3">{c.name}</T>
-                      {c.verified_at ? <VerifiedTick what="this company's registration" /> : null}
+                  <Card style={{ padding: space[5], flexDirection: 'row', alignItems: 'center', gap: space[4] }}>
+                    <CompanyLogo company={c} size={52} />
+                    <View style={{ flex: 1, gap: space[1] }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+                        <T v="h3">{c.name}</T>
+                        {c.verified_at ? <VerifiedTick what="this company's registration" /> : null}
+                      </View>
+                      {c.about ? <T tone="text2" numberOfLines={2}>{c.about}</T> : null}
                     </View>
-                    {c.about ? <T tone="text2" numberOfLines={2}>{c.about}</T> : null}
                   </Card>
                 </Pressable>
               ))}

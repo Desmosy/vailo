@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CompanyForm } from '@/components/CompanyForm';
+import { CompanyLogo, CompanyMediaEditor } from '@/components/CompanyMedia';
 import { CountPicker } from '@/components/CountPicker';
 import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -74,7 +75,8 @@ export default function CompanyDashboard() {
       <Page maxWidth={1100} footer={false}>
         <View style={{ gap: space[5] }}>
           <View style={{ gap: space[2] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
+              <CompanyLogo company={c} size={48} />
               <T v="h1" accessibilityRole="header">{c.name}</T>
               {c.verified_at ? <VerifiedTick size={20} what="this company's registration" /> : null}
             </View>
@@ -473,6 +475,8 @@ function SettingsTab({ company }: { company: Company }) {
         />
       )}
       <T v="small" tone="text3">Changing the name or registration takes the tick away until our team checks it again.</T>
+
+      <CompanyMediaEditor company={company} />
 
       <View style={{ gap: space[3] }}>
         <SectionTitle sub="Anyone with the manager link can become a manager. Send it only to people you trust, and make a new one if it gets out.">

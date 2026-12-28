@@ -1,6 +1,7 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
+import { CompanyLogo, CompanyPhotos } from '@/components/CompanyMedia';
 import { EventGrid } from '@/components/EventGrid';
 import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -47,7 +48,8 @@ export default function CompanyPage() {
       <Page maxWidth={1100}>
         <View style={{ gap: space[6], paddingTop: wide ? space[6] : space[2] }}>
           <View style={{ gap: space[2] }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>
+              <CompanyLogo company={c} size={64} />
               <T v="h1" accessibilityRole="header">{c.name}</T>
               {c.verified_at ? <VerifiedTick size={22} what="this company's registration" /> : null}
             </View>
@@ -59,9 +61,12 @@ export default function CompanyPage() {
             <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', marginTop: space[2] }}>
               {c.phone ? <Button variant="secondary" size="sm" label={`Call ${c.phone}`} onPress={() => Linking.openURL(`tel:${c.phone.replace(/\s/g, '')}`)} /> : null}
               {c.website ? <Button variant="secondary" size="sm" label="Website" onPress={() => Linking.openURL(c.website!)} /> : null}
+              {c.social_url ? <Button variant="secondary" size="sm" label={socialLabel(c.social_url)} onPress={() => Linking.openURL(c.social_url!)} /> : null}
               {manages ? <Button size="sm" label="Manage company" onPress={() => router.push(`/company/${c.id}`)} /> : null}
             </View>
           </View>
+
+          <CompanyPhotos company={c} />
 
           <View style={{ gap: space[4] }}>
             <SectionTitle sub="Treks this company posted, or guides with them.">Upcoming treks</SectionTitle>
@@ -92,4 +97,12 @@ export default function CompanyPage() {
       </Page>
     </View>
   );
+}
+
+function socialLabel(url: string) {
+  if (/facebook\.com|fb\.com/i.test(url)) return 'Facebook';
+  if (/instagram\.com/i.test(url)) return 'Instagram';
+  if (/tiktok\.com/i.test(url)) return 'TikTok';
+  if (/youtube\.com|youtu\.be/i.test(url)) return 'YouTube';
+  return 'Social page';
 }

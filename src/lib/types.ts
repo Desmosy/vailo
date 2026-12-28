@@ -113,6 +113,11 @@ export type Company = CompanyRef & {
   about: string;
   phone: string;
   website: string | null;
+  /** Uploaded to Synoh. */
+  logo_url: string | null;
+  /** Up to 6 trek photos, uploaded to Synoh. */
+  photos: string[];
+  social_url: string | null;
   removed_at: string | null;
   created_at: string;
 };

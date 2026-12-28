@@ -2424,7 +2424,7 @@ export function useClaimDraft(token: string, draft: CreateDraft) {
 // companies: managers, their Guides, company offers, Porter Requests
 // ---------------------------------------------------------------------------
 
-const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, verified_at, removed_at, created_at';
+const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, logo_url, photos, social_url, verified_at, removed_at, created_at';
 
 export type CompanyGuide = { company_id: string; guide_id: string; confirmed_at: string | null; created_at: string; guide: Guide };
 export type CompanyManager = { company_id: string; user_id: string; created_at: string; profile: Profile };
@@ -2727,6 +2727,9 @@ export const useUpdateCompany = () =>
     unwrap(await supabase.rpc('update_company', {
       p_company: v.id, p_name: v.name, p_about: v.about, p_phone: v.phone, p_website: v.website, p_registration: v.registration,
     })));
+export const useSetCompanyMedia = () =>
+  useCompanyAction(async (v: { id: string; logo: string | null; photos: string[]; social: string }) =>
+    unwrap(await supabase.rpc('set_company_media', { p_company: v.id, p_logo: v.logo, p_photos: v.photos, p_social: v.social })));
 export const useResetManagerLink = () =>
   useCompanyAction(async (companyId: string) => unwrap<string>(await supabase.rpc('reset_manager_link', { p_company: companyId })));
 export const useJoinCompany = () =>
