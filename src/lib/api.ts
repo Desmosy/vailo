@@ -1238,6 +1238,60 @@ export function useMyReviews(eventId: string, userId: string | null) {
   });
 }
 
+export type EventCompany = { company_id: string; company_name: string; company_slug: string; roles: ('posted' | 'guide' | 'porters')[] };
+export type CompanyReview = {
+  id: number;
+  first_name: string;
+  avatar_url: string | null;
+  would_again: boolean;
+  tags: string[];
+  body: string;
+  trek_title: string;
+  trek_end: string;
+  created_at: string;
+};
+
+/** Companies that worked on a trek: posted it, sent its guide, or sent porters. */
+export function useEventCompanies(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['company-reviews', 'event-companies', eventId],
+    enabled,
+    queryFn: async () => unwrap<EventCompany[]>(await supabase.rpc('event_companies', { p_event: eventId })),
+  });
+}
+
+/** The Company Reviews I wrote for a trek. */
+export function useMyCompanyReviews(eventId: string, userId: string | null) {
+  return useQuery({
+    queryKey: ['company-reviews', 'mine', eventId, userId],
+    enabled: !!userId,
+    queryFn: async () =>
+      unwrap<{ company_id: string; would_again: boolean }[]>(
+        await supabase.from('company_reviews').select('company_id, would_again').eq('event_id', eventId).eq('reviewer_id', userId!),
+      ),
+  });
+}
+
+export function useWriteCompanyReview(eventId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { companyId: string; wouldAgain: boolean; tags: string[]; body: string }) =>
+      unwrap(await supabase.rpc('write_company_review', {
+        p_company: v.companyId, p_event: eventId, p_would_again: v.wouldAgain, p_tags: v.tags, p_body: v.body,
+      })),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['company-reviews'] }),
+  });
+}
+
+/** A company's reviews for its public page. */
+export function useCompanyReviews(companyId: string | null) {
+  return useQuery({
+    queryKey: ['company-reviews', 'public', companyId, useViewer()],
+    enabled: !!companyId,
+    queryFn: async () => unwrap<CompanyReview[]>(await supabase.rpc('company_reviews_public', { p_company: companyId! })),
+  });
+}
+
 export function useWriteReview(eventId: string) {
   const qc = useQueryClient();
   return useMutation({

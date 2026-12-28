@@ -2,6 +2,7 @@ import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
 import { CompanyGallery, CompanyLogo } from '@/components/CompanyMedia';
+import { CompanyReviewList } from '@/components/CompanyReviewList';
 import { EventGrid } from '@/components/EventGrid';
 import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -93,6 +94,8 @@ export default function CompanyPage() {
                   <T tone="text2">No guides listed yet.</T>
                 )}
               </View>
+
+              <CompanyReviewList companyId={c.id} />
             </View>
             {c.gallery.length ? (
               <View style={{ width: wide ? 360 : '100%' }}>
