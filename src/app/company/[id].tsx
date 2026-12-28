@@ -394,7 +394,7 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
         <Button label="Offer porters" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => setOpen(true)} />
       ) : (
         <View style={{ gap: space[4] }}>
-          <View style={{ flexDirection: 'row', gap: space[5], flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <View style={{ flexDirection: 'row', gap: space[5], flexWrap: 'wrap', alignItems: 'flex-start' }}>
             <Field label="How many you can send">
               <CountPicker value={porters} onChange={setPorters} noun="porter" />
             </Field>
