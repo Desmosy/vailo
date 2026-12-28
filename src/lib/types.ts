@@ -109,14 +109,16 @@ export type GuideAssignment = {
 export type CompanyRef = { id: string; slug: string; name: string; verified_at: string | null };
 
 /** A trekking company's public page. */
+export type GalleryPhoto = { url: string; caption: string };
+
 export type Company = CompanyRef & {
   about: string;
   phone: string;
   website: string | null;
   /** Uploaded to Synoh. */
   logo_url: string | null;
-  /** Up to 6 trek photos, uploaded to Synoh. */
-  photos: string[];
+  /** Up to 8 photos uploaded to Synoh: office, team, treks, reviews. */
+  gallery: GalleryPhoto[];
   social_url: string | null;
   removed_at: string | null;
   created_at: string;

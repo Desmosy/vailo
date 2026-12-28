@@ -1,7 +1,7 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
-import { CompanyLogo, CompanyPhotos } from '@/components/CompanyMedia';
+import { CompanyGallery, CompanyLogo } from '@/components/CompanyMedia';
 import { EventGrid } from '@/components/EventGrid';
 import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
@@ -66,32 +66,39 @@ export default function CompanyPage() {
             </View>
           </View>
 
-          <CompanyPhotos company={c} />
-
-          <View style={{ gap: space[4] }}>
-            <SectionTitle sub="Treks this company posted, or guides with them.">Upcoming treks</SectionTitle>
-            {treks.isLoading ? <Loading /> : upcoming.length ? <EventGrid events={upcoming} /> : (
-              <T tone="text2">No upcoming treks right now.</T>
-            )}
-          </View>
-
-          <View style={{ gap: space[4] }}>
-            <SectionTitle sub="Licensed guides who work with this company.">Guides</SectionTitle>
-            {shownGuides.length ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
-                {shownGuides.map((g) => (
-                  <Card key={g.guide_id} style={{ padding: space[5], gap: space[2], width: wide ? 250 : '100%' }}>
-                    <T v="h3">{g.guide.name}</T>
-                    <LicenceBadge guide={g.guide} />
-                    {g.guide.profile_id ? (
-                      <Link href={`/u/${g.guide.profile_id}`}><T v="small" tone="text2" style={{ textDecorationLine: 'underline' }}>Profile</T></Link>
-                    ) : null}
-                  </Card>
-                ))}
+          <View style={{ flexDirection: wide ? 'row' : 'column', gap: wide ? space[8] : space[6], alignItems: 'flex-start' }}>
+            <View style={{ flex: wide ? 1 : undefined, width: wide ? undefined : '100%', gap: space[6] }}>
+              <View style={{ gap: space[4] }}>
+                <SectionTitle sub="Treks this company posted, or guides with them.">Upcoming treks</SectionTitle>
+                {treks.isLoading ? <Loading /> : upcoming.length ? <EventGrid events={upcoming} /> : (
+                  <T tone="text2">No upcoming treks right now.</T>
+                )}
               </View>
-            ) : (
-              <T tone="text2">No guides listed yet.</T>
-            )}
+
+              <View style={{ gap: space[4] }}>
+                <SectionTitle sub="Licensed guides who work with this company.">Guides</SectionTitle>
+                {shownGuides.length ? (
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
+                    {shownGuides.map((g) => (
+                      <Card key={g.guide_id} style={{ padding: space[5], gap: space[2], width: wide ? 250 : '100%' }}>
+                        <T v="h3">{g.guide.name}</T>
+                        <LicenceBadge guide={g.guide} />
+                        {g.guide.profile_id ? (
+                          <Link href={`/u/${g.guide.profile_id}`}><T v="small" tone="text2" style={{ textDecorationLine: 'underline' }}>Profile</T></Link>
+                        ) : null}
+                      </Card>
+                    ))}
+                  </View>
+                ) : (
+                  <T tone="text2">No guides listed yet.</T>
+                )}
+              </View>
+            </View>
+            {c.gallery.length ? (
+              <View style={{ width: wide ? 360 : '100%' }}>
+                <CompanyGallery company={c} />
+              </View>
+            ) : null}
           </View>
         </View>
       </Page>

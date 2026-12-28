@@ -1,4 +1,3 @@
-import * as Clipboard from 'expo-clipboard';
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -12,7 +11,6 @@ import { Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
 import { Avatar, Badge, Button, Card, Chip, Empty, ErrorNote, Field, Input, Loading, SectionTitle, T, VerifiedTick } from '@/components/ui';
 import {
-  managerLink,
   useCompanyAddGuide,
   useCompanyById,
   useCompanyGuideOffers,
@@ -26,7 +24,9 @@ import {
   useEndCompanyGuide,
   useOpenPorterRequests,
   useRemoveManager,
-  useResetManagerLink,
+  useCancelManagerInvite,
+  useInviteManager,
+  useManagerInvites,
   useTreksNeedingGuides,
   useUpdateCompany,
   useWithdrawGuideOffer,
@@ -37,7 +37,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { region as regionOf } from '@/lib/catalog';
 import { eventState } from '@/lib/event';
-import { rangeLabel, siteUrl, timeAgo } from '@/lib/format';
+import { rangeLabel, timeAgo } from '@/lib/format';
 import type { Company, Event } from '@/lib/types';
 import { space, useWide } from '@/theme';
 
@@ -451,16 +451,13 @@ function SettingsTab({ company }: { company: Company }) {
   const priv = useCompanyPrivate(company.id);
   const managers = useCompanyManagers(company.id);
   const update = useUpdateCompany();
-  const reset = useResetManagerLink();
   const remove = useRemoveManager();
-  const [copied, setCopied] = useState(false);
+  const invites = useManagerInvites(company.id);
+  const invite = useInviteManager();
+  const cancel = useCancelManagerInvite();
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-
-  async function copy(token: string) {
-    await Clipboard.setStringAsync(managerLink(token, siteUrl()));
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  }
 
   return (
     <View style={{ gap: space[6] }}>
@@ -479,7 +476,7 @@ function SettingsTab({ company }: { company: Company }) {
       <CompanyMediaEditor company={company} />
 
       <View style={{ gap: space[3] }}>
-        <SectionTitle sub="Anyone with the manager link can become a manager. Send it only to people you trust, and make a new one if it gets out.">
+        <SectionTitle sub="Managers post the company's treks, add its guides and send offers. Invite someone by email: only the Synoh account with that email can accept.">
           Managers
         </SectionTitle>
         {(managers.data ?? []).map((m) => (
@@ -494,11 +491,35 @@ function SettingsTab({ company }: { company: Company }) {
             ) : null}
           </View>
         ))}
-        <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-          {priv.data ? <Button variant="secondary" size="sm" label={copied ? 'Link copied' : 'Copy manager link'} onPress={() => copy(priv.data!.manager_token)} /> : null}
-          <Button variant="ghost" size="sm" label="Make a new link" loading={reset.isPending} onPress={() => reset.mutate(company.id, { onSuccess: (token) => void copy(token) })} />
+        {(invites.data ?? []).map((i) => (
+          <View key={i.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+            <T style={{ flex: 1 }} tone="text2">{i.email} · invited {timeAgo(i.created_at)}, not accepted yet</T>
+            <Button variant="ghost" size="sm" label="Cancel" loading={cancel.isPending} onPress={() => cancel.mutate(i.id)} />
+          </View>
+        ))}
+        <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end', flexWrap: 'wrap' }}>
+          <View style={{ flex: 1, minWidth: 240 }}>
+            <Field label="Invite a manager" hint="We email them a link. It works once, for 7 days.">
+              <Input
+                accessibilityLabel="Email of the new manager"
+                value={email}
+                onChangeText={(v) => { setEmail(v); setSentTo(null); }}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                maxLength={254}
+                placeholder="name@example.com"
+              />
+            </Field>
+          </View>
+          <Button
+            label="Send invite"
+            disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())}
+            loading={invite.isPending}
+            onPress={() => invite.mutate({ companyId: company.id, email: email.trim() }, { onSuccess: () => { setSentTo(email.trim()); setEmail(''); } })}
+          />
         </View>
-        <ErrorNote message={remove.error?.message ?? reset.error?.message} />
+        {sentTo ? <T v="small" tone="green">Invite sent to {sentTo}.</T> : null}
+        <ErrorNote message={remove.error?.message ?? invite.error?.message ?? cancel.error?.message} />
       </View>
     </View>
   );

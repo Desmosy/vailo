@@ -29,6 +29,7 @@ import type {
   MedicalInfo,
   Company,
   CompanyRef,
+  GalleryPhoto,
 } from './types';
 
 const EVENT_SELECT =
@@ -2424,7 +2425,7 @@ export function useClaimDraft(token: string, draft: CreateDraft) {
 // companies: managers, their Guides, company offers, Porter Requests
 // ---------------------------------------------------------------------------
 
-const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, logo_url, photos, social_url, verified_at, removed_at, created_at';
+const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, logo_url, gallery, social_url, verified_at, removed_at, created_at';
 
 export type CompanyGuide = { company_id: string; guide_id: string; confirmed_at: string | null; created_at: string; guide: Guide };
 export type CompanyManager = { company_id: string; user_id: string; created_at: string; profile: Profile };
@@ -2534,8 +2535,38 @@ export function useCompanyPrivate(companyId: string | null) {
     queryKey: ['company', 'private', companyId],
     enabled: !!companyId,
     queryFn: async () => {
-      const rows = unwrap<{ registration: string; manager_token: string }[]>(
+      const rows = unwrap<{ registration: string }[]>(
         await supabase.rpc('company_private', { p_company: companyId }),
+      );
+      return rows[0] ?? null;
+    },
+  });
+}
+
+export type ManagerInvite = { id: number; company_id: string; email: string; created_at: string; expires_at: string; accepted_at: string | null; cancelled_at: string | null };
+
+/** Invites still waiting to be accepted. */
+export function useManagerInvites(companyId: string | null) {
+  return useQuery({
+    queryKey: ['company', 'invites', companyId],
+    enabled: !!companyId,
+    queryFn: async () =>
+      unwrap<ManagerInvite[]>(
+        await supabase.from('company_invites').select('id, company_id, email, created_at, expires_at, accepted_at, cancelled_at')
+          .eq('company_id', companyId!).is('accepted_at', null).is('cancelled_at', null).gt('expires_at', new Date().toISOString())
+          .order('created_at', { ascending: false }),
+      ),
+  });
+}
+
+/** What an invite link shows before it's accepted. */
+export function useManagerInvite(token: string | undefined) {
+  return useQuery({
+    queryKey: ['company', 'invite', token],
+    enabled: !!token,
+    queryFn: async () => {
+      const rows = unwrap<{ state: 'ready' | 'used' | 'cancelled' | 'expired' | 'missing'; company_name: string | null; company_slug: string | null; email_hint: string | null }[]>(
+        await supabase.rpc('manager_invite', { p_token: token! }),
       );
       return rows[0] ?? null;
     },
@@ -2728,12 +2759,15 @@ export const useUpdateCompany = () =>
       p_company: v.id, p_name: v.name, p_about: v.about, p_phone: v.phone, p_website: v.website, p_registration: v.registration,
     })));
 export const useSetCompanyMedia = () =>
-  useCompanyAction(async (v: { id: string; logo: string | null; photos: string[]; social: string }) =>
-    unwrap(await supabase.rpc('set_company_media', { p_company: v.id, p_logo: v.logo, p_photos: v.photos, p_social: v.social })));
-export const useResetManagerLink = () =>
-  useCompanyAction(async (companyId: string) => unwrap<string>(await supabase.rpc('reset_manager_link', { p_company: companyId })));
-export const useJoinCompany = () =>
-  useCompanyAction(async (token: string) => unwrap<string>(await supabase.rpc('join_company', { p_token: token })));
+  useCompanyAction(async (v: { id: string; logo: string | null; gallery: GalleryPhoto[]; social: string }) =>
+    unwrap(await supabase.rpc('set_company_media', { p_company: v.id, p_logo: v.logo, p_gallery: v.gallery, p_social: v.social })));
+export const useInviteManager = () =>
+  useCompanyAction(async (v: { companyId: string; email: string }) =>
+    unwrap(await supabase.rpc('invite_manager', { p_company: v.companyId, p_email: v.email })));
+export const useCancelManagerInvite = () =>
+  useCompanyAction(async (id: number) => unwrap(await supabase.rpc('cancel_manager_invite', { p_invite: id })));
+export const useAcceptManagerInvite = () =>
+  useCompanyAction(async (token: string) => unwrap<string>(await supabase.rpc('accept_manager_invite', { p_token: token })));
 export const useRemoveManager = () =>
   useCompanyAction(async (v: { companyId: string; userId: string }) =>
     unwrap(await supabase.rpc('remove_manager', { p_company: v.companyId, p_user: v.userId })));
@@ -2779,4 +2813,3 @@ export const useStaffRemoveCompany = () =>
     unwrap(await supabase.rpc('staff_remove_company', { p_company: v.id, p_removed: v.removed, p_note: v.note })));
 
 /** Where someone the managers trust opens the link to become a manager too. */
-export const managerLink = (token: string, site: string) => `${site}/company/join/${token}`;

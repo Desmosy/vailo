@@ -138,6 +138,9 @@ _Avoid_: Foreigner, tourist, international user
 
 **Company**:
 A trekking company with a public page, run by one or more managers. It posts Events, lists the Guides it works with, offers them to Events, and answers Porter Requests. Staff check its registration and give it a tick; an unchecked Company can still do everything, and Staff can remove a bad one. No money moves through Synoh.
+
+**Manager Invite**:
+How someone becomes a Company manager. A manager types their email; Synoh emails them a link that only the account with that email can accept, once, within 7 days. There is no shared manager link.
 _Avoid_: Agency, operator, business account
 
 **Company Guide**:
