@@ -3,7 +3,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(37);
+select plan(39);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('f0000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@co.check'),
@@ -146,6 +146,17 @@ select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-0000000
 set local role authenticated;
 select throws_ok($$ select company_add_guide((select id from co), 'CO-X-3', 'X Guide', '', '') $$,
   'This company was removed by Synoh.', 'and can do nothing');
+reset role;
+
+-- A company made by a Test account is hidden from real people.
+insert into test_accounts (user_id) values ('f0000000-0000-4000-8000-000000000002') on conflict do nothing;
+insert into companies (slug, name, created_by) values ('test-co', 'Test Co', 'f0000000-0000-4000-8000-000000000002');
+set local role anon;
+select is((select count(*)::int from companies where slug = 'test-co'), 0, 'signed-out visitors don''t see Test companies');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-000000000002","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from companies where slug = 'test-co'), 1, 'Test accounts still see them');
 reset role;
 
 select * from finish();

@@ -60,7 +60,7 @@ export default function RoutePage() {
   return (
     <View style={{ flex: 1 }}>
       <JsonLd data={faq} />
-      <TopBar back title={route.name} />
+      <TopBar back title={route.name} tabTitle={routeTitle(route)} />
       <Page maxWidth={1100}>
         <View style={{ gap: space[8], paddingTop: wide ? space[8] : space[2] }}>
           <View style={{ gap: space[3], maxWidth: 760 }}>
@@ -72,7 +72,7 @@ export default function RoutePage() {
               join a group already going, or post your own dates and let other trekkers ask to join you.
             </T>
             <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap', marginTop: space[2] }}>
-              <Button label={`Host a ${route.name} trek`} onPress={() => router.push('/create')} />
+              <Button label={`Host ${an(route.name)} trek`} onPress={() => router.push('/create')} />
               <Link href={`/blog/${article.slug}`} asChild>
                 <Button variant="secondary" label={`Read the ${route.name} guide`} />
               </Link>
@@ -84,7 +84,7 @@ export default function RoutePage() {
             {events.isLoading ? <Loading /> : open.length ? <EventGrid events={open} /> : (
               <Card style={{ padding: space[5], gap: space[2] }}>
                 <T v="h3">No open treks yet</T>
-                <T tone="text2">Be the first. Post your dates and people looking for a {route.name} group can ask to join you.</T>
+                <T tone="text2">Be the first. Post your dates and people looking for {an(route.name)} group can ask to join you.</T>
                 <Button label="Host one" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/create')} />
               </Card>
             )}
@@ -123,4 +123,9 @@ export default function RoutePage() {
       </Page>
     </View>
   );
+}
+
+/** "a Poon Hill", "an Everest Base Camp". */
+function an(name: string) {
+  return `${/^[aeiou]/i.test(name) ? 'an' : 'a'} ${name}`;
 }
