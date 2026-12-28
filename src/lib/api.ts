@@ -2453,6 +2453,8 @@ export type PorterOffer = {
   status: 'open' | 'accepted' | 'declined' | 'withdrawn' | 'lapsed';
   created_at: string;
   company: CompanyRef;
+  /** Only on a company's own offers: the trek it answered. */
+  request?: { event: { id: string; title: string; start_date: string; end_date: string } | null } | null;
 };
 
 function useInvalidateCompanies() {
@@ -2645,7 +2647,9 @@ export function useCompanyPorterOffers(companyId: string | null) {
     enabled: !!companyId,
     queryFn: async () =>
       unwrap<PorterOffer[]>(
-        await supabase.from('porter_offers').select('*, company:companies(id, slug, name, verified_at)').eq('company_id', companyId!)
+        await supabase.from('porter_offers')
+          .select('*, company:companies(id, slug, name, verified_at), request:porter_requests(event:events(id, title, start_date, end_date))')
+          .eq('company_id', companyId!)
           .order('created_at', { ascending: false }),
       ),
   });

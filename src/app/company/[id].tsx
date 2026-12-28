@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { CompanyForm } from '@/components/CompanyForm';
+import { CountPicker } from '@/components/CountPicker';
 import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { Tabs } from '@/components/StaffQueues';
@@ -48,6 +49,10 @@ export default function CompanyDashboard() {
   const company = useCompanyById(id);
   const managers = useCompanyManagers(id);
   const [tab, setTab] = useState<Tab>('treks');
+  const porterRequests = useOpenPorterRequests(!!userId);
+  const porterOffers = useCompanyPorterOffers(id ?? null);
+  const offeredOn = new Set((porterOffers.data ?? []).filter((o) => o.status === 'open').map((o) => o.request_id));
+  const newRequests = (porterRequests.data ?? []).filter((r) => !offeredOn.has(r.id)).length;
   const c = company.data ?? null;
   const isManager = !!userId && (managers.data ?? []).some((m) => m.user_id === userId);
 
@@ -81,7 +86,7 @@ export default function CompanyDashboard() {
               { key: 'treks', label: 'Treks' },
               { key: 'guides', label: 'Guides' },
               { key: 'work', label: 'Offer a guide' },
-              { key: 'porters', label: 'Porter requests' },
+              { key: 'porters', label: 'Porter requests', badge: newRequests },
               { key: 'settings', label: 'Company details' },
             ]}
             value={tab}
@@ -271,14 +276,17 @@ function OfferGuideTab({ company }: { company: Company }) {
 
 function OfferGuideCard({ e, company, guides }: { e: Event; company: Company; guides: CompanyGuide[] }) {
   const offer = useCompanyOfferGuide();
-  const [guideId, setGuideId] = useState<string | null>(null);
-  const [rate, setRate] = useState('');
   const fits = guides.filter((g) => !e.female_guide_only || g.guide.gender === 'woman');
+  const [picked, setGuideId] = useState<string | null>(null);
+  const guideId = picked ?? (fits.length === 1 ? fits[0].guide_id : null);
+  const chosen = fits.find((g) => g.guide_id === guideId);
+  const [rate, setRate] = useState('');
   return (
     <Card style={{ padding: space[5], gap: space[2] }}>
       <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
       <T tone="text2">{rangeLabel(e.start_date, e.end_date)} · {regionOf(e.region).name} · starts at {e.start_point}</T>
       {e.female_guide_only ? <T v="small" tone="text2">This trek asks for a woman guide.</T> : null}
+      {guides.length && !fits.length ? <T v="small" tone="text2">None of your guides fit this trek.</T> : null}
       {fits.length ? (
         <>
           <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
@@ -286,12 +294,12 @@ function OfferGuideCard({ e, company, guides }: { e: Event; company: Company; gu
           </View>
           <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end', flexWrap: 'wrap' }}>
             <View style={{ width: 200 }}>
-              <Field label="Fee for the whole trek, US$" hint="The group pays the guide directly.">
+              <Field label="Fee for the whole trek, US$" hint="Optional. The group pays the guide directly.">
                 <Input accessibilityLabel="Guide fee" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={5} />
               </Field>
             </View>
             <Button
-              label="Offer this guide"
+              label={chosen ? `Offer ${chosen.guide.name}` : 'Pick a guide'}
               disabled={!guideId}
               loading={offer.isPending}
               onPress={() => guideId && offer.mutate({ companyId: company.id, eventId: e.id, guideId, rate: rate ? parseInt(rate, 10) : null })}
@@ -314,73 +322,118 @@ function PortersTab({ company }: { company: Company }) {
   const requests = useOpenPorterRequests(true);
   const mine = useCompanyPorterOffers(company.id);
   const withdraw = useWithdrawPorterOffer();
-  const offeredOn = new Set((mine.data ?? []).filter((o) => o.status === 'open').map((o) => o.request_id));
+  const offers = mine.data ?? [];
+  const offeredOn = new Set(offers.filter((o) => o.status === 'open').map((o) => o.request_id));
+  const open = (requests.data ?? []).filter((r) => !offeredOn.has(r.id));
+  // The contact from the company's last offer, so a manager types it once.
+  const last = offers[0];
+  const contact = { name: last?.contact_name ?? '', phone: last?.contact_phone ?? company.phone };
 
   return (
     <View style={{ gap: space[6] }}>
       <View style={{ gap: space[3] }}>
-        <SectionTitle sub="Hosts asking for porters. Say how many you can send and who to call. The group pays the porters directly.">
-          Open requests
+        <SectionTitle sub="Hosts who need porters. Send an offer; the Host calls your contact and pays the porters directly.">
+          Hosts asking for porters
         </SectionTitle>
-        {requests.isLoading ? <Loading /> : (requests.data ?? []).map((r) => (
-          <PorterRequestCard key={r.id} r={r} company={company} offered={offeredOn.has(r.id)} />
-        ))}
-        {!requests.isLoading && !requests.data?.length ? <T tone="text2">No open requests right now.</T> : null}
+        {requests.isLoading ? <Loading /> : open.map((r) => <PorterRequestCard key={r.id} r={r} company={company} contact={contact} />)}
+        {!requests.isLoading && !open.length ? <T tone="text2">No new requests right now.</T> : null}
       </View>
       <View style={{ gap: space[3] }}>
         <SectionTitle>Your porter offers</SectionTitle>
-        {(mine.data ?? []).map((o) => (
-          <Card key={o.id} style={{ padding: space[5], gap: space[1] }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2], flexWrap: 'wrap' }}>
-              <T v="h3">{o.porters} porter{o.porters === 1 ? '' : 's'} · {o.contact_name}</T>
-              <Badge label={PORTER_STATUS[o.status]} tone={o.status === 'accepted' ? 'green' : o.status === 'open' ? 'blue' : 'neutral'} />
-            </View>
-            <T v="small" tone="text2">Offered {timeAgo(o.created_at)}</T>
-            {o.status === 'open' ? (
-              <Button variant="ghost" size="sm" label="Withdraw" style={{ alignSelf: 'flex-start' }} loading={withdraw.isPending} onPress={() => withdraw.mutate(o.id)} />
-            ) : null}
-          </Card>
-        ))}
-        {!mine.data?.length ? <T tone="text2">None yet.</T> : null}
+        {offers.map((o) => {
+          const e = o.request?.event;
+          return (
+            <Card key={o.id} style={{ padding: space[5], gap: space[1] }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2], flexWrap: 'wrap' }}>
+                {e ? (
+                  <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
+                ) : (
+                  <T v="h3">A trek</T>
+                )}
+                <Badge label={PORTER_STATUS[o.status]} tone={o.status === 'accepted' ? 'green' : o.status === 'open' ? 'blue' : 'neutral'} />
+              </View>
+              <T tone="text2">
+                {e ? `${rangeLabel(e.start_date, e.end_date)} · ` : ''}
+                {o.porters} porter{o.porters === 1 ? '' : 's'}{o.rate_usd != null ? ` at $${o.rate_usd} a day` : ''} · offered {timeAgo(o.created_at)}
+              </T>
+              {o.status === 'accepted' ? <T v="small" tone="text2">The Host will call {o.contact_name} on {o.contact_phone}.</T> : null}
+              {o.status === 'open' ? (
+                <Button variant="ghost" size="sm" label="Withdraw" style={{ alignSelf: 'flex-start' }} loading={withdraw.isPending} onPress={() => withdraw.mutate(o.id)} />
+              ) : null}
+            </Card>
+          );
+        })}
+        {!offers.length ? <T tone="text2">None yet.</T> : null}
         <ErrorNote message={withdraw.error?.message} />
       </View>
     </View>
   );
 }
 
-function PorterRequestCard({ r, company, offered }: { r: PorterRequest; company: Company; offered: boolean }) {
+function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company: Company; contact: { name: string; phone: string } }) {
   const offer = useCompanyOfferPorters();
-  const [porters, setPorters] = useState(String(r.porters));
-  const [contactName, setContactName] = useState('');
-  const [contactPhone, setContactPhone] = useState(company.phone);
+  const [open, setOpen] = useState(false);
+  const [porters, setPorters] = useState(r.porters);
   const [rate, setRate] = useState('');
+  const [editContact, setEditContact] = useState(!contact.name);
+  const [contactName, setContactName] = useState(contact.name);
+  const [contactPhone, setContactPhone] = useState(contact.phone);
   const [note, setNote] = useState('');
   const e = r.event!;
+  const contactOk = contactName.trim().length >= 2 && contactPhone.trim().length >= 5;
   return (
-    <Card style={{ padding: space[5], gap: space[2] }}>
-      <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
-      <T tone="text2">{rangeLabel(e.start_date, e.end_date)} · {regionOf(e.region).name} · starts at {e.start_point}</T>
-      <T>Needs {r.porters} porter{r.porters === 1 ? '' : 's'}{r.note ? `: ${r.note}` : ''}</T>
-      {offered ? <Badge label="You offered porters" tone="blue" /> : (
-        <>
-          <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-            <View style={{ width: 110 }}><Field label="Porters"><Input accessibilityLabel="Porters" value={porters} onChangeText={setPorters} keyboardType="number-pad" maxLength={2} /></Field></View>
-            <View style={{ flex: 1, minWidth: 160 }}><Field label="Who to call"><Input accessibilityLabel="Contact name" value={contactName} onChangeText={setContactName} maxLength={80} /></Field></View>
-            <View style={{ flex: 1, minWidth: 160 }}><Field label="Their phone"><Input accessibilityLabel="Contact phone" value={contactPhone} onChangeText={setContactPhone} maxLength={30} keyboardType="phone-pad" /></Field></View>
-            <View style={{ width: 170 }}><Field label="Per porter a day, US$"><Input accessibilityLabel="Rate per porter per day" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={4} /></Field></View>
+    <Card style={{ padding: space[5], gap: space[3] }}>
+      <View style={{ gap: space[1] }}>
+        <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
+        <T tone="text2">{rangeLabel(e.start_date, e.end_date)} · {regionOf(e.region).name} · starts at {e.start_point}</T>
+        <T>Needs {r.porters} porter{r.porters === 1 ? '' : 's'}{r.note ? ` · ${r.note}` : ''}</T>
+      </View>
+      {!open ? (
+        <Button label="Offer porters" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => setOpen(true)} />
+      ) : (
+        <View style={{ gap: space[4] }}>
+          <View style={{ flexDirection: 'row', gap: space[5], flexWrap: 'wrap', alignItems: 'flex-end' }}>
+            <Field label="How many you can send">
+              <CountPicker value={porters} onChange={setPorters} noun="porter" />
+            </Field>
+            <View style={{ width: 180 }}>
+              <Field label="US$ a porter a day" hint="Optional">
+                <Input accessibilityLabel="Rate per porter per day" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={4} />
+              </Field>
+            </View>
           </View>
-          <Field label="Note for the Host"><Input accessibilityLabel="Note for the Host" value={note} onChangeText={setNote} maxLength={500} /></Field>
-          <Button
-            label="Offer porters"
-            style={{ alignSelf: 'flex-start' }}
-            loading={offer.isPending}
-            disabled={!parseInt(porters, 10) || contactName.trim().length < 2 || contactPhone.trim().length < 5}
-            onPress={() => offer.mutate({
-              companyId: company.id, requestId: r.id, porters: parseInt(porters, 10), contactName, contactPhone,
-              rate: rate ? parseInt(rate, 10) : null, note,
-            })}
-          />
-        </>
+          {editContact ? (
+            <View style={{ flexDirection: 'row', gap: space[3], flexWrap: 'wrap' }}>
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <Field label="Who the Host calls"><Input accessibilityLabel="Contact name" value={contactName} onChangeText={setContactName} maxLength={80} /></Field>
+              </View>
+              <View style={{ flex: 1, minWidth: 180 }}>
+                <Field label="Their phone"><Input accessibilityLabel="Contact phone" value={contactPhone} onChangeText={setContactPhone} maxLength={30} keyboardType="phone-pad" /></Field>
+              </View>
+            </View>
+          ) : (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
+              <T tone="text2">The Host calls {contactName} on {contactPhone}</T>
+              <Button variant="ghost" size="sm" label="Change" onPress={() => setEditContact(true)} />
+            </View>
+          )}
+          <Field label="Note for the Host" hint="Optional">
+            <Input accessibilityLabel="Note for the Host" value={note} onChangeText={setNote} maxLength={500} />
+          </Field>
+          <View style={{ flexDirection: 'row', gap: space[2] }}>
+            <Button
+              label={`Offer ${porters} porter${porters === 1 ? '' : 's'}`}
+              size="sm"
+              loading={offer.isPending}
+              disabled={!contactOk}
+              onPress={() => offer.mutate({
+                companyId: company.id, requestId: r.id, porters, contactName, contactPhone,
+                rate: rate ? parseInt(rate, 10) : null, note,
+              })}
+            />
+            <Button label="Not now" variant="ghost" size="sm" onPress={() => setOpen(false)} />
+          </View>
+        </View>
       )}
       <ErrorNote message={offer.error?.message} />
     </Card>

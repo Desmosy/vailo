@@ -2,10 +2,12 @@ import { useState } from 'react';
 import { Linking, View } from 'react-native';
 
 import { CompanyName } from '@/components/CompanyName';
+import { CountPicker } from '@/components/CountPicker';
 import { Button, Card, ErrorNote, Field, Input, SectionTitle, T } from '@/components/ui';
 import { useCancelPorterRequest, useEventPorters, useRequestPorters, useRespondPorterOffer, type PorterOffer } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { eventState } from '@/lib/event';
+import { tripDays } from '@/lib/format';
 import type { Event } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
@@ -24,6 +26,7 @@ export function PorterSection({ event }: { event: Event }) {
   const offers = porters.data?.offers ?? [];
   const picked = offers.find((o) => o.status === 'accepted') ?? null;
   if (!live && !request) return null;
+  const days = tripDays(event.start_date, event.end_date);
 
   return (
     <View>
@@ -33,7 +36,7 @@ export function PorterSection({ event }: { event: Event }) {
           <AskForPorters eventId={event.id} />
         ) : request.status === 'filled' ? (
           picked ? (
-            <OfferCard offer={picked} picked />
+            <OfferCard offer={picked} days={days} picked />
           ) : (
             <Card style={{ padding: space[5], gap: space[2] }}>
               <T v="strong">Porters arranged by the Synoh team</T>
@@ -41,7 +44,7 @@ export function PorterSection({ event }: { event: Event }) {
             </Card>
           )
         ) : (
-          <OpenRequest requestId={request.id} porters={request.porters} note={request.note} offers={offers} live={live} />
+          <OpenRequest requestId={request.id} porters={request.porters} note={request.note} offers={offers} live={live} days={days} />
         )}
       </View>
     </View>
@@ -51,38 +54,35 @@ export function PorterSection({ event }: { event: Event }) {
 function AskForPorters({ eventId }: { eventId: string }) {
   const ask = useRequestPorters();
   const [open, setOpen] = useState(false);
-  const [count, setCount] = useState('2');
+  const [count, setCount] = useState(2);
   const [note, setNote] = useState('');
-  const n = parseInt(count, 10);
   if (!open) {
     return <Button label="Ask for porters" variant="secondary" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => setOpen(true)} />;
   }
   return (
-    <Card style={{ padding: space[5], gap: space[3] }}>
-      <T tone="text2">Trekking companies on Synoh see your request and offer porters. You pick one and pay the porters directly.</T>
-      <View style={{ width: 140 }}>
-        <Field label="How many porters">
-          <Input accessibilityLabel="How many porters" value={count} onChangeText={setCount} keyboardType="number-pad" maxLength={2} />
-        </Field>
-      </View>
-      <Field label="Anything they should know" hint="Bags, pick-up place, language.">
+    <Card style={{ padding: space[5], gap: space[4] }}>
+      <T tone="text2">Trekking companies send you offers. You pick one and pay the porters directly.</T>
+      <CountPicker value={count} onChange={setCount} noun="porter" />
+      <Field label="Anything they should know" hint="Optional. Bags, pick-up place, language.">
         <Input accessibilityLabel="Note for companies" value={note} onChangeText={setNote} maxLength={500} />
       </Field>
       <ErrorNote message={ask.error?.message} />
-      <Button
-        label="Send request"
-        size="sm"
-        style={{ alignSelf: 'flex-start' }}
-        disabled={!(n >= 1 && n <= 30)}
-        loading={ask.isPending}
-        onPress={() => ask.mutate({ eventId, porters: n, note })}
-      />
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Button
+          label={`Ask for ${count} porter${count === 1 ? '' : 's'}`}
+          size="sm"
+          loading={ask.isPending}
+          onPress={() => ask.mutate({ eventId, porters: count, note })}
+        />
+        <Button label="Not now" variant="ghost" size="sm" onPress={() => setOpen(false)} />
+      </View>
     </Card>
   );
 }
 
-function OpenRequest({ requestId, porters, note, offers, live }: {
+function OpenRequest({ requestId, porters, note, offers, live, days }: {
   requestId: number;
+  days: number;
   porters: number;
   note: string;
   offers: PorterOffer[];
@@ -99,7 +99,7 @@ function OpenRequest({ requestId, porters, note, offers, live }: {
         <T tone="text2">No offers yet. If no company answers in 48 hours, the Synoh team will find porters for you.</T>
       ) : null}
       {offers.map((o) => (
-        <OfferCard key={o.id} offer={o} answer={live} />
+        <OfferCard key={o.id} offer={o} days={days} answer={live} />
       ))}
       {live ? (
         <Button variant="ghost" size="sm" label="Cancel request" style={{ alignSelf: 'flex-start' }} loading={cancel.isPending} onPress={() => cancel.mutate(requestId)} />
@@ -109,7 +109,7 @@ function OpenRequest({ requestId, porters, note, offers, live }: {
   );
 }
 
-function OfferCard({ offer, answer, picked }: { offer: PorterOffer; answer?: boolean; picked?: boolean }) {
+function OfferCard({ offer, days, answer, picked }: { offer: PorterOffer; days: number; answer?: boolean; picked?: boolean }) {
   const t = useTheme();
   const respond = useRespondPorterOffer();
   return (
@@ -120,6 +120,11 @@ function OfferCard({ offer, answer, picked }: { offer: PorterOffer; answer?: boo
         {offer.porters} porter{offer.porters === 1 ? '' : 's'}
         {offer.rate_usd != null ? ` · $${offer.rate_usd} each a day` : ''}
       </T>
+      {offer.rate_usd != null ? (
+        <T v="small" tone="text2">
+          About ${offer.rate_usd * offer.porters * days} for {days} day{days === 1 ? '' : 's'}
+        </T>
+      ) : null}
       <T tone="text2">
         Call {offer.contact_name} on {offer.contact_phone}
       </T>

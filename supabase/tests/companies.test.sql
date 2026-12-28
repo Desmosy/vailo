@@ -3,7 +3,7 @@
 
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(22);
+select plan(23);
 
 insert into auth.users (id, instance_id, aud, role, email) values
   ('f0000000-0000-4000-8000-000000000001', '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated', 'owner@co.check'),
@@ -88,6 +88,10 @@ set local role authenticated;
 select is((select contact_phone from porter_offers where id = (select id from pofr)), '9800000000', 'the Host sees who to call');
 select lives_ok($$ select respond_porter_offer((select id from pofr), true) $$, 'the Host picks the offer');
 select is((select status from porter_requests where id = (select id from preq)), 'filled', 'and the request is filled');
+reset role;
+select set_config('request.jwt.claims', '{"sub":"f0000000-0000-4000-8000-000000000001","role":"authenticated"}', true);
+set local role authenticated;
+select is((select count(*)::int from porter_requests where id = (select id from preq)), 1, 'the company still sees the request it answered after it is filled');
 reset role;
 
 -- Staff tick and removal.
