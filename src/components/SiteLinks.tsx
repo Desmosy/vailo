@@ -8,7 +8,9 @@ import { T } from './ui';
 
 const LINKS: { label: string; href: Href }[] = [
   { label: 'How it works', href: '/about' },
+  { label: 'Treks in Nepal', href: '/treks' },
   { label: 'Find a guide', href: '/guides' },
+  { label: 'Trekking companies', href: '/companies' },
   { label: 'Trek articles', href: '/blog' },
   { label: 'Staying safe', href: '/safety' },
   { label: 'Suggest a feature', href: '/feedback' },

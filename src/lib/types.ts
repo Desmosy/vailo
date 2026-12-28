@@ -100,6 +100,21 @@ export type GuideAssignment = {
   /** When the host was told the guide hadn't answered in 24 hours. */
   host_alerted_at: string | null;
   guide: Guide;
+  /** The company whose offer brought this Guide, if it was a company's offer. */
+  company_id?: string | null;
+  company?: CompanyRef | null;
+};
+
+/** A trekking company, as it shows on treks and offers. */
+export type CompanyRef = { id: string; slug: string; name: string; verified_at: string | null };
+
+/** A trekking company's public page. */
+export type Company = CompanyRef & {
+  about: string;
+  phone: string;
+  website: string | null;
+  removed_at: string | null;
+  created_at: string;
 };
 
 /** A proposal to fill an event's guide slot. 'invite' comes from the host, 'offer' from the guide. */
@@ -113,6 +128,9 @@ export type GuideOffer = {
   created_at: string;
   guide: Guide;
   event?: { id: string; title: string; start_date: string; end_date: string; host_id: string; status: 'open' | 'cancelled' };
+  /** Set when a company, not the Guide, made the offer. */
+  company_id?: string | null;
+  company?: CompanyRef | null;
 };
 
 /** A place in the group. Created only when the host approves a Join Request. */
@@ -194,6 +212,9 @@ export type Event = {
   /** People the host invited who have not joined yet. Only the host and the invited person see these. */
   member_invites?: { user_id: string; created_at: string; profile: Profile }[];
   guide_assignment: GuideAssignment | null;
+  /** A trek a company posted. Its Host is still one named person. */
+  company_id?: string | null;
+  company?: CompanyRef | null;
 };
 
 /** Where and when an Event's group first gathers. Only the group can read it. */
@@ -230,7 +251,7 @@ export type NewEvent = Pick<
   | 'poster_text_color'
   | 'route_key'
   | 'stops'
->;
+> & { company_id?: string | null };
 
 export type Message = {
   id: number;
@@ -285,7 +306,8 @@ export type NotificationKind =
   | 'medical_released'
   | 'id_reviewed'
   | 'invited'
-  | 'followed_hosts';
+  | 'followed_hosts'
+  | 'company';
 
 /** An in-app notification. Push, email and SMS come later. */
 export type Notification = {

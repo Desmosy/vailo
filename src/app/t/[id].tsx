@@ -19,7 +19,9 @@ import { SafetySection } from '@/components/SafetySection';
 import { ShareButton, ShareSheet } from '@/components/ShareSheet';
 import { Sheet } from '@/components/Sheet';
 import { AltitudeProfile, BeforeYouGo, SaveButton, Stats } from '@/components/EventDetails';
+import { CompanyName } from '@/components/CompanyName';
 import { GuideSection } from '@/components/GuideSection';
+import { PorterSection } from '@/components/PorterSection';
 import { Page } from '@/components/Page';
 import { TopBar } from '@/components/TopBar';
 import { TripPhotos } from '@/components/TripPhotos';
@@ -119,6 +121,7 @@ export default function EventPage() {
       {!s.isCancelled ? <Stats event={t} going={s.going.length} /> : null}
       <HostCard event={t} />
       <GuideSection event={t} />
+      <PorterSection event={t} />
       {t.description ? (
         <View>
           <SectionTitle>The plan</SectionTitle>
@@ -228,6 +231,7 @@ function Header({ event }: { event: Event }) {
       <T v={wide ? 'display' : 'h1'} accessibilityRole="header">
         {event.title}
       </T>
+      {event.company ? <CompanyName company={event.company} prefix="A trek by" /> : null}
       {event.status === 'cancelled' ? <Badge label="Cancelled by the host" tone="red" /> : null}
     </View>
   );

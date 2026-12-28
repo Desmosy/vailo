@@ -22,6 +22,7 @@ import { ReviewsAbout, Standing } from '@/components/Record';
 import { SignedOut } from '@/components/SignedOut';
 import { EventGrid } from '@/components/EventGrid';
 import { MyGuideCard, StaffCard } from '@/components/GuideProfile';
+import { MyCompaniesCard } from '@/components/MyCompaniesCard';
 import { SiteLinks } from '@/components/SiteLinks';
 import { TopBar } from '@/components/TopBar';
 import { Page } from '@/components/Page';
@@ -70,6 +71,7 @@ export default function MyProfile() {
             <AccountChecks userId={userId} onEdit={() => setEditing(true)} />
             <MedicalCard userId={userId} />
             <MyGuideCard profile={profile} />
+            <MyCompaniesCard userId={userId} />
             {profile.is_staff ? <StaffCard /> : null}
             <ReviewsAbout userId={userId} />
             <Hosted userId={userId} />

@@ -19,6 +19,10 @@
     { "source": "/u/:id", "destination": "/u/[id]" },
     { "source": "/edit/:id", "destination": "/edit/[id]" },
     { "source": "/chat/:kind/:id", "destination": "/chat/[kind]/[id]" },
-    { "source": "/status/:token", "destination": "/status/[token]" }
+    { "source": "/status/:token", "destination": "/status/[token]" },
+    { "source": "/claim/:token", "destination": "/claim/[token]" },
+    { "source": "/c/:slug", "destination": "/c/[slug]" },
+    { "source": "/company/join/:token", "destination": "/company/join/[token]" },
+    { "source": "/company/:id", "destination": "/company/[id]" }
   ]
 }

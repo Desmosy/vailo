@@ -46,6 +46,7 @@ export function EventForm({
   userId,
   initial,
   initialMeeting,
+  prefill,
   submitLabel,
   pending,
   disabled,
@@ -56,8 +57,10 @@ export function EventForm({
   userId: string;
   /** The trek being edited. Leave out to host a new one. */
   initial?: Event;
-  /** The trek's Meeting point when editing. */
+  /** The trek's Meeting point when editing, or a draft's. */
   initialMeeting?: MeetingPoint | null;
+  /** A new trek's fields, already filled in: a draft Staff made, or one being claimed. */
+  prefill?: NewEvent;
   submitLabel: string;
   pending: boolean;
   disabled?: boolean;
@@ -74,41 +77,43 @@ export function EventForm({
   // field spans the screen less the page's 16 px sides. Capped so a big phone doesn't shout.
   const nameSize = wide ? 48 : Math.max(34, Math.min(46, Math.floor((screenWidth - 32) / 8.9)));
   const editing = !!initial;
+  // Where the fields start: the trek being edited, or a draft Staff filled in.
+  const from: (NewEvent & { cover_seed?: number }) | undefined = initial ?? prefill;
   const mine = useMyPrivate(userId);
   const isWoman = mine.data?.gender === 'woman';
 
-  const [title, setTitle] = useState(initial?.title ?? '');
-  const [region, setRegion] = useState<Region>(initial?.region ?? 'annapurna');
-  const [startPoint, setStartPoint] = useState(initial?.start_point ?? '');
+  const [title, setTitle] = useState(from?.title ?? '');
+  const [region, setRegion] = useState<Region>(from?.region ?? 'annapurna');
+  const [startPoint, setStartPoint] = useState(from?.start_point ?? '');
   const [meetPlace, setMeetPlace] = useState(initialMeeting?.place ?? '');
   const [meetTime, setMeetTime] = useState(initialMeeting?.time_note ?? '');
-  const [start, setStart] = useState<string | null>(initial?.start_date ?? null);
-  const [end, setEnd] = useState<string | null>(initial?.end_date ?? null);
+  const [start, setStart] = useState<string | null>(from?.start_date ?? null);
+  const [end, setEnd] = useState<string | null>(from?.end_date ?? null);
   const [calendarOpen, setCalendarOpen] = useState(false);
-  const [flexible, setFlexible] = useState(initial?.flexible_dates ?? false);
-  const [difficulty, setDifficulty] = useState<Difficulty>(initial?.difficulty ?? 'moderate');
-  const [altitude, setAltitude] = useState(initial?.max_altitude_m != null ? String(initial.max_altitude_m) : '');
-  const [budget, setBudget] = useState(initial?.budget_usd != null ? String(initial.budget_usd) : '');
-  const [capacity, setCapacity] = useState(initial?.capacity ?? 6);
-  const [guide, setGuide] = useState<GuideChoice>('open');
-  const [minLevel, setMinLevel] = useState<Experience>(initial?.min_level ?? 'new');
-  const [womenOnly, setWomenOnly] = useState(initial?.women_only ?? false);
-  const [femaleGuide, setFemaleGuide] = useState(initial?.female_guide_only ?? false);
-  const [description, setDescription] = useState(initial?.description ?? '');
-  const [seed] = useState(() => initial?.cover_seed ?? Math.floor(Math.random() * 100000));
-  const initialArt = initial?.cover_url?.startsWith('art:') ? initial.cover_url.slice(4) : null;
-  const [coverUrl, setCoverUrl] = useState<string | null>(initial?.cover_url && !initialArt ? initial.cover_url : null);
+  const [flexible, setFlexible] = useState(from?.flexible_dates ?? false);
+  const [difficulty, setDifficulty] = useState<Difficulty>(from?.difficulty ?? 'moderate');
+  const [altitude, setAltitude] = useState(from?.max_altitude_m != null ? String(from.max_altitude_m) : '');
+  const [budget, setBudget] = useState(from?.budget_usd != null ? String(from.budget_usd) : '');
+  const [capacity, setCapacity] = useState(from?.capacity ?? 6);
+  const [guide, setGuide] = useState<GuideChoice>(prefill?.guide_slot === 'none' ? 'none' : 'open');
+  const [minLevel, setMinLevel] = useState<Experience>(from?.min_level ?? 'new');
+  const [womenOnly, setWomenOnly] = useState(from?.women_only ?? false);
+  const [femaleGuide, setFemaleGuide] = useState(from?.female_guide_only ?? false);
+  const [description, setDescription] = useState(from?.description ?? '');
+  const [seed] = useState(() => from?.cover_seed ?? Math.floor(Math.random() * 100000));
+  const initialArt = from?.cover_url?.startsWith('art:') ? from.cover_url.slice(4) : null;
+  const [coverUrl, setCoverUrl] = useState<string | null>(from?.cover_url && !initialArt ? from.cover_url : null);
   const [pick, setPick] = useState<string | null>(initialArt);
   // New treks start as a plain photo poster; an older trek keeps the layout it already had.
-  const [posterStyle, setPosterStyle] = useState<PosterStyle>(() => (initial ? posterStyleOf(initial) : 'photo'));
+  const [posterStyle, setPosterStyle] = useState<PosterStyle>(() => (from ? posterStyleOf(from) : 'photo'));
   // Null: the style's own colour.
-  const [posterColor, setPosterColor] = useState<string | null>(initial?.poster_color ?? null);
-  const [posterTextColor, setPosterTextColor] = useState<string | null>(initial?.poster_text_color ?? null);
+  const [posterColor, setPosterColor] = useState<string | null>(from?.poster_color ?? null);
+  const [posterTextColor, setPosterTextColor] = useState<string | null>(from?.poster_text_color ?? null);
   const [posterOpen, setPosterOpen] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
-  const [routeKey, setRouteKey] = useState<string | null>(initial?.route_key ?? null);
+  const [routeKey, setRouteKey] = useState<string | null>(from?.route_key ?? null);
   // The stops on the altitude chart: the host's own, or the chosen route's usual ones to start from.
-  const [stops, setStops] = useState<StopDraft[]>(() => stopDrafts(initial?.stops ?? ROUTES.find((r) => r.key === initial?.route_key)?.stops ?? []));
+  const [stops, setStops] = useState<StopDraft[]>(() => stopDrafts(from?.stops ?? ROUTES.find((r) => r.key === from?.route_key)?.stops ?? []));
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // A host who is a woman can keep or change women-only; an existing women-only trek keeps showing it.

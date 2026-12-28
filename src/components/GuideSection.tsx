@@ -2,6 +2,7 @@ import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { CompanyName } from '@/components/CompanyName';
 import { BadgeCheck } from '@/components/Icon';
 import { Badge, Button, Card, Chip, ErrorNote, Field, Input, SectionTitle, T } from '@/components/ui';
 import {
@@ -95,6 +96,7 @@ function AssignedGuide({ event }: { event: Event }) {
         <T v="h3">{guide.name}</T>
         <LicenceBadge guide={guide} />
       </View>
+      {event.guide_assignment?.company ? <CompanyName company={event.guide_assignment.company} prefix="With" v="small" /> : null}
       <T v="small" tone="text2">
         {s.guideRate == null
           ? 'Fee not set yet.'
@@ -200,7 +202,7 @@ function HostGuideActions({ event, offers, myGuide }: { event: Event; offers: Gu
     <View style={{ gap: space[5] }}>
       {fromGuides.length > 0 ? (
         <View style={{ gap: space[3] }}>
-          <T v="label">{fromGuides.length === 1 ? 'A guide offered to take this trek' : `${fromGuides.length} guides offered`}</T>
+          <T v="label">{fromGuides.length === 1 ? 'A guide was offered for this trek' : `${fromGuides.length} guides offered`}</T>
           {fromGuides.map((o) => (
             <OfferCard key={o.id} offer={o} eventId={event.id} answer />
           ))}
@@ -457,6 +459,7 @@ export function OfferCard({
           <LicenceBadge guide={offer.guide} />
         </View>
       )}
+      {offer.company ? <CompanyName company={offer.company} prefix="Offered by" v="small" /> : null}
       <T v="small" tone="text2">
         {offer.rate_usd == null ? 'No fee proposed yet.' : `Proposed fee ${dollars(offer.rate_usd)} for the whole trek.`}
       </T>

@@ -2,6 +2,8 @@ User-agent: *
 Allow: /
 Disallow: /staff
 Disallow: /status/
+Disallow: /claim/
+Disallow: /staff-draft
 Disallow: /chat/
 Disallow: /inbox
 Disallow: /notifications

@@ -27,10 +27,12 @@ import type {
   TrekRecord,
   CheckIn,
   MedicalInfo,
+  Company,
+  CompanyRef,
 } from './types';
 
 const EVENT_SELECT =
-  '*, host:profiles!host_id(*), memberships(user_id, agreed_budget_usd, pending_changes, status, created_at, reconfirm, reconfirm_reason, reconfirm_asked_at, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), member_invites(user_id, created_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, pending_changes, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, guide:guides(*))';
+  '*, host:profiles!host_id(*), memberships(user_id, agreed_budget_usd, pending_changes, status, created_at, reconfirm, reconfirm_reason, reconfirm_asked_at, reconfirmed_at, attendance, profile:profiles!user_id(*)), join_requests(id, user_id, status, note, created_at, expires_at, profile:profiles(*)), member_invites(user_id, created_at, profile:profiles(*)), guide_assignment:guide_assignments(event_id, pending_changes, guide_id, rate_usd, attendance, reconfirm, reconfirm_asked_at, reconfirmed_at, host_alerted_at, company_id, company:companies(id, slug, name, verified_at), guide:guides(*)), company:companies(id, slug, name, verified_at)';
 
 /**
  * supabase.channel(name) returns the existing channel when the name is already in use, and adding
@@ -376,7 +378,7 @@ export function useEventLive(id: string) {
 // guides
 // ---------------------------------------------------------------------------
 
-const OFFER_SELECT = '*, guide:guides(*), event:events(id, title, start_date, end_date, host_id, status)';
+const OFFER_SELECT = '*, guide:guides(*), event:events(id, title, start_date, end_date, host_id, status), company:companies(id, slug, name, verified_at)';
 
 /** The guide record linked to the signed-in person's account, if any. */
 export function useMyGuide(userId: string | null) {
@@ -2333,3 +2335,441 @@ export function useSubmitIdCard(userId: string | null) {
     onSuccess: () => qc.invalidateQueries({ queryKey: ['id-review', userId] }),
   });
 }
+
+// ---------------------------------------------------------------------------
+// handover: Staff draft a trek, the organiser claims it with a Claim link
+// ---------------------------------------------------------------------------
+
+export type EventDraft = {
+  id: string;
+  for_whom: string;
+  fields: NewEvent;
+  meeting: MeetingPoint | null;
+  token: string;
+  status: 'waiting' | 'claimed' | 'cancelled';
+  sent_at: string;
+  expires_at: string;
+  created_at: string;
+  claimed_at: string | null;
+  event_id: string | null;
+};
+
+/** Where an organiser opens their trek to claim it. */
+export const claimLink = (token: string, site: string) => `${site}/claim/${token}`;
+
+/** What Staff see a draft as: a cancelled or run-out link is no longer waiting. */
+export function draftState(d: Pick<EventDraft, 'status' | 'expires_at'>): 'waiting' | 'expired' | 'claimed' | 'cancelled' {
+  if (d.status !== 'waiting') return d.status;
+  return new Date(d.expires_at).getTime() <= Date.now() ? 'expired' : 'waiting';
+}
+
+export function useStaffDrafts(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'drafts'],
+    enabled,
+    queryFn: async () =>
+      unwrap<EventDraft[]>(await supabase.from('event_drafts').select('*').order('created_at', { ascending: false })),
+  });
+}
+
+export function useStaffDraft(id: string | null) {
+  return useQuery({
+    queryKey: ['staff', 'draft', id],
+    enabled: !!id,
+    queryFn: async () => unwrap<EventDraft | null>(await supabase.from('event_drafts').select('*').eq('id', id!).maybeSingle()),
+  });
+}
+
+function useStaffDraftAction<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => qc.invalidateQueries({ queryKey: ['staff'] }) });
+}
+
+export const useSaveDraft = () =>
+  useStaffDraftAction(async (v: { id: string | null; forWhom: string; fields: NewEvent; meeting: MeetingPoint | null }) =>
+    unwrap<string>(await supabase.rpc('staff_save_draft', { p_id: v.id, p_for: v.forWhom, p_fields: v.fields, p_meeting: v.meeting })));
+export const useResendDraft = () =>
+  useStaffDraftAction(async (id: string) => unwrap<string>(await supabase.rpc('staff_resend_draft', { p_id: id })));
+export const useCancelDraft = () =>
+  useStaffDraftAction(async (id: string) => unwrap(await supabase.rpc('staff_cancel_draft', { p_id: id })));
+export const useDeleteDraft = () =>
+  useStaffDraftAction(async (id: string) => unwrap(await supabase.rpc('staff_delete_draft', { p_id: id })));
+
+export type DraftForClaim =
+  | { state: 'ready'; fields: NewEvent; meeting: MeetingPoint | null; expires_at: string }
+  | { state: 'claimed' | 'cancelled' | 'expired' | 'missing' };
+
+export function useDraftForClaim(token: string) {
+  return useQuery({
+    queryKey: ['claim', token],
+    queryFn: async () => unwrap<DraftForClaim>(await supabase.rpc('draft_for_claim', { p_token: token })),
+  });
+}
+
+/** Post the claimed trek as the signed-in person, then record the claim. Retries reuse the draft's key. */
+export function useClaimDraft(token: string, draft: CreateDraft) {
+  const create = useCreateEvent(draft);
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: NewEvent & { host_id: string; meeting: MeetingPoint | null }) => {
+      const { id } = await create.mutateAsync(input);
+      unwrap(await supabase.rpc('claim_draft', { p_token: token, p_event: id }));
+      return { id };
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['claim', token] }),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// companies: managers, their Guides, company offers, Porter Requests
+// ---------------------------------------------------------------------------
+
+const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, verified_at, removed_at, created_at';
+
+export type CompanyGuide = { company_id: string; guide_id: string; confirmed_at: string | null; created_at: string; guide: Guide };
+export type CompanyManager = { company_id: string; user_id: string; created_at: string; profile: Profile };
+
+export type PorterRequest = {
+  id: number;
+  event_id: string;
+  porters: number;
+  note: string;
+  status: 'open' | 'filled' | 'cancelled';
+  accepted_offer: number | null;
+  staff_note: string | null;
+  created_at: string;
+  event?: Pick<Event, 'id' | 'title' | 'start_date' | 'end_date' | 'region' | 'start_point' | 'host_id' | 'status'>;
+};
+
+export type PorterOffer = {
+  id: number;
+  request_id: number;
+  company_id: string;
+  porters: number;
+  contact_name: string;
+  contact_phone: string;
+  rate_usd: number | null;
+  note: string;
+  status: 'open' | 'accepted' | 'declined' | 'withdrawn' | 'lapsed';
+  created_at: string;
+  company: CompanyRef;
+};
+
+function useInvalidateCompanies() {
+  const qc = useQueryClient();
+  return () => {
+    qc.invalidateQueries({ queryKey: ['companies'] });
+    qc.invalidateQueries({ queryKey: ['company'] });
+    qc.invalidateQueries({ queryKey: ['porters'] });
+    qc.invalidateQueries({ queryKey: ['guide-offers'] });
+    qc.invalidateQueries({ queryKey: ['event'] });
+    qc.invalidateQueries({ queryKey: ['events'] });
+  };
+}
+
+/** Every company Synoh hasn't removed, checked ones first. */
+export function useCompanies() {
+  return useQuery({
+    queryKey: ['companies', 'all', useViewer()],
+    queryFn: async () =>
+      unwrap<Company[]>(
+        await supabase.from('companies').select(COMPANY_COLUMNS).is('removed_at', null)
+          .order('verified_at', { ascending: false, nullsFirst: false }).order('name'),
+      ),
+  });
+}
+
+export function useCompany(slug: string) {
+  return useQuery({
+    queryKey: ['company', 'slug', slug, useViewer()],
+    queryFn: async () => unwrap<Company | null>(await supabase.from('companies').select(COMPANY_COLUMNS).eq('slug', slug).maybeSingle()),
+  });
+}
+
+export function useCompanyById(id: string | null) {
+  return useQuery({
+    queryKey: ['company', 'id', id, useViewer()],
+    enabled: !!id,
+    queryFn: async () => unwrap<Company | null>(await supabase.from('companies').select(COMPANY_COLUMNS).eq('id', id!).maybeSingle()),
+  });
+}
+
+/** The companies the signed-in person runs. */
+export function useMyCompanies(userId: string | null) {
+  return useQuery({
+    queryKey: ['companies', 'mine', userId],
+    enabled: !!userId,
+    queryFn: async () => {
+      const rows = unwrap<{ company: Company | null }[]>(
+        await supabase.from('company_managers').select(`company:companies(${COMPANY_COLUMNS})`).eq('user_id', userId!),
+      );
+      return rows.map((r) => r.company).filter((c): c is Company => !!c);
+    },
+  });
+}
+
+/** The companies that can post a trek with the signed-in person as Host: ones they run, or confirmed to guide for. */
+export function useCompaniesICanHostFor(userId: string | null, guideId: string | null) {
+  const mine = useMyCompanies(userId);
+  const asGuide = useQuery({
+    queryKey: ['companies', 'as-guide', guideId],
+    enabled: !!guideId,
+    queryFn: async () => {
+      const rows = unwrap<{ company: Company | null }[]>(
+        await supabase.from('company_guides').select(`company:companies(${COMPANY_COLUMNS})`).eq('guide_id', guideId!)
+          .not('confirmed_at', 'is', null),
+      );
+      return rows.map((r) => r.company).filter((c): c is Company => !!c);
+    },
+  });
+  const byId = new Map<string, Company>();
+  for (const c of [...(mine.data ?? []), ...(asGuide.data ?? [])]) if (!c.removed_at) byId.set(c.id, c);
+  return [...byId.values()];
+}
+
+export function useCompanyPrivate(companyId: string | null) {
+  return useQuery({
+    queryKey: ['company', 'private', companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const rows = unwrap<{ registration: string; manager_token: string }[]>(
+        await supabase.rpc('company_private', { p_company: companyId }),
+      );
+      return rows[0] ?? null;
+    },
+  });
+}
+
+export function useCompanyManagers(companyId: string | null) {
+  return useQuery({
+    queryKey: ['company', 'managers', companyId],
+    enabled: !!companyId,
+    queryFn: async () =>
+      unwrap<CompanyManager[]>(
+        await supabase.from('company_managers').select('*, profile:profiles(*)').eq('company_id', companyId!).order('created_at'),
+      ),
+  });
+}
+
+/** A company's Guides. The public sees confirmed ones, and ones without an account to confirm with. */
+export function useCompanyGuides(companyId: string | null) {
+  return useQuery({
+    queryKey: ['company', 'guides', companyId, useViewer()],
+    enabled: !!companyId,
+    queryFn: async () =>
+      unwrap<CompanyGuide[]>(
+        await supabase.from('company_guides').select('*, guide:guides(*)').eq('company_id', companyId!).order('created_at'),
+      ),
+  });
+}
+
+/** Companies that added the signed-in Guide, confirmed or not. */
+export function useMyGuideCompanies(guideId: string | null) {
+  return useQuery({
+    queryKey: ['companies', 'of-guide', guideId],
+    enabled: !!guideId,
+    queryFn: async () =>
+      unwrap<(CompanyGuide & { company: Company | null })[]>(
+        await supabase.from('company_guides').select(`*, guide:guides(*), company:companies(${COMPANY_COLUMNS})`).eq('guide_id', guideId!),
+      ),
+  });
+}
+
+/** Treks a company posted, and treks its Guides are on through the company, that haven't finished. */
+export function useCompanyTreks(companyId: string | null) {
+  return useQuery({
+    queryKey: ['company', 'treks', companyId, useViewer()],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const first = today();
+      const [posted, guided] = await Promise.all([
+        supabase.from('events').select(EVENT_SELECT).eq('company_id', companyId!).gte('end_date', first).order('start_date'),
+        supabase.from('guide_assignments').select(`event:events(${EVENT_SELECT})`).eq('company_id', companyId!),
+      ]);
+      const guidedEvents = unwrap<{ event: Event | null }[]>(guided)
+        .map((r) => r.event)
+        .filter((e): e is Event => !!e && e.end_date >= first)
+        .sort((a, b) => a.start_date.localeCompare(b.start_date));
+      return { posted: unwrap<Event[]>(posted), guided: guidedEvents };
+    },
+  });
+}
+
+/** The company's open offers of its Guides. */
+export function useCompanyGuideOffers(companyId: string | null) {
+  return useQuery({
+    queryKey: ['guide-offers', 'company', companyId],
+    enabled: !!companyId,
+    queryFn: async () => {
+      const rows = unwrap<GuideOffer[]>(
+        await supabase.from('guide_offers').select(OFFER_SELECT).eq('company_id', companyId!).eq('status', 'open').order('created_at'),
+      );
+      return rows.filter((o) => o.event && o.event.status === 'open' && o.event.start_date > today());
+    },
+  });
+}
+
+/** Open treks whose Guide slot is still open: where a company can offer a Guide. */
+export function useTreksNeedingGuides(enabled: boolean) {
+  return useQuery({
+    queryKey: ['events', 'need-guide', useViewer()],
+    enabled,
+    queryFn: async () =>
+      unwrap<Event[]>(
+        await supabase.from('events').select(EVENT_SELECT).eq('status', 'open').eq('guide_slot', 'open')
+          .gt('start_date', today()).order('start_date').limit(100),
+      ),
+  });
+}
+
+/** Open Porter Requests, for company managers. */
+export function useOpenPorterRequests(enabled: boolean) {
+  return useQuery({
+    queryKey: ['porters', 'open', useViewer()],
+    enabled,
+    queryFn: async () => {
+      const rows = unwrap<PorterRequest[]>(
+        await supabase.from('porter_requests')
+          .select('*, event:events(id, title, start_date, end_date, region, start_point, host_id, status)')
+          .eq('status', 'open').order('created_at'),
+      );
+      return rows.filter((r) => r.event && r.event.status === 'open' && r.event.start_date > today());
+    },
+  });
+}
+
+/** A company's Porter Offers. */
+export function useCompanyPorterOffers(companyId: string | null) {
+  return useQuery({
+    queryKey: ['porters', 'company-offers', companyId],
+    enabled: !!companyId,
+    queryFn: async () =>
+      unwrap<PorterOffer[]>(
+        await supabase.from('porter_offers').select('*, company:companies(id, slug, name, verified_at)').eq('company_id', companyId!)
+          .order('created_at', { ascending: false }),
+      ),
+  });
+}
+
+/** The Host's Porter Request on a trek, with its offers. */
+export function useEventPorters(eventId: string, enabled: boolean) {
+  return useQuery({
+    queryKey: ['porters', 'event', eventId, useViewer()],
+    enabled,
+    queryFn: async () => {
+      const requests = unwrap<PorterRequest[]>(
+        await supabase.from('porter_requests').select('*').eq('event_id', eventId).neq('status', 'cancelled')
+          .order('created_at', { ascending: false }).limit(1),
+      );
+      const request = requests[0] ?? null;
+      if (!request) return { request: null, offers: [] as PorterOffer[] };
+      const offers = unwrap<PorterOffer[]>(
+        await supabase.from('porter_offers').select('*, company:companies(id, slug, name, verified_at)').eq('request_id', request.id)
+          .in('status', ['open', 'accepted']).order('created_at'),
+      );
+      return { request, offers };
+    },
+  });
+}
+
+/** Staff: every company, removed ones included. */
+export function useStaffCompanies(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'companies'],
+    enabled,
+    queryFn: async () =>
+      unwrap<Company[]>(await supabase.from('companies').select(COMPANY_COLUMNS).order('created_at', { ascending: false })),
+  });
+}
+
+/** Staff: Porter Requests still open. Those over 48 hours old are Staff's to arrange. */
+export function useStaffPorterRequests(enabled: boolean) {
+  return useQuery({
+    queryKey: ['staff', 'porters'],
+    enabled,
+    queryFn: async () =>
+      unwrap<(PorterRequest & { offers: { count: number }[] })[]>(
+        await supabase.from('porter_requests')
+          .select('*, event:events(id, title, start_date, end_date, region, start_point, host_id, status), offers:porter_offers(count)')
+          .eq('status', 'open').order('created_at'),
+      ),
+  });
+}
+
+function useCompanyAction<V, R>(fn: (v: V) => Promise<R>) {
+  const invalidate = useInvalidateCompanies();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: () => {
+      invalidate();
+      qc.invalidateQueries({ queryKey: ['staff'] });
+      qc.invalidateQueries({ queryKey: ['my-guide'] });
+    },
+  });
+}
+
+export type CompanyDetails = { name: string; about: string; phone: string; website: string; registration: string };
+
+export const useCreateCompany = () =>
+  useCompanyAction(async (v: CompanyDetails) => {
+    const rows = unwrap<{ id: string; slug: string }[]>(
+      await supabase.rpc('create_company', { p_name: v.name, p_about: v.about, p_phone: v.phone, p_website: v.website, p_registration: v.registration }),
+    );
+    return rows[0];
+  });
+export const useUpdateCompany = () =>
+  useCompanyAction(async (v: CompanyDetails & { id: string }) =>
+    unwrap(await supabase.rpc('update_company', {
+      p_company: v.id, p_name: v.name, p_about: v.about, p_phone: v.phone, p_website: v.website, p_registration: v.registration,
+    })));
+export const useResetManagerLink = () =>
+  useCompanyAction(async (companyId: string) => unwrap<string>(await supabase.rpc('reset_manager_link', { p_company: companyId })));
+export const useJoinCompany = () =>
+  useCompanyAction(async (token: string) => unwrap<string>(await supabase.rpc('join_company', { p_token: token })));
+export const useRemoveManager = () =>
+  useCompanyAction(async (v: { companyId: string; userId: string }) =>
+    unwrap(await supabase.rpc('remove_manager', { p_company: v.companyId, p_user: v.userId })));
+export const useCompanyAddGuide = () =>
+  useCompanyAction(async (v: { companyId: string; licence: string; name: string; phone: string; gender: string }) =>
+    unwrap<string>(await supabase.rpc('company_add_guide', {
+      p_company: v.companyId, p_licence: v.licence, p_name: v.name, p_phone: v.phone, p_gender: v.gender,
+    })));
+export const useConfirmCompany = () =>
+  useCompanyAction(async (companyId: string) => unwrap(await supabase.rpc('confirm_company', { p_company: companyId })));
+export const useEndCompanyGuide = () =>
+  useCompanyAction(async (v: { companyId: string; guideId: string }) =>
+    unwrap(await supabase.rpc('end_company_guide', { p_company: v.companyId, p_guide: v.guideId })));
+export const useCompanyOfferGuide = () =>
+  useCompanyAction(async (v: { companyId: string; eventId: string; guideId: string; rate: number | null }) =>
+    unwrap<number>(await supabase.rpc('company_offer_guide', {
+      p_company: v.companyId, p_event: v.eventId, p_guide: v.guideId, p_rate: v.rate,
+    })));
+export const useRequestPorters = () =>
+  useCompanyAction(async (v: { eventId: string; porters: number; note: string }) =>
+    unwrap<number>(await supabase.rpc('request_porters', { p_event: v.eventId, p_porters: v.porters, p_note: v.note })));
+export const useCancelPorterRequest = () =>
+  useCompanyAction(async (id: number) => unwrap(await supabase.rpc('cancel_porter_request', { p_request: id })));
+export const useCompanyOfferPorters = () =>
+  useCompanyAction(async (v: { companyId: string; requestId: number; porters: number; contactName: string; contactPhone: string; rate: number | null; note: string }) =>
+    unwrap<number>(await supabase.rpc('company_offer_porters', {
+      p_company: v.companyId, p_request: v.requestId, p_porters: v.porters, p_contact_name: v.contactName,
+      p_contact_phone: v.contactPhone, p_rate: v.rate, p_note: v.note,
+    })));
+export const useWithdrawPorterOffer = () =>
+  useCompanyAction(async (id: number) => unwrap(await supabase.rpc('withdraw_porter_offer', { p_offer: id })));
+export const useRespondPorterOffer = () =>
+  useCompanyAction(async (v: { id: number; accept: boolean }) =>
+    unwrap(await supabase.rpc('respond_porter_offer', { p_offer: v.id, p_accept: v.accept })));
+export const useStaffFillPorters = () =>
+  useCompanyAction(async (v: { id: number; note: string }) =>
+    unwrap(await supabase.rpc('staff_fill_porter_request', { p_request: v.id, p_note: v.note })));
+export const useStaffVerifyCompany = () =>
+  useCompanyAction(async (v: { id: string; verified: boolean; note: string }) =>
+    unwrap(await supabase.rpc('staff_verify_company', { p_company: v.id, p_verified: v.verified, p_note: v.note })));
+export const useStaffRemoveCompany = () =>
+  useCompanyAction(async (v: { id: string; removed: boolean; note: string }) =>
+    unwrap(await supabase.rpc('staff_remove_company', { p_company: v.id, p_removed: v.removed, p_note: v.note })));
+
+/** Where someone the managers trust opens the link to become a manager too. */
+export const managerLink = (token: string, site: string) => `${site}/company/join/${token}`;
