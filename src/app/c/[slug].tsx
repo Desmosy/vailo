@@ -75,7 +75,7 @@ export default function CompanyPage() {
             {shownGuides.length ? (
               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3] }}>
                 {shownGuides.map((g) => (
-                  <Card key={g.guide_id} style={{ gap: space[2], width: wide ? 250 : '100%' }}>
+                  <Card key={g.guide_id} style={{ padding: space[5], gap: space[2], width: wide ? 250 : '100%' }}>
                     <T v="h3">{g.guide.name}</T>
                     <LicenceBadge guide={g.guide} />
                     {g.guide.profile_id ? (

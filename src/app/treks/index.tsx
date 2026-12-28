@@ -44,7 +44,7 @@ export default function Treks() {
               const n = counts.get(route.key) ?? 0;
               return (
                 <Link key={slug} href={`/treks/${slug}`} asChild>
-                  <Card style={{ gap: space[1], width: wide ? 330 : '100%' }}>
+                  <Card style={{ padding: space[5], gap: space[1], width: wide ? 330 : '100%' }}>
                     <T v="h3">{route.name}</T>
                     <T tone="text2">
                       {regionOf(route.region).name} · {route.days === 1 ? '1 day' : `about ${route.days} days`} · up to{' '}

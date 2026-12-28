@@ -40,10 +40,10 @@ function CompanyRow({ c }: { c: Company }) {
   const remove = useStaffRemoveCompany();
   const [note, setNote] = useState('');
   return (
-    <Card style={{ gap: space[2] }}>
+    <Card style={{ padding: space[5], gap: space[2] }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
         <Link href={`/c/${c.slug}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{c.name}</T></Link>
-        {c.verified_at ? <VerifiedTick what="this company's registration" /> : null}
+        {c.verified_at ? <VerifiedTick what="this company's registration" /> : <Badge label="Registration not checked yet" tone="amber" />}
         {c.removed_at ? <Badge label="Removed" tone="red" /> : null}
       </View>
       <T tone="text2">Registration: {priv.data?.registration || 'none given'} · phone {c.phone || 'none'} · added {timeAgo(c.created_at)}</T>
@@ -91,7 +91,7 @@ function PorterRow({ r }: { r: PorterRequest & { offers: { count: number }[] } }
   const [note, setNote] = useState('');
   const offers = r.offers?.[0]?.count ?? 0;
   return (
-    <Card style={{ gap: space[2] }}>
+    <Card style={{ padding: space[5], gap: space[2] }}>
       {r.event ? <Link href={`/t/${r.event.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{r.event.title}</T></Link> : null}
       <T tone="text2">
         {r.event ? `${rangeLabel(r.event.start_date, r.event.end_date)} · ` : ''}

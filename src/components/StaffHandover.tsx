@@ -65,7 +65,7 @@ function DraftRow({ d }: { d: EventDraft }) {
   }
 
   return (
-    <Card style={{ gap: space[3] }}>
+    <Card style={{ padding: space[5], gap: space[3] }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[3], flexWrap: 'wrap' }}>
         <View style={{ flex: 1, minWidth: 200, gap: space[1] }}>
           <T v="h3">{d.fields.title}</T>

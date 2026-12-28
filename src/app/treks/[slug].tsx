@@ -82,7 +82,7 @@ export default function RoutePage() {
           <View style={{ gap: space[4] }}>
             <SectionTitle sub="Groups with dates set. Ask to join and the host decides.">{`Groups going on ${route.name}`}</SectionTitle>
             {events.isLoading ? <Loading /> : open.length ? <EventGrid events={open} /> : (
-              <Card style={{ gap: space[2] }}>
+              <Card style={{ padding: space[5], gap: space[2] }}>
                 <T v="h3">No open treks yet</T>
                 <T tone="text2">Be the first. Post your dates and people looking for a {route.name} group can ask to join you.</T>
                 <Button label="Host one" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/create')} />

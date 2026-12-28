@@ -35,7 +35,7 @@ export function PorterSection({ event }: { event: Event }) {
           picked ? (
             <OfferCard offer={picked} picked />
           ) : (
-            <Card style={{ gap: space[2] }}>
+            <Card style={{ padding: space[5], gap: space[2] }}>
               <T v="strong">Porters arranged by the Synoh team</T>
               {request.staff_note ? <T tone="text2">{request.staff_note}</T> : null}
             </Card>
@@ -58,7 +58,7 @@ function AskForPorters({ eventId }: { eventId: string }) {
     return <Button label="Ask for porters" variant="secondary" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => setOpen(true)} />;
   }
   return (
-    <Card style={{ gap: space[3] }}>
+    <Card style={{ padding: space[5], gap: space[3] }}>
       <T tone="text2">Trekking companies on Synoh see your request and offer porters. You pick one and pay the porters directly.</T>
       <View style={{ width: 140 }}>
         <Field label="How many porters">

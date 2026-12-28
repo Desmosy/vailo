@@ -19,7 +19,7 @@ export default function JoinCompany() {
     <View style={{ flex: 1 }}>
       <TopBar back title="Manage a company" />
       <Page maxWidth={620}>
-        <Card style={{ gap: space[3] }}>
+        <Card style={{ padding: space[5], gap: space[3] }}>
           <T v="h2">You were asked to help run a company on Synoh</T>
           <T tone="text2">Managers post the company's treks, add its guides, and offer guides and porters to treks.</T>
           {userId ? (

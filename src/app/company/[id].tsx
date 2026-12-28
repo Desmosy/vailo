@@ -71,7 +71,7 @@ export default function CompanyDashboard() {
           <View style={{ gap: space[2] }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
               <T v="h1" accessibilityRole="header">{c.name}</T>
-              {c.verified_at ? <VerifiedTick size={20} what="this company's registration" /> : <Badge label="Registration not checked yet" tone="amber" />}
+              {c.verified_at ? <VerifiedTick size={20} what="this company's registration" /> : null}
             </View>
             {c.removed_at ? <Badge label="Removed by Synoh. Write to us to bring it back." tone="red" /> : null}
             <Link href={`/c/${c.slug}`}><T tone="text2" style={{ textDecorationLine: 'underline' }}>See the public page</T></Link>
@@ -107,7 +107,7 @@ function TrekRow({ e, extra }: { e: Event; extra?: string }) {
   const s = eventState(e, userId);
   return (
     <Link href={`/t/${e.id}`} asChild>
-      <Card style={{ gap: space[1] }}>
+      <Card style={{ padding: space[5], gap: space[1] }}>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[3], flexWrap: 'wrap' }}>
           <T v="h3">{e.title}</T>
           {e.status === 'cancelled' ? <Badge label="Cancelled" tone="red" /> : null}
@@ -177,7 +177,7 @@ function GuidesTab({ company }: { company: Company }) {
         {guides.isLoading ? <Loading /> : (guides.data ?? []).map((g) => {
           const st = guideState(g);
           return (
-            <Card key={g.guide_id} style={{ gap: space[2] }}>
+            <Card key={g.guide_id} style={{ padding: space[5], gap: space[2] }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2], flexWrap: 'wrap' }}>
                 <T v="h3">{g.guide.name}</T>
                 <Badge label={st.label} tone={st.tone} />
@@ -195,7 +195,7 @@ function GuidesTab({ company }: { company: Company }) {
         <ErrorNote message={end.error?.message} />
       </View>
 
-      <Card style={{ gap: space[3] }}>
+      <Card style={{ padding: space[5], gap: space[3] }}>
         <T v="h3">Add a guide</T>
         <T tone="text2">
           Add them by their licence number. If they have a Synoh account, they're asked to confirm. If they don't, you can offer them
@@ -250,7 +250,7 @@ function OfferGuideTab({ company }: { company: Company }) {
       <View style={{ gap: space[3] }}>
         <SectionTitle sub="Waiting for the Host to accept or decline.">Your open offers</SectionTitle>
         {(offers.data ?? []).map((o) => (
-          <Card key={o.id} style={{ gap: space[1] }}>
+          <Card key={o.id} style={{ padding: space[5], gap: space[1] }}>
             <T v="h3">{o.event?.title}</T>
             <T tone="text2">{o.guide.name}{o.rate_usd != null ? ` · $${o.rate_usd} for the trek` : ''} · offered {timeAgo(o.created_at)}</T>
             <Button variant="ghost" size="sm" label="Withdraw" style={{ alignSelf: 'flex-start' }} loading={withdraw.isPending} onPress={() => withdraw.mutate(o.id)} />
@@ -275,7 +275,7 @@ function OfferGuideCard({ e, company, guides }: { e: Event; company: Company; gu
   const [rate, setRate] = useState('');
   const fits = guides.filter((g) => !e.female_guide_only || g.guide.gender === 'woman');
   return (
-    <Card style={{ gap: space[2] }}>
+    <Card style={{ padding: space[5], gap: space[2] }}>
       <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
       <T tone="text2">{rangeLabel(e.start_date, e.end_date)} · {regionOf(e.region).name} · starts at {e.start_point}</T>
       {e.female_guide_only ? <T v="small" tone="text2">This trek asks for a woman guide.</T> : null}
@@ -330,7 +330,7 @@ function PortersTab({ company }: { company: Company }) {
       <View style={{ gap: space[3] }}>
         <SectionTitle>Your porter offers</SectionTitle>
         {(mine.data ?? []).map((o) => (
-          <Card key={o.id} style={{ gap: space[1] }}>
+          <Card key={o.id} style={{ padding: space[5], gap: space[1] }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: space[2], flexWrap: 'wrap' }}>
               <T v="h3">{o.porters} porter{o.porters === 1 ? '' : 's'} · {o.contact_name}</T>
               <Badge label={PORTER_STATUS[o.status]} tone={o.status === 'accepted' ? 'green' : o.status === 'open' ? 'blue' : 'neutral'} />
@@ -357,7 +357,7 @@ function PorterRequestCard({ r, company, offered }: { r: PorterRequest; company:
   const [note, setNote] = useState('');
   const e = r.event!;
   return (
-    <Card style={{ gap: space[2] }}>
+    <Card style={{ padding: space[5], gap: space[2] }}>
       <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
       <T tone="text2">{rangeLabel(e.start_date, e.end_date)} · {regionOf(e.region).name} · starts at {e.start_point}</T>
       <T>Needs {r.porters} porter{r.porters === 1 ? '' : 's'}{r.note ? `: ${r.note}` : ''}</T>

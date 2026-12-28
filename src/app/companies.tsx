@@ -46,7 +46,7 @@ export default function Companies() {
             <View style={{ gap: space[3] }}>
               {(companies.data ?? []).map((c) => (
                 <Pressable key={c.id} accessibilityRole="link" onPress={() => router.push(`/c/${c.slug}`)}>
-                  <Card style={{ gap: space[1] }}>
+                  <Card style={{ padding: space[5], gap: space[1] }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
                       <T v="h3">{c.name}</T>
                       {c.verified_at ? <VerifiedTick what="this company's registration" /> : null}

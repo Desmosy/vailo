@@ -48,7 +48,7 @@ export default function Claim() {
       <TopBar back title="Claim your trek" />
       <Page maxWidth={1120} footer={false}>
         <View style={{ gap: space[5] }}>
-          <Card style={{ gap: space[2] }}>
+          <Card style={{ padding: space[5], gap: space[2] }}>
             <T v="h2">Your trek is ready to post</T>
             <T tone="text2">
               The Synoh team filled this in from what you told us. Check it, change anything you like, and post it. You'll be its
