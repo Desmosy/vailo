@@ -1,7 +1,7 @@
 import { Link, router, useLocalSearchParams } from 'expo-router';
 import { Linking, View } from 'react-native';
 
-import { CompanyGallery, CompanyLogo, CompanyPicture } from '@/components/CompanyMedia';
+import { CompanyLogo, CompanyPicture } from '@/components/CompanyMedia';
 import { CompanyReviewList } from '@/components/CompanyReviewList';
 import { EventGrid } from '@/components/EventGrid';
 import { LicenceBadge } from '@/components/GuideSection';
@@ -95,11 +95,10 @@ export default function CompanyPage() {
                 )}
               </View>
             </View>
-            {/* The side column: profile picture, reviews below it, then the company's photos. */}
+            {/* The side column: profile picture, reviews below it. */}
             <View style={{ width: wide ? 380 : '100%', gap: space[6] }}>
               <CompanyPicture company={c} />
               <CompanyReviewList companyId={c.id} />
-              <CompanyGallery company={c} />
             </View>
           </View>
         </View>
