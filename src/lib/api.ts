@@ -2479,7 +2479,7 @@ export function useClaimDraft(token: string, draft: CreateDraft) {
 // companies: managers, their Guides, company offers, Porter Requests
 // ---------------------------------------------------------------------------
 
-const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, logo_url, gallery, social_url, verified_at, removed_at, created_at';
+const COMPANY_COLUMNS = 'id, slug, name, about, phone, website, logo_url, picture_url, gallery, social_url, verified_at, removed_at, created_at';
 
 export type CompanyGuide = { company_id: string; guide_id: string; confirmed_at: string | null; created_at: string; guide: Guide };
 export type CompanyManager = { company_id: string; user_id: string; created_at: string; profile: Profile };
@@ -2812,6 +2812,9 @@ export const useUpdateCompany = () =>
     unwrap(await supabase.rpc('update_company', {
       p_company: v.id, p_name: v.name, p_about: v.about, p_phone: v.phone, p_website: v.website, p_registration: v.registration,
     })));
+export const useSetCompanyPicture = () =>
+  useCompanyAction(async (v: { id: string; url: string | null }) =>
+    unwrap(await supabase.rpc('set_company_picture', { p_company: v.id, p_url: v.url })));
 export const useSetCompanyMedia = () =>
   useCompanyAction(async (v: { id: string; logo: string | null; gallery: GalleryPhoto[]; social: string }) =>
     unwrap(await supabase.rpc('set_company_media', { p_company: v.id, p_logo: v.logo, p_gallery: v.gallery, p_social: v.social })));

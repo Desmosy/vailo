@@ -117,6 +117,8 @@ export type Company = CompanyRef & {
   website: string | null;
   /** Uploaded to Synoh. */
   logo_url: string | null;
+  /** A big photo at the top of the company page's side column. Uploaded to Synoh. */
+  picture_url: string | null;
   /** Up to 8 photos uploaded to Synoh: office, team, treks, reviews. */
   gallery: GalleryPhoto[];
   social_url: string | null;

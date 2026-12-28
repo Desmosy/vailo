@@ -5,7 +5,7 @@ import { View } from 'react-native';
 import { X } from '@/components/Icon';
 import { Tap } from '@/components/Motion';
 import { Button, ErrorNote, Field, Input, SectionTitle, T } from '@/components/ui';
-import { uploadImage, useSetCompanyMedia } from '@/lib/api';
+import { uploadImage, useSetCompanyMedia, useSetCompanyPicture } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { pickSquareImage } from '@/lib/pick';
 import type { Company, GalleryPhoto } from '@/lib/types';
@@ -24,6 +24,19 @@ export function CompanyLogo({ company, size = 56 }: { company: Pick<Company, 'na
     <View style={[box, { backgroundColor: t.pill, alignItems: 'center', justifyContent: 'center' }]}>
       <T v="h2" style={{ fontSize: size * 0.42, lineHeight: size * 0.5 }}>{company.name.trim().charAt(0).toUpperCase()}</T>
     </View>
+  );
+}
+
+/** The company's profile picture, big, at the top of its page's side column. */
+export function CompanyPicture({ company }: { company: Pick<Company, 'name' | 'picture_url'> }) {
+  if (!company.picture_url) return null;
+  return (
+    <Image
+      source={{ uri: company.picture_url }}
+      style={{ width: '100%', aspectRatio: 1, borderRadius: radius.lg }}
+      contentFit="cover"
+      accessibilityLabel={`${company.name}`}
+    />
   );
 }
 
@@ -58,7 +71,8 @@ export function CompanyMediaEditor({ company }: { company: Company }) {
   const t = useTheme();
   const { userId } = useAuth();
   const save = useSetCompanyMedia();
-  const [uploading, setUploading] = useState<'logo' | 'photo' | null>(null);
+  const setPicture = useSetCompanyPicture();
+  const [uploading, setUploading] = useState<'logo' | 'picture' | 'photo' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gallery, setGallery] = useState<GalleryPhoto[]>(company.gallery);
   const [social, setSocial] = useState(company.social_url ?? '');
@@ -75,7 +89,7 @@ export function CompanyMediaEditor({ company }: { company: Company }) {
     );
   }
 
-  async function upload(kind: 'logo' | 'photo') {
+  async function upload(kind: 'logo' | 'picture' | 'photo') {
     if (!userId) return;
     setError(null);
     try {
@@ -84,6 +98,7 @@ export function CompanyMediaEditor({ company }: { company: Company }) {
       setUploading(kind);
       const url = await uploadImage('covers', userId, img.uri, img.mime);
       if (kind === 'logo') store({ logo: url });
+      else if (kind === 'picture') setPicture.mutate({ id: company.id, url });
       else {
         const next = [...gallery, { url, caption: '' }];
         setGallery(next);
@@ -112,6 +127,24 @@ export function CompanyMediaEditor({ company }: { company: Company }) {
           onPress={() => upload('logo')}
         />
         {company.logo_url ? <Button variant="ghost" size="sm" label="Remove" onPress={() => store({ logo: null })} /> : null}
+      </View>
+
+      <View style={{ gap: space[3] }}>
+        <T v="label">Profile picture</T>
+        <T v="small" tone="text2">The big photo at the top of your page, above your reviews. Your office, your team or a trek.</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[4], flexWrap: 'wrap' }}>
+          {company.picture_url ? (
+            <Image source={{ uri: company.picture_url }} style={{ width: 120, height: 120, borderRadius: radius.md }} contentFit="cover" accessibilityLabel="Profile picture" />
+          ) : null}
+          <Button
+            variant="secondary"
+            size="sm"
+            label={company.picture_url ? 'Change picture' : 'Add a profile picture'}
+            loading={uploading === 'picture' || setPicture.isPending}
+            onPress={() => upload('picture')}
+          />
+          {company.picture_url ? <Button variant="ghost" size="sm" label="Remove" onPress={() => setPicture.mutate({ id: company.id, url: null })} /> : null}
+        </View>
       </View>
 
       <View style={{ gap: space[3] }}>
@@ -149,7 +182,7 @@ export function CompanyMediaEditor({ company }: { company: Company }) {
       <Field label="Facebook or Instagram page" hint="Optional. Where people can see more of your work.">
         <Input accessibilityLabel="Social page" value={social} onChangeText={setSocial} maxLength={200} autoCapitalize="none" placeholder="https://" />
       </Field>
-      <ErrorNote message={error ?? save.error?.message} />
+      <ErrorNote message={error ?? save.error?.message ?? setPicture.error?.message} />
       <Button
         label={saved ? 'Saved' : 'Save photos and link'}
         style={{ alignSelf: 'flex-start' }}
