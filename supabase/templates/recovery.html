@@ -1,5 +1,101 @@
-<div style="font-family: -apple-system, system-ui, sans-serif; max-width: 420px; margin: 0 auto; padding: 32px 24px; color: #131517;">
-  <p style="font-size: 15px; margin: 0 0 16px;">Set a new Synoh password</p>
-  <p style="margin: 0 0 20px;"><a href="{{ .ConfirmationURL }}" style="display: inline-block; background: #131517; color: #ffffff; text-decoration: none; font-weight: 600; padding: 12px 20px; border-radius: 999px;">Choose a new password</a></p>
-  <p style="font-size: 14px; color: #6b6f76; margin: 0;">Open the link on the same phone or computer where you asked for it. It expires in one hour. If you did not ask to reset your password, you can ignore this email: your password stays the same.</p>
-</div>
+<!DOCTYPE html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="supported-color-schemes" content="light dark">
+<title>Set a new Synoh password</title>
+<!-- Same faces as synoh.app. Apple Mail and iOS load them; Gmail and Outlook use the fallbacks. -->
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Instrument+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; padding: 0; background: #F7F4EF; }
+  a { color: #D9481F; }
+  .btn:hover { background: #D9481F !important; border-color: #D9481F !important; }
+  .link:hover { color: #191613 !important; }
+  .code { -webkit-user-select: all; user-select: all; }
+  @media (max-width: 520px) {
+    .card { padding: 28px 20px !important; }
+    .code { font-size: 34px !important; letter-spacing: 8px !important; }
+    .h1 { font-size: 26px !important; line-height: 30px !important; }
+  }
+  @media (prefers-color-scheme: dark) {
+    body, .page { background: #191613 !important; }
+    .card { background: #24201C !important; border-color: #3A342D !important; }
+    .ink { color: #F7F4EF !important; }
+    .muted { color: #A39B90 !important; }
+    .codebox { background: #191613 !important; border-color: #3A342D !important; }
+    .code { color: #FFFFFF !important; }
+    .btn { background: #D9481F !important; border-color: #D9481F !important; }
+    .btn:hover { background: #F7F4EF !important; border-color: #F7F4EF !important; color: #191613 !important; }
+    .rule { border-color: #3A342D !important; }
+  }
+</style>
+</head>
+<body style="margin:0; padding:0; background:#F7F4EF;">
+  <!-- Inbox preview line: the code shows in the notification, so most people never need to open the email. -->
+  <div style="display:none; max-height:0; overflow:hidden; mso-hide:all;">Tap the button to choose a new password. The link works for one hour.&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+
+  <table role="presentation" class="page" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F7F4EF;">
+    <tr>
+      <td align="center" style="padding:32px 12px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;">
+
+          <!-- Logo -->
+          <tr>
+            <td style="border-radius:16px 16px 0 0; overflow:hidden; background:#C04F2A;">
+              <a href="https://synoh.app" style="display:block;">
+                <img src="https://synoh.app/og.jpg" width="480" alt="Synoh" style="display:block; width:100%; max-width:480px; height:auto; border:0; border-radius:16px 16px 0 0;">
+              </a>
+            </td>
+          </tr>
+
+          <!-- Card -->
+          <tr>
+            <td class="card" style="background:#FFFFFF; border:1px solid #ECE7DF; border-top:0; border-radius:0 0 16px 16px; padding:36px 32px; font-family:'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;">
+
+              <!-- Highlighter-yellow label, like the torn labels on the site -->
+              <span style="display:inline-block; background:#FFD84D; color:#191613; font-size:11px; line-height:14px; font-weight:700; letter-spacing:0.8px; text-transform:uppercase; padding:5px 10px; border-radius:4px; transform:rotate(-2deg);">Password reset</span>
+
+              <h1 class="h1 ink" style="margin:16px 0 8px; font-family:'Dela Gothic One', 'Arial Black', Impact, sans-serif; font-weight:400; font-size:30px; line-height:36px; letter-spacing:-0.6px; color:#191613; text-transform:lowercase;">pick a new password</h1>
+              <p class="muted" style="margin:0 0 28px; font-size:15px; line-height:22px; color:#6B635A;">Tap the button to choose a new password. Open it on the same phone or computer where you asked for the reset.</p>
+
+              <!-- Button -->
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center">
+                <tr>
+                  <td align="center" style="border-radius:999px;">
+                    <a class="btn" href="{{ .ConfirmationURL }}" style="display:inline-block; background:#191613; border:2px solid #191613; color:#FFFFFF; font-size:16px; line-height:20px; font-weight:600; text-decoration:none; padding:14px 30px; border-radius:999px;">Choose a new password &rarr;</a>
+                  </td>
+                </tr>
+              </table>
+
+              <p class="muted" style="margin:16px 0 0; font-size:13px; line-height:18px; color:#A39B90; text-align:center;">Works for one hour, and only once.</p>
+
+              <!-- Divider -->
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:32px;">
+                <tr><td class="rule" style="border-top:1px solid #ECE7DF; font-size:0; line-height:0;">&nbsp;</td></tr>
+              </table>
+
+              <p class="muted" style="margin:20px 0 0; font-size:13px; line-height:19px; color:#6B635A;">Didn&rsquo;t ask for this? You can ignore this email. Your password stays the same.</p>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:24px 12px 0; font-family:'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; font-size:12px; line-height:18px; color:#A39B90;">
+              <a class="link" href="https://synoh.app" style="color:#6B635A; text-decoration:none; font-weight:600;">Find a trek</a>
+              &nbsp;&middot;&nbsp;
+              <a class="link" href="https://synoh.app/create" style="color:#6B635A; text-decoration:none; font-weight:600;">Host a trek</a>
+              &nbsp;&middot;&nbsp;
+              <a class="link" href="mailto:support@synoh.app" style="color:#6B635A; text-decoration:none; font-weight:600;">Help</a>
+              <br><br>
+              Synoh &middot; synoh.app
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
