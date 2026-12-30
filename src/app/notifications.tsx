@@ -55,6 +55,11 @@ const FILTERS: { id: Group | 'all'; label: string }[] = [
   { id: 'account', label: 'Account' },
 ];
 
+/** A company added this person as a guide: they confirm on their guide page. */
+function guideNote(note: Notification) {
+  return note.kind === 'company' && note.title.includes('as one of their guides');
+}
+
 function Row({ note }: { note: Notification }) {
   const t = useTheme();
   const k = kindOf(note);
@@ -64,7 +69,7 @@ function Row({ note }: { note: Notification }) {
       accessibilityRole="link"
       onPress={() =>
         // A Join Request opens a chat with the person who asked, where the Host can answer.
-        router.push(note.kind === 'request_new' && note.actor_id ? `/chat/dm/${note.actor_id}` : note.event_id ? `/t/${note.event_id}` : '/profile')
+        router.push(note.kind === 'request_new' && note.actor_id ? `/chat/dm/${note.actor_id}` : note.event_id ? `/t/${note.event_id}` : guideNote(note) ? '/guide' : '/profile')
       }
       style={pstyle(({ hovered }) => [styles.row, { backgroundColor: hovered ? t.soft : 'transparent' }])}>
       <View style={{ width: 10, paddingTop: 7 }}>

@@ -43,6 +43,13 @@ export default function Guides() {
               and read their reviews before you trek together.
             </T>
           </View>
+          <Card style={{ padding: space[5], gap: space[2], flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'flex-start', justifyContent: 'space-between' }}>
+            <View style={{ gap: 2, flexShrink: 1 }}>
+              <T v="strong">Are you a licensed guide?</T>
+              <T v="small" tone="text2">Add your licence. Then you can offer to guide treks, and Hosts can invite you.</T>
+            </View>
+            <Button label="Join as a guide" size="sm" variant="secondary" onPress={() => router.push('/guide')} />
+          </Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
             <Chip label="All regions" selected={region === 'all'} onPress={() => setRegion('all')} />
             {REGIONS.map((r) => (
@@ -56,7 +63,7 @@ export default function Guides() {
           ) : shown.length === 0 ? (
             <Empty
               title={all.length ? 'No guides listed here yet' : 'No guides listed yet'}
-              body="Are you a licensed guide? Add your licence from your profile, and once it is checked you can list yourself here."
+              body="Once a guide's licence is checked, they can list themselves here."
             />
           ) : (
             <View style={{ gap: space[4] }}>

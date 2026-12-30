@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { EventGrid } from '@/components/EventGrid';
 import { LicenceBadge, OfferCard } from '@/components/GuideSection';
+import { PhoneField, phoneOk } from '@/components/PhoneField';
 import { Button, Card, Chip, ErrorNote, Field, Input, SectionTitle, Segmented, T } from '@/components/ui';
 import { useGuideAssignments, useMyGuide, useMyGuideOffers, useRegisterGuide, useSetGuideListing } from '@/lib/api';
 import { REGIONS } from '@/lib/catalog';
@@ -21,15 +22,15 @@ const GENDERS: { value: Gender; label: string }[] = [
 ];
 
 /** "I'm a guide" on your own profile: add a licence, then see invites, offers and treks you guide. */
-export function MyGuideCard({ profile }: { profile: Profile }) {
+export function MyGuideCard({ profile, startOpen = false }: { profile: Profile; startOpen?: boolean }) {
   const guide = useMyGuide(profile.id);
   if (guide.isLoading) return null;
-  return guide.data ? <GuideHome guide={guide.data} /> : <RegisterGuide profile={profile} />;
+  return guide.data ? <GuideHome guide={guide.data} /> : <RegisterGuide profile={profile} startOpen={startOpen} />;
 }
 
-function RegisterGuide({ profile }: { profile: Profile }) {
+function RegisterGuide({ profile, startOpen }: { profile: Profile; startOpen: boolean }) {
   const register = useRegisterGuide();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [licence, setLicence] = useState('');
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState('');
@@ -51,7 +52,7 @@ function RegisterGuide({ profile }: { profile: Profile }) {
     <Card style={{ padding: space[5], gap: space[4] }}>
       <T v="h3">Your guide licence</T>
       <T v="small" tone="text2">
-        If a host already added you by your licence number, this links that record to your account.
+        Add your licence and we will check it. Then you can offer to guide treks, and Hosts can invite you.
       </T>
       <Field label="Licence number">
         <Input accessibilityLabel="Licence number" value={licence} onChangeText={setLicence} autoCapitalize="characters" maxLength={40} />
@@ -59,9 +60,12 @@ function RegisterGuide({ profile }: { profile: Profile }) {
       <Field label="Name on the licence">
         <Input accessibilityLabel="Name on the licence" value={name} onChangeText={setName} maxLength={80} />
       </Field>
-      <Field label="Phone" hint="Only our team and hosts of treks you guide see it">
-        <Input accessibilityLabel="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
+      <Field label="Phone" hint="Needed. Only our team, your companies and Hosts of treks you guide see it.">
+        <PhoneField accessibilityLabel="Phone" value={phone} onChange={setPhone} defaultCountry={profile.country ?? 'NP'} />
       </Field>
+      {phone.trim() && !phoneOk(phone) ? (
+        <T v="small" tone="red">That phone number does not look right. Check the country code and the number.</T>
+      ) : null}
       <Field label="Gender" hint="Shown on treks you guide. Some groups ask for a female guide.">
         <Segmented value={gender} onChange={setGender} options={GENDERS} />
       </Field>
@@ -70,13 +74,13 @@ function RegisterGuide({ profile }: { profile: Profile }) {
         <Button
           label="Send for checking"
           size="sm"
-          disabled={licence.trim().length < 3 || name.trim().length < 2}
+          disabled={licence.trim().length < 3 || name.trim().length < 2 || !phoneOk(phone)}
           loading={register.isPending}
           onPress={() =>
             register.mutate({ licence, name: name.trim(), phone: phone.trim(), gender: gender === 'unsaid' ? null : gender })
           }
         />
-        <Button label="Cancel" size="sm" variant="ghost" onPress={() => setOpen(false)} />
+        {startOpen ? null : <Button label="Cancel" size="sm" variant="ghost" onPress={() => setOpen(false)} />}
       </View>
     </Card>
   );

@@ -7,19 +7,18 @@ import { useConfirmCompany, useEndCompanyGuide, useMyCompanies, useMyGuide, useM
 import { space } from '@/theme';
 
 /**
- * On the person's own profile: companies they run, and for a Guide, the companies
- * that added them, to confirm or say no to.
+ * On a Guide's page: the companies that added them, to confirm or say no to,
+ * and the ones they guide with. Nothing when no company has added them.
  */
-export function MyCompaniesCard({ userId }: { userId: string }) {
-  const mine = useMyCompanies(userId);
+export function GuideCompanies({ userId }: { userId: string }) {
   const guide = useMyGuide(userId);
   const ofGuide = useMyGuideCompanies(guide.data?.id ?? null);
   const confirm = useConfirmCompany();
   const end = useEndCompanyGuide();
-  const companies = mine.data ?? [];
   const links = (ofGuide.data ?? []).filter((l) => l.company && !l.company.removed_at);
   const waiting = links.filter((l) => !l.confirmed_at);
   const confirmed = links.filter((l) => l.confirmed_at);
+  if (!links.length) return null;
 
   return (
     <Card style={{ padding: space[5], gap: space[3] }}>
@@ -42,19 +41,34 @@ export function MyCompaniesCard({ userId }: { userId: string }) {
             onPress={() => end.mutate({ companyId: l.company_id, guideId: l.guide_id })} />
         </View>
       ))}
-      {companies.map((c) => (
-        <View key={c.id} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
-          <CompanyName company={c} prefix="You manage" />
-          <Button size="sm" variant="secondary" label="Open dashboard" onPress={() => router.push(`/company/${c.id}`)} />
-        </View>
-      ))}
-      {!companies.length && !links.length ? (
-        <T v="small" tone="text2">Run a trekking company? Post your treks and offer your guides and porters to treks on Synoh.</T>
-      ) : null}
-      {!companies.length ? (
-        <Button size="sm" variant="secondary" label="Add your company" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/company/new')} />
-      ) : null}
       <ErrorNote message={confirm.error?.message ?? end.error?.message} />
     </Card>
+  );
+}
+
+/**
+ * Where a Guide or a company manager gets back to their page: "Guide dashboard"
+ * and one entry per company they manage. Empty for everyone else.
+ */
+export function useWorkLinks(userId: string | null): { label: string; path: string }[] {
+  const guide = useMyGuide(userId);
+  const companies = useMyCompanies(userId);
+  const list = companies.data ?? [];
+  return [
+    ...(guide.data ? [{ label: 'Guide dashboard', path: '/guide' }] : []),
+    ...list.map((c) => ({ label: list.length === 1 ? 'My company' : c.name, path: `/company/${c.id}` })),
+  ];
+}
+
+/** The same links as buttons, for the profile on a phone, where there is no account menu. */
+export function WorkLinks({ userId }: { userId: string }) {
+  const links = useWorkLinks(userId);
+  if (!links.length) return null;
+  return (
+    <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
+      {links.map((l) => (
+        <Button key={l.path} size="sm" variant="secondary" label={l.label} onPress={() => router.push(l.path as never)} />
+      ))}
+    </View>
   );
 }

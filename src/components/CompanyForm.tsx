@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ErrorNote, Field, Input } from '@/components/ui';
+import { PhoneField, phoneProblem } from '@/components/PhoneField';
+import { Button, ErrorNote, Field, Input, T } from '@/components/ui';
 import type { CompanyDetails } from '@/lib/api';
 import { space } from '@/theme';
 
@@ -22,6 +23,9 @@ export function CompanyForm({ initial, submitLabel, pending, serverError, onSubm
 
   function submit() {
     if (name.trim().length < 2) return setError('Add the company name.');
+    const phoneIssue = phoneProblem(phone);
+    if (phoneIssue) return setError(phoneIssue === 'Add a phone number.' ? 'Add a phone number Hosts can call.' : phoneIssue);
+    if (registration.trim().length < 2) return setError('Add your registration number.');
     const site = website.trim();
     if (site && !/^https?:\/\//.test(site)) return setError('Start the website with https://');
     setError(null);
@@ -30,20 +34,21 @@ export function CompanyForm({ initial, submitLabel, pending, serverError, onSubm
 
   return (
     <View style={{ gap: space[4] }}>
-      <Field label="Company name">
+      <T v="small" tone="text2">Fields marked * are needed.</T>
+      <Field label="Company name *">
         <Input accessibilityLabel="Company name" value={name} onChangeText={setName} maxLength={80} placeholder="Himalayan Footsteps Treks" />
       </Field>
       <Field label="About the company" hint="Shown on your company page. Where you trek, how long you've been running, languages your guides speak.">
         <Input accessibilityLabel="About the company" value={about} onChangeText={setAbout} maxLength={2000} multiline style={{ minHeight: 110 }} />
       </Field>
-      <Field label="Phone" hint="Shown on your company page.">
-        <Input accessibilityLabel="Phone" value={phone} onChangeText={setPhone} maxLength={30} keyboardType="phone-pad" placeholder="+977 98..." />
+      <Field label="Phone *" hint="Shown on your company page, so Hosts can call you.">
+        <PhoneField accessibilityLabel="Phone" value={phone} onChange={setPhone} defaultCountry="NP" />
       </Field>
       <Field label="Website">
         <Input accessibilityLabel="Website" value={website} onChangeText={setWebsite} maxLength={200} autoCapitalize="none" placeholder="https://" />
       </Field>
       <Field
-        label="Registration"
+        label="Registration *"
         hint="Your Nepal Tourism Board licence or TAAN membership number. Only your managers and the Synoh team see it. We check it and add a tick to your name.">
         <Input accessibilityLabel="Registration" value={registration} onChangeText={setRegistration} maxLength={100} placeholder="NTB 1234/075" />
       </Field>

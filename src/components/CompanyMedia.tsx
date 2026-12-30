@@ -2,7 +2,8 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, ErrorNote, Field, Input, SectionTitle, T } from '@/components/ui';
+import { FieldWithButton } from '@/components/FieldWithButton';
+import { Button, ErrorNote, Input, SectionTitle, T } from '@/components/ui';
 import { uploadImage, useSetCompanyMedia, useSetCompanyPicture } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { pickSquareImage } from '@/lib/pick';
@@ -23,13 +24,13 @@ export function CompanyLogo({ company, size = 56 }: { company: Pick<Company, 'na
   );
 }
 
-/** The company's profile picture, big, at the top of its page's side column. */
-export function CompanyPicture({ company }: { company: Pick<Company, 'name' | 'picture_url'> }) {
+/** The company's profile picture: square, or as a wide banner (the middle of the photo) on a phone. */
+export function CompanyPicture({ company, banner = false }: { company: Pick<Company, 'name' | 'picture_url'>; banner?: boolean }) {
   if (!company.picture_url) return null;
   return (
     <Image
       source={{ uri: company.picture_url }}
-      style={{ width: '100%', aspectRatio: 1, borderRadius: radius.lg }}
+      style={{ width: '100%', aspectRatio: banner ? 16 / 9 : 1, borderRadius: radius.lg }}
       contentFit="cover"
       accessibilityLabel={`${company.name}`}
     />
@@ -106,20 +107,20 @@ export function CompanyMediaEditor({ company }: { company: Company }) {
         </View>
       </View>
 
-      <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end', flexWrap: 'wrap' }}>
-        <View style={{ flex: 1, minWidth: 240 }}>
-          <Field label="Facebook or Instagram page" hint="Optional. Where people can see more of your work.">
-            <Input accessibilityLabel="Social page" value={social} onChangeText={setSocial} maxLength={200} autoCapitalize="none" placeholder="https://" />
-          </Field>
-        </View>
-        <Button
-          variant="secondary"
-          label={saved ? 'Saved' : 'Save link'}
-          disabled={social.trim() === (company.social_url ?? '')}
-          loading={save.isPending && !uploading}
-          onPress={() => store(company.logo_url, () => { setSaved(true); setTimeout(() => setSaved(false), 2000); })}
-        />
-      </View>
+      <FieldWithButton
+        label="Facebook or Instagram page"
+        hint="Optional. Where people can see more of your work."
+        input={<Input accessibilityLabel="Social page" value={social} onChangeText={setSocial} maxLength={200} autoCapitalize="none" placeholder="https://" />}
+        button={
+          <Button
+            variant="secondary"
+            label={saved ? 'Saved' : 'Save link'}
+            disabled={social.trim() === (company.social_url ?? '')}
+            loading={save.isPending && !uploading}
+            onPress={() => store(company.logo_url, () => { setSaved(true); setTimeout(() => setSaved(false), 2000); })}
+          />
+        }
+      />
       <ErrorNote message={error ?? save.error?.message ?? setPicture.error?.message} />
     </View>
   );

@@ -5,6 +5,8 @@ import { View } from 'react-native';
 import { CompanyForm } from '@/components/CompanyForm';
 import { CompanyLogo, CompanyMediaEditor } from '@/components/CompanyMedia';
 import { CountPicker } from '@/components/CountPicker';
+import { FieldWithButton } from '@/components/FieldWithButton';
+import { PhoneField, phoneOk } from '@/components/PhoneField';
 import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { Tabs } from '@/components/StaffQueues';
@@ -216,7 +218,7 @@ function GuidesTab({ company }: { company: Company }) {
             <Field label="Name on the licence" hint="Only needed if they're new to Synoh."><Input accessibilityLabel="Name on the licence" value={name} onChangeText={setName} maxLength={80} /></Field>
           </View>
           <View style={{ flex: 1 }}>
-            <Field label="Phone"><Input accessibilityLabel="Guide phone" value={phone} onChangeText={setPhone} maxLength={30} keyboardType="phone-pad" /></Field>
+            <Field label="Their phone" hint="Only needed if they're new to Synoh. Otherwise we use their own."><PhoneField accessibilityLabel="Guide phone" value={phone} onChange={setPhone} defaultCountry="NP" /></Field>
           </View>
         </View>
         <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
@@ -294,19 +296,18 @@ function OfferGuideCard({ e, company, guides }: { e: Event; company: Company; gu
           <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
             {fits.map((g) => <Chip key={g.guide_id} label={g.guide.name} selected={guideId === g.guide_id} onPress={() => setGuideId(g.guide_id)} />)}
           </View>
-          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end', flexWrap: 'wrap' }}>
-            <View style={{ width: 200 }}>
-              <Field label="Fee for the whole trek, US$" hint="Optional. The group pays the guide directly.">
-                <Input accessibilityLabel="Guide fee" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={5} />
-              </Field>
-            </View>
-            <Button
-              label={chosen ? `Offer ${chosen.guide.name}` : 'Pick a guide'}
-              disabled={!guideId}
-              loading={offer.isPending}
-              onPress={() => guideId && offer.mutate({ companyId: company.id, eventId: e.id, guideId, rate: rate ? parseInt(rate, 10) : null })}
-            />
+          <View style={{ maxWidth: 260 }}>
+            <Field label="Fee for the whole trek, US$" hint="Optional. The group pays the guide directly.">
+              <Input accessibilityLabel="Guide fee" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={5} />
+            </Field>
           </View>
+          <Button
+            label={chosen ? `Offer ${chosen.guide.name}` : 'Pick a guide'}
+            style={{ alignSelf: 'flex-start' }}
+            disabled={!guideId}
+            loading={offer.isPending}
+            onPress={() => guideId && offer.mutate({ companyId: company.id, eventId: e.id, guideId, rate: rate ? parseInt(rate, 10) : null })}
+          />
         </>
       ) : null}
       <ErrorNote message={offer.error?.message} />
@@ -377,12 +378,12 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
   const [open, setOpen] = useState(false);
   const [porters, setPorters] = useState(r.porters);
   const [rate, setRate] = useState('');
-  const [editContact, setEditContact] = useState(!contact.name);
+  const [editContact, setEditContact] = useState(!contact.name || !phoneOk(contact.phone));
   const [contactName, setContactName] = useState(contact.name);
   const [contactPhone, setContactPhone] = useState(contact.phone);
   const [note, setNote] = useState('');
   const e = r.event!;
-  const contactOk = contactName.trim().length >= 2 && contactPhone.trim().length >= 5;
+  const contactOk = contactName.trim().length >= 2 && phoneOk(contactPhone);
   return (
     <Card style={{ padding: space[5], gap: space[3] }}>
       <View style={{ gap: space[1] }}>
@@ -410,10 +411,14 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
                 <Field label="Who the Host calls"><Input accessibilityLabel="Contact name" value={contactName} onChangeText={setContactName} maxLength={80} /></Field>
               </View>
               <View style={{ flex: 1, minWidth: 180 }}>
-                <Field label="Their phone"><Input accessibilityLabel="Contact phone" value={contactPhone} onChangeText={setContactPhone} maxLength={30} keyboardType="phone-pad" /></Field>
+                <Field label="Their phone"><PhoneField accessibilityLabel="Contact phone" value={contactPhone} onChange={setContactPhone} defaultCountry="NP" /></Field>
               </View>
             </View>
-          ) : (
+          ) : null}
+          {editContact && contactPhone.trim() && !phoneOk(contactPhone) ? (
+            <T v="small" tone="red">That phone number does not look right. Check the country code and the number.</T>
+          ) : null}
+          {editContact ? null : (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], flexWrap: 'wrap' }}>
               <T tone="text2">The Host calls {contactName} on {contactPhone}</T>
               <Button variant="ghost" size="sm" label="Change" onPress={() => setEditContact(true)} />
@@ -497,27 +502,29 @@ function SettingsTab({ company }: { company: Company }) {
             <Button variant="ghost" size="sm" label="Cancel" loading={cancel.isPending} onPress={() => cancel.mutate(i.id)} />
           </View>
         ))}
-        <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <View style={{ flex: 1, minWidth: 240 }}>
-            <Field label="Invite a manager" hint="We email them a link. It works once, for 7 days.">
-              <Input
-                accessibilityLabel="Email of the new manager"
-                value={email}
-                onChangeText={(v) => { setEmail(v); setSentTo(null); }}
-                autoCapitalize="none"
-                keyboardType="email-address"
-                maxLength={254}
-                placeholder="name@example.com"
-              />
-            </Field>
-          </View>
-          <Button
-            label="Send invite"
-            disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())}
-            loading={invite.isPending}
-            onPress={() => invite.mutate({ companyId: company.id, email: email.trim() }, { onSuccess: () => { setSentTo(email.trim()); setEmail(''); } })}
-          />
-        </View>
+        <FieldWithButton
+          label="Invite a manager"
+          hint="We email them a link. It works once, for 7 days."
+          input={
+            <Input
+              accessibilityLabel="Email of the new manager"
+              value={email}
+              onChangeText={(v) => { setEmail(v); setSentTo(null); }}
+              autoCapitalize="none"
+              keyboardType="email-address"
+              maxLength={254}
+              placeholder="name@example.com"
+            />
+          }
+          button={
+            <Button
+              label="Send invite"
+              disabled={!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email.trim())}
+              loading={invite.isPending}
+              onPress={() => invite.mutate({ companyId: company.id, email: email.trim() }, { onSuccess: () => { setSentTo(email.trim()); setEmail(''); } })}
+            />
+          }
+        />
         {sentTo ? <T v="small" tone="green">Invite sent to {sentTo}.</T> : null}
         <ErrorNote message={remove.error?.message ?? invite.error?.message ?? cancel.error?.message} />
       </View>
