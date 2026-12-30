@@ -13,6 +13,7 @@ import type {
   InboxRow,
   Message,
   DirectoryGuide,
+  GuideFreeDates,
   InviteWithEvent,
   MeetingPoint,
   RequestWithEvent,
@@ -446,10 +447,101 @@ export function useGuideAssignments(guideId: string | null) {
 }
 
 /** The public Guide directory: opted in, with an account and a checked licence. */
-export function useGuideDirectory() {
+export function useGuideDirectory(dates?: { start: string; end: string } | null) {
   return useQuery({
-    queryKey: ['guides', 'directory'],
-    queryFn: async () => unwrap<DirectoryGuide[]>(await supabase.rpc('guide_directory')),
+    queryKey: ['guides', 'directory', dates?.start ?? null, dates?.end ?? null],
+    queryFn: async () =>
+      unwrap<DirectoryGuide[]>(
+        await supabase.rpc('guide_directory', dates ? { p_start: dates.start, p_end: dates.end } : {}),
+      ),
+  });
+}
+
+/** A Guide's portfolio: routes, highest altitude, years, certificates, usual daily fee. */
+export function useSetGuidePortfolio() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: Pick<Guide, 'routes' | 'max_altitude_m' | 'years_guiding' | 'certificates' | 'day_rate_usd'>) =>
+      unwrap(
+        await supabase.rpc('set_guide_portfolio', {
+          p_routes: v.routes,
+          p_max_altitude: v.max_altitude_m,
+          p_years: v.years_guiding,
+          p_certificates: v.certificates,
+          p_day_rate: v.day_rate_usd,
+        }),
+      ),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['my-guide'] });
+      qc.invalidateQueries({ queryKey: ['guides', 'directory'] });
+      qc.invalidateQueries({ queryKey: ['guide-matches'] });
+    },
+  });
+}
+
+/** The date ranges a Guide said they are free, from today on. Only the Guide sees them. */
+export function useGuideFreeDates(guideId: string | null) {
+  return useQuery({
+    queryKey: ['guide-free-dates', guideId],
+    enabled: !!guideId,
+    queryFn: async () =>
+      unwrap<GuideFreeDates[]>(
+        await supabase.from('guide_free_dates').select('id, guide_id, start_date, end_date').eq('guide_id', guideId!).gte('end_date', today()).order('start_date'),
+      ),
+  });
+}
+
+export function useAddGuideFreeDates() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { start: string; end: string }) =>
+      unwrap(await supabase.rpc('add_guide_free_dates', { p_start: v.start, p_end: v.end })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['guide-free-dates'] });
+      qc.invalidateQueries({ queryKey: ['guide-matches'] });
+    },
+  });
+}
+
+export function useRemoveGuideFreeDates() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (id: number) => unwrap(await supabase.rpc('remove_guide_free_dates', { p_id: id })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['guide-free-dates'] });
+      qc.invalidateQueries({ queryKey: ['guide-matches'] });
+    },
+  });
+}
+
+/** Open treks asking for a guide that fit the signed-in Guide, routes they know first. */
+export function useGuideMatches(guideId: string | null) {
+  return useQuery({
+    queryKey: ['guide-matches', guideId],
+    enabled: !!guideId,
+    queryFn: async () => {
+      const rows = unwrap<{ event_id: string; known_route: boolean }[]>(await supabase.rpc('guide_matches'));
+      if (!rows.length) return [];
+      const events = unwrap<Event[]>(await supabase.from('events').select(EVENT_SELECT).in('id', rows.map((r) => r.event_id)));
+      const byId = new Map(events.map((e) => [e.id, e]));
+      return rows.flatMap((r) => {
+        const event = byId.get(r.event_id);
+        return event ? [{ event, knownRoute: r.known_route }] : [];
+      });
+    },
+  });
+}
+
+/** A Guide offers to guide a trek from their dashboard. */
+export function useOfferFromDashboard() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { eventId: string; rate: number | null }) =>
+      unwrap(await supabase.rpc('offer_to_guide', { p_event: v.eventId, p_rate: v.rate })),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['guide-offers'] });
+      qc.invalidateQueries({ queryKey: ['guide-matches'] });
+    },
   });
 }
 

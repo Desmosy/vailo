@@ -72,10 +72,25 @@ export type Guide = {
   languages: string[];
   /** A few lines for the directory. */
   about: string;
+  /** Portfolio. Route keys from ROUTES they know well. */
+  routes: string[];
+  /** Highest altitude they have guided, in metres. */
+  max_altitude_m: number | null;
+  years_guiding: number | null;
+  /** Self-declared: Staff check only the licence. */
+  certificates: string[];
+  /** Usual fee per day in US dollars, as guidance. An offer is one fee for the whole trek. */
+  day_rate_usd: number | null;
 };
 
+/** A date range a Guide is free. Only the Guide sees it. */
+export type GuideFreeDates = { id: number; guide_id: string; start_date: string; end_date: string };
+
 /** One entry in the public Guide directory. */
-export type DirectoryGuide = Pick<Guide, 'id' | 'name' | 'licence_number' | 'gender' | 'regions' | 'languages' | 'about'> & {
+export type DirectoryGuide = Pick<
+  Guide,
+  'id' | 'name' | 'licence_number' | 'gender' | 'regions' | 'languages' | 'about' | 'routes' | 'max_altitude_m' | 'years_guiding' | 'certificates' | 'day_rate_usd'
+> & {
   profile_id: string;
   avatar_url: string | null;
   /** Events marked completed with this Guide. */
@@ -316,7 +331,8 @@ export type NotificationKind =
   | 'id_reviewed'
   | 'invited'
   | 'followed_hosts'
-  | 'company';
+  | 'company'
+  | 'guide_matches';
 
 /** An in-app notification. Push, email and SMS come later. */
 export type Notification = {

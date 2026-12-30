@@ -23,6 +23,7 @@ const KINDS: Record<string, { label: string; group: Group; tone: Tone; todo?: st
   followed_hosts: { label: 'Someone you follow', group: 'place', tone: 'blue', todo: 'Open the trek to ask to join' },
   invited: { label: 'Invite', group: 'place', tone: 'blue', todo: 'Open the trek to join' },
   company: { label: 'Guides and porters', group: 'changes', tone: 'blue' },
+  guide_matches: { label: 'Treks for you', group: 'place', tone: 'blue', todo: 'Open your Guide dashboard to offer' },
   reconfirm: { label: 'Reconfirm', group: 'place', tone: 'amber', todo: 'Open the trek to answer' },
   request_approved: { label: 'You are in', group: 'place', tone: 'green' },
   request_declined: { label: 'Not this time', group: 'place', tone: 'neutral' },
@@ -55,9 +56,9 @@ const FILTERS: { id: Group | 'all'; label: string }[] = [
   { id: 'account', label: 'Account' },
 ];
 
-/** A company added this person as a guide: they confirm on their guide page. */
+/** Treks that fit a Guide, or a company that added them: both open the guide page. */
 function guideNote(note: Notification) {
-  return note.kind === 'company' && note.title.includes('as one of their guides');
+  return note.kind === 'guide_matches' || (note.kind === 'company' && note.title.includes('as one of their guides'));
 }
 
 function Row({ note }: { note: Notification }) {
@@ -88,7 +89,7 @@ function Row({ note }: { note: Notification }) {
             {note.body}
           </T>
         ) : null}
-        {k.todo && note.event_id ? (
+        {k.todo && (note.event_id || note.kind === 'guide_matches') ? (
           <T v="label" style={{ textDecorationLine: 'underline' }}>
             {k.todo}
           </T>
