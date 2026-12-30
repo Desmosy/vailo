@@ -56,9 +56,13 @@ export function TreksForMe({ guide }: { guide: Guide }) {
 function MatchCard({ event: e, knownRoute, guide, offered }: { event: Event; knownRoute: boolean; guide: Guide; offered: boolean }) {
   const offer = useOfferFromDashboard();
   const days = tripDays(e.start_date, e.end_date);
-  // A suggestion from the usual daily fee; the guide can change it.
-  const [rate, setRate] = useState(guide.day_rate_usd ? String(guide.day_rate_usd * days) : '');
+  const [rate, setRate] = useState('');
   const [open, setOpen] = useState(false);
+  // A suggestion from the usual daily fee, filled in when the form opens; the guide can change it.
+  const start = () => {
+    setRate(guide.day_rate_usd ? String(guide.day_rate_usd * days) : '');
+    setOpen(true);
+  };
 
   return (
     <Card style={{ padding: space[5], gap: space[2] }}>
@@ -76,7 +80,7 @@ function MatchCard({ event: e, knownRoute, guide, offered }: { event: Event; kno
       {offered ? (
         <T v="small" tone="green">You offered to guide this trek. The Host decides.</T>
       ) : !open ? (
-        <Button label="Offer to guide" size="sm" style={{ alignSelf: 'flex-start' }} onPress={() => setOpen(true)} />
+        <Button label="Offer to guide" size="sm" style={{ alignSelf: 'flex-start' }} onPress={start} />
       ) : (
         <View style={{ gap: space[3] }}>
           <View style={{ maxWidth: 260 }}>
