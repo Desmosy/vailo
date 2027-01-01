@@ -520,7 +520,7 @@ export function EventForm({
               placeholder="4130"
               keyboardType="number-pad"
               value={altitude}
-              onChangeText={setAltitude}
+              onChangeText={(v) => setAltitude(v.replace(/\D/g, ''))}
               maxLength={4}
             />
           </View>

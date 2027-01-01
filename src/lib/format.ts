@@ -108,3 +108,12 @@ export function siteUrl() {
   const origin = typeof window !== 'undefined' && window.location?.origin;
   return (process.env.EXPO_PUBLIC_SITE_URL || (origin && /^https?:/.test(origin) ? origin : 'https://synoh.app')).replace(/\/$/, '');
 }
+
+/** The most the database takes, in US$: a guide for a whole trek, a guide for a day, a porter for a day. */
+export const MAX_TREK_FEE = 20000;
+export const MAX_DAY_FEE = 1000;
+
+/** What to tell someone whose fee is over the limit, or null when it is fine or empty. */
+export function feeProblem(fee: string, max: number): string | null {
+  return Number(fee) > max ? `The fee can be up to $${max.toLocaleString('en-US')}.` : null;
+}

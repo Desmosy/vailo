@@ -11,7 +11,7 @@ import { LicenceBadge } from '@/components/GuideSection';
 import { Page } from '@/components/Page';
 import { Tabs } from '@/components/StaffQueues';
 import { TopBar } from '@/components/TopBar';
-import { Avatar, Badge, Button, Card, Chip, Empty, ErrorNote, Field, Input, Loading, SectionTitle, T, VerifiedTick } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Chip, Empty, ErrorNote, Field, Input, Loading, NumberInput, SectionTitle, T, VerifiedTick } from '@/components/ui';
 import {
   useCompanyAddGuide,
   useCompanyById,
@@ -39,7 +39,7 @@ import {
 import { useAuth } from '@/lib/auth';
 import { region as regionOf } from '@/lib/catalog';
 import { eventState } from '@/lib/event';
-import { rangeLabel, timeAgo } from '@/lib/format';
+import { MAX_DAY_FEE, MAX_TREK_FEE, feeProblem, rangeLabel, timeAgo } from '@/lib/format';
 import type { Company, Event } from '@/lib/types';
 import { space, useWide } from '@/theme';
 
@@ -65,7 +65,7 @@ export default function CompanyDashboard() {
       <View style={{ flex: 1 }}>
         <TopBar back title="Company" />
         <Page>
-          <Empty title="Only the company's managers can see this" body="Ask a manager to send you the company's manager link." />
+          <Empty title="Only the company's managers can see this" body="Ask one of them to invite you by email." />
         </Page>
       </View>
     );
@@ -169,6 +169,9 @@ function guideState(g: CompanyGuide): { label: string; tone: 'green' | 'amber' |
   return { label: 'No Synoh account yet', tone: 'neutral' };
 }
 
+const tidyName = (v: string) => v.trim().replace(/\s+/g, ' ');
+const sameName = (a: string, b: string) => tidyName(a).toLowerCase() === tidyName(b).toLowerCase();
+
 function GuidesTab({ company }: { company: Company }) {
   const guides = useCompanyGuides(company.id);
   const add = useCompanyAddGuide();
@@ -178,6 +181,10 @@ function GuidesTab({ company }: { company: Company }) {
   const [phone, setPhone] = useState('');
   const [gender, setGender] = useState<'woman' | 'man' | 'other' | ''>('');
   const wide = useWide();
+  const lic = licence.trim().toUpperCase();
+  const already = (guides.data ?? []).find((g) => g.guide.licence_number === lic);
+  // Two guides can share a name, but it is more often one person with a mistyped licence, so ask first.
+  const twin = already ? undefined : (guides.data ?? []).find((g) => sameName(g.guide.name, name));
 
   return (
     <View style={{ gap: space[6] }}>
@@ -226,13 +233,19 @@ function GuidesTab({ company }: { company: Company }) {
             <Chip key={g} label={g === 'other' ? 'Another gender' : g === 'woman' ? 'Woman' : 'Man'} selected={gender === g} onPress={() => setGender(gender === g ? '' : g)} />
           ))}
         </View>
-        <ErrorNote message={add.error?.message} />
+        {twin ? (
+          <T v="small" tone="red">
+            You already have a guide called {twin.guide.name}, licence {twin.guide.licence_number}. If this is the same person, don't add them
+            again. If it's someone else with the same name, check the licence number and go ahead.
+          </T>
+        ) : null}
+        <ErrorNote message={already ? `${already.guide.name} is already one of your guides.` : add.error?.message} />
         <Button
-          label="Add guide"
+          label={twin ? 'Add a different guide with this name' : 'Add guide'}
           style={{ alignSelf: 'flex-start' }}
           loading={add.isPending}
-          disabled={licence.trim().length < 3}
-          onPress={() => add.mutate({ companyId: company.id, licence, name, phone, gender }, {
+          disabled={lic.length < 3 || guides.isLoading || !!already}
+          onPress={() => add.mutate({ companyId: company.id, licence, name: tidyName(name), phone, gender }, {
             onSuccess: () => { setLicence(''); setName(''); setPhone(''); setGender(''); },
           })}
         />
@@ -285,6 +298,10 @@ function OfferGuideCard({ e, company, guides }: { e: Event; company: Company; gu
   const guideId = picked ?? (fits.length === 1 ? fits[0].guide_id : null);
   const chosen = fits.find((g) => g.guide_id === guideId);
   const [rate, setRate] = useState('');
+  const rateIssue = feeProblem(rate, MAX_TREK_FEE);
+  // Guides who share a name are told apart by their licence.
+  const chipLabel = (g: CompanyGuide) =>
+    fits.some((o) => o.guide_id !== g.guide_id && sameName(o.guide.name, g.guide.name)) ? `${g.guide.name} (${g.guide.licence_number})` : g.guide.name;
   return (
     <Card style={{ padding: space[5], gap: space[2] }}>
       <Link href={`/t/${e.id}`}><T v="h3" style={{ textDecorationLine: 'underline' }}>{e.title}</T></Link>
@@ -294,17 +311,18 @@ function OfferGuideCard({ e, company, guides }: { e: Event; company: Company; gu
       {fits.length ? (
         <>
           <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
-            {fits.map((g) => <Chip key={g.guide_id} label={g.guide.name} selected={guideId === g.guide_id} onPress={() => setGuideId(g.guide_id)} />)}
+            {fits.map((g) => <Chip key={g.guide_id} label={chipLabel(g)} selected={guideId === g.guide_id} onPress={() => setGuideId(g.guide_id)} />)}
           </View>
           <View style={{ maxWidth: 260 }}>
             <Field label="Fee for the whole trek, US$" hint="Optional. The group pays the guide directly.">
-              <Input accessibilityLabel="Guide fee" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={5} />
+              <NumberInput accessibilityLabel="Guide fee" value={rate} onChangeText={setRate} maxLength={5} />
             </Field>
           </View>
+          <ErrorNote message={rateIssue} />
           <Button
-            label={chosen ? `Offer ${chosen.guide.name}` : 'Pick a guide'}
+            label={chosen ? `Offer ${chipLabel(chosen)}` : 'Pick a guide'}
             style={{ alignSelf: 'flex-start' }}
-            disabled={!guideId}
+            disabled={!guideId || !!rateIssue}
             loading={offer.isPending}
             onPress={() => guideId && offer.mutate({ companyId: company.id, eventId: e.id, guideId, rate: rate ? parseInt(rate, 10) : null })}
           />
@@ -383,6 +401,7 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
   const [contactPhone, setContactPhone] = useState(contact.phone);
   const [note, setNote] = useState('');
   const e = r.event!;
+  const rateIssue = feeProblem(rate, MAX_DAY_FEE);
   const contactOk = contactName.trim().length >= 2 && phoneOk(contactPhone);
   return (
     <Card style={{ padding: space[5], gap: space[3] }}>
@@ -401,7 +420,7 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
             </Field>
             <View style={{ width: 180 }}>
               <Field label="US$ a porter a day" hint="Optional">
-                <Input accessibilityLabel="Rate per porter per day" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={4} />
+                <NumberInput accessibilityLabel="Rate per porter per day" value={rate} onChangeText={setRate} maxLength={4} />
               </Field>
             </View>
           </View>
@@ -432,7 +451,7 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
               label={`Offer ${porters} porter${porters === 1 ? '' : 's'}`}
               size="sm"
               loading={offer.isPending}
-              disabled={!contactOk}
+              disabled={!contactOk || !!rateIssue}
               onPress={() => offer.mutate({
                 companyId: company.id, requestId: r.id, porters, contactName, contactPhone,
                 rate: rate ? parseInt(rate, 10) : null, note,
@@ -442,13 +461,13 @@ function PorterRequestCard({ r, company, contact }: { r: PorterRequest; company:
           </View>
         </View>
       )}
-      <ErrorNote message={offer.error?.message} />
+      <ErrorNote message={rateIssue ?? offer.error?.message} />
     </Card>
   );
 }
 
 // ---------------------------------------------------------------------------
-// details, managers and the manager link
+// details, managers and their invites
 // ---------------------------------------------------------------------------
 
 function SettingsTab({ company }: { company: Company }) {

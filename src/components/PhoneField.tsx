@@ -27,7 +27,7 @@ export function splitPhone(value: string, fallback: string): { country: string; 
 }
 
 export function joinPhone(country: string, number: string) {
-  const value = number.trim().replace(/[(). -]/g, '');
+  const value = number.replace(/[^\d+]/g, '');
   if (!value) return '';
   if (!value.startsWith('+')) return `+${DIAL[country]} ${value}`;
   const parsed = splitPhone(value, country);

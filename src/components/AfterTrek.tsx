@@ -4,8 +4,10 @@ import { View } from 'react-native';
 import { Avatar, Badge, Button, Card, Chip, ErrorNote, Input, SectionTitle, T } from '@/components/ui';
 import {
   useAttendanceMarker,
+  useCompaniesICanHostFor,
   useEventCompanies,
   useMarkAttendance,
+  useMyGuide,
   useMyCompanyReviews,
   useMyReviews,
   useWriteCompanyReview,
@@ -247,8 +249,12 @@ function CompanyReviews({ event }: { event: Event }) {
   const open = iWent && today() <= closes;
   const companies = useEventCompanies(event.id, open);
   const mine = useMyCompanyReviews(event.id, userId);
+  // The database refuses a review of a company you run or guide for, so don't offer one.
+  const myGuide = useMyGuide(userId);
+  const own = new Set(useCompaniesICanHostFor(userId, myGuide.data?.id ?? null).map((c) => c.id));
+  const reviewable = (companies.data ?? []).filter((c) => !own.has(c.company_id));
   const [writing, setWriting] = useState<string | null>(null);
-  if (!open || !companies.data?.length) return null;
+  if (!open || !reviewable.length) return null;
 
   return (
     <View>
@@ -256,7 +262,7 @@ function CompanyReviews({ event }: { event: Event }) {
         Review the company
       </SectionTitle>
       <View style={{ gap: space[3] }}>
-        {companies.data.map((c) => {
+        {reviewable.map((c) => {
           const done = (mine.data ?? []).find((r) => r.company_id === c.company_id);
           return (
             <Card key={c.company_id} style={{ padding: space[4], gap: space[3] }}>

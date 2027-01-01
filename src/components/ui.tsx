@@ -281,6 +281,11 @@ export function Input({ style, ...props }: TextInputProps & { ref?: Ref<Componen
   );
 }
 
+/** Whole numbers only: letters and signs are dropped as they're typed, and a pasted "12.50" keeps the 12. */
+export function NumberInput({ onChangeText, ...props }: Omit<TextInputProps, 'keyboardType' | 'onChangeText'> & { onChangeText: (v: string) => void }) {
+  return <Input {...props} keyboardType="number-pad" onChangeText={(v) => onChangeText(v.replace(/\..*$/, '').replace(/\D/g, ''))} />;
+}
+
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
     <View style={{ gap: 6 }}>

@@ -47,12 +47,13 @@ function CompanyRow({ c }: { c: Company }) {
         {c.removed_at ? <Badge label="Removed" tone="red" /> : null}
       </View>
       <T tone="text2">Registration: {priv.data?.registration || 'none given'} · phone {c.phone || 'none'} · added {timeAgo(c.created_at)}</T>
-      <Input accessibilityLabel="Note for the log" placeholder="Note for the log" value={note} onChangeText={setNote} maxLength={1000} />
+      <Input accessibilityLabel="Note for the log" placeholder="Note for the log. Needed to remove a company." value={note} onChangeText={setNote} maxLength={1000} />
       <View style={{ flexDirection: 'row', gap: space[2], flexWrap: 'wrap' }}>
         <Button size="sm" variant={c.verified_at ? 'secondary' : 'primary'} label={c.verified_at ? 'Take the tick away' : 'Registration checked: give a tick'}
           loading={verify.isPending} onPress={() => verify.mutate({ id: c.id, verified: !c.verified_at, note })} />
         <Button size="sm" variant="danger" label={c.removed_at ? 'Bring back' : 'Remove company'}
-          loading={remove.isPending} onPress={() => remove.mutate({ id: c.id, removed: !c.removed_at, note })} />
+          disabled={!c.removed_at && note.trim().length < 3}
+          loading={remove.isPending} onPress={() => remove.mutate({ id: c.id, removed: !c.removed_at, note }, { onSuccess: () => setNote('') })} />
       </View>
       <ErrorNote message={verify.error?.message ?? remove.error?.message} />
     </Card>

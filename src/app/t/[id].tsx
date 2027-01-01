@@ -1089,7 +1089,8 @@ function EventActions({ event, isHost }: { event: Event; isHost: boolean }) {
   const [inGrace] = useState(() => Date.now() - new Date(event.created_at).getTime() < 24 * 60 * 60 * 1000);
 
   if (isHost) {
-    if (event.status === 'cancelled') return null;
+    // A cancelled or finished trek can't be cancelled.
+    if (event.status === 'cancelled' || event.end_date < today()) return null;
     const others = event.memberships.filter((m) => m.status === 'going' && m.user_id !== event.host_id).length;
     return (
       <>

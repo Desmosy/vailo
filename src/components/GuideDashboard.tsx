@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { Calendar } from '@/components/Calendar';
-import { Badge, Button, Card, Chip, ErrorNote, Field, Input, Loading, SectionTitle, T } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorNote, Field, Input, Loading, NumberInput, SectionTitle, T } from '@/components/ui';
 import {
   useAddGuideFreeDates,
   useGuideDirectory,
@@ -16,7 +16,7 @@ import {
   useSetGuidePortfolio,
 } from '@/lib/api';
 import { REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
-import { rangeLabel, tripDays } from '@/lib/format';
+import { MAX_DAY_FEE, MAX_TREK_FEE, feeProblem, rangeLabel, tripDays } from '@/lib/format';
 import type { Event, Guide, Region } from '@/lib/types';
 import { space } from '@/theme';
 
@@ -58,6 +58,7 @@ function MatchCard({ event: e, knownRoute, guide, offered }: { event: Event; kno
   const days = tripDays(e.start_date, e.end_date);
   const [rate, setRate] = useState('');
   const [open, setOpen] = useState(false);
+  const rateIssue = open ? feeProblem(rate, MAX_TREK_FEE) : null;
   // A suggestion from the usual daily fee, filled in when the form opens; the guide can change it.
   const start = () => {
     setRate(guide.day_rate_usd ? String(guide.day_rate_usd * days) : '');
@@ -87,7 +88,7 @@ function MatchCard({ event: e, knownRoute, guide, offered }: { event: Event; kno
             <Field
               label="Your fee for the whole trek, US$"
               hint={guide.day_rate_usd ? `Your usual $${guide.day_rate_usd} a day × ${days} days. Change it if you like.` : 'Optional. The group pays you directly.'}>
-              <Input accessibilityLabel="Fee for the whole trek" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={5} />
+              <NumberInput accessibilityLabel="Fee for the whole trek" value={rate} onChangeText={setRate} maxLength={5} />
             </Field>
           </View>
           <View style={{ flexDirection: 'row', gap: space[2] }}>
@@ -95,13 +96,14 @@ function MatchCard({ event: e, knownRoute, guide, offered }: { event: Event; kno
               label="Send offer"
               size="sm"
               loading={offer.isPending}
+              disabled={!!rateIssue}
               onPress={() => offer.mutate({ eventId: e.id, rate: rate ? parseInt(rate, 10) : null })}
             />
             <Button label="Not now" size="sm" variant="ghost" onPress={() => setOpen(false)} />
           </View>
         </View>
       )}
-      <ErrorNote message={offer.error?.message} />
+      <ErrorNote message={rateIssue ?? offer.error?.message} />
     </Card>
   );
 }
@@ -156,6 +158,7 @@ export function Portfolio({ guide }: { guide: Guide }) {
   const savePortfolio = useSetGuidePortfolio();
   const saveListing = useSetGuideListing();
   const [editing, setEditing] = useState(false);
+  const [issue, setIssue] = useState<string | null>(null);
   const [regions, setRegions] = useState<Region[]>(guide.regions);
   const [routes, setRoutes] = useState<string[]>(guide.routes);
   const [languages, setLanguages] = useState(guide.languages.join(', '));
@@ -168,7 +171,21 @@ export function Portfolio({ guide }: { guide: Guide }) {
   const pending = savePortfolio.isPending || saveListing.isPending;
   const num = (v: string) => (v.trim() ? parseInt(v, 10) : null);
 
+  /** The listing and the portfolio save one after the other, so check the numbers first: otherwise only half is saved. */
+  function numbersProblem(): string | null {
+    const m = num(altitude);
+    const y = num(years);
+    const fee = num(rate);
+    if (m != null && (m < 1000 || m > 8849)) return 'Give your highest altitude in metres, between 1000 and 8849.';
+    if (y != null && y > 60) return 'Years guiding should be between 0 and 60.';
+    if (fee === 0) return 'Give your daily fee in US dollars, or leave it empty.';
+    return feeProblem(rate, MAX_DAY_FEE);
+  }
+
   async function save(listed: boolean) {
+    const problem = numbersProblem();
+    setIssue(problem);
+    if (problem) return;
     await saveListing.mutateAsync({
       listed,
       regions,
@@ -246,17 +263,17 @@ export function Portfolio({ guide }: { guide: Guide }) {
       <View style={{ flexDirection: 'row', gap: space[3], flexWrap: 'wrap' }}>
         <View style={{ width: 200 }}>
           <Field label="Highest altitude guided, m" hint="Treks higher than this don't show.">
-            <Input accessibilityLabel="Highest altitude guided in metres" value={altitude} onChangeText={setAltitude} keyboardType="number-pad" maxLength={4} placeholder="5364" />
+            <NumberInput accessibilityLabel="Highest altitude guided in metres" value={altitude} onChangeText={setAltitude} maxLength={4} placeholder="5364" />
           </Field>
         </View>
         <View style={{ width: 140 }}>
           <Field label="Years guiding">
-            <Input accessibilityLabel="Years guiding" value={years} onChangeText={setYears} keyboardType="number-pad" maxLength={2} />
+            <NumberInput accessibilityLabel="Years guiding" value={years} onChangeText={setYears} maxLength={2} />
           </Field>
         </View>
         <View style={{ width: 180 }}>
           <Field label="Usual fee, US$ a day" hint="Optional. Shown to Hosts.">
-            <Input accessibilityLabel="Usual fee per day" value={rate} onChangeText={setRate} keyboardType="number-pad" maxLength={4} />
+            <NumberInput accessibilityLabel="Usual fee per day" value={rate} onChangeText={setRate} maxLength={4} />
           </Field>
         </View>
       </View>
@@ -278,7 +295,7 @@ export function Portfolio({ guide }: { guide: Guide }) {
           style={{ minHeight: 100 }}
         />
       </Field>
-      <ErrorNote message={saveListing.error?.message ?? savePortfolio.error?.message} />
+      <ErrorNote message={issue ?? saveListing.error?.message ?? savePortfolio.error?.message} />
       <View style={{ flexDirection: 'row', gap: space[2] }}>
         <Button label="Save" loading={pending} onPress={() => save(guide.listed).catch(() => {})} />
         <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
