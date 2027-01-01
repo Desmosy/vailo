@@ -72,10 +72,25 @@ export type Guide = {
   languages: string[];
   /** A few lines for the directory. */
   about: string;
+  /** Portfolio. Route keys from ROUTES they know well. */
+  routes: string[];
+  /** Highest altitude they have guided, in metres. */
+  max_altitude_m: number | null;
+  years_guiding: number | null;
+  /** Self-declared: Staff check only the licence. */
+  certificates: string[];
+  /** Usual fee per day in US dollars, as guidance. An offer is one fee for the whole trek. */
+  day_rate_usd: number | null;
 };
 
+/** A date range a Guide is free. Only the Guide sees it. */
+export type GuideFreeDates = { id: number; guide_id: string; start_date: string; end_date: string };
+
 /** One entry in the public Guide directory. */
-export type DirectoryGuide = Pick<Guide, 'id' | 'name' | 'licence_number' | 'gender' | 'regions' | 'languages' | 'about'> & {
+export type DirectoryGuide = Pick<
+  Guide,
+  'id' | 'name' | 'licence_number' | 'gender' | 'regions' | 'languages' | 'about' | 'routes' | 'max_altitude_m' | 'years_guiding' | 'certificates' | 'day_rate_usd'
+> & {
   profile_id: string;
   avatar_url: string | null;
   /** Events marked completed with this Guide. */
@@ -100,6 +115,30 @@ export type GuideAssignment = {
   /** When the host was told the guide hadn't answered in 24 hours. */
   host_alerted_at: string | null;
   guide: Guide;
+  /** The company whose offer brought this Guide, if it was a company's offer. */
+  company_id?: string | null;
+  company?: CompanyRef | null;
+};
+
+/** A trekking company, as it shows on treks and offers. */
+export type CompanyRef = { id: string; slug: string; name: string; verified_at: string | null };
+
+/** A trekking company's public page. */
+export type GalleryPhoto = { url: string; caption: string };
+
+export type Company = CompanyRef & {
+  about: string;
+  phone: string;
+  website: string | null;
+  /** Uploaded to Synoh. */
+  logo_url: string | null;
+  /** A big photo at the top of the company page's side column. Uploaded to Synoh. */
+  picture_url: string | null;
+  /** Up to 8 photos uploaded to Synoh: office, team, treks, reviews. */
+  gallery: GalleryPhoto[];
+  social_url: string | null;
+  removed_at: string | null;
+  created_at: string;
 };
 
 /** A proposal to fill an event's guide slot. 'invite' comes from the host, 'offer' from the guide. */
@@ -113,6 +152,9 @@ export type GuideOffer = {
   created_at: string;
   guide: Guide;
   event?: { id: string; title: string; start_date: string; end_date: string; host_id: string; status: 'open' | 'cancelled' };
+  /** Set when a company, not the Guide, made the offer. */
+  company_id?: string | null;
+  company?: CompanyRef | null;
 };
 
 /** A place in the group. Created only when the host approves a Join Request. */
@@ -194,6 +236,9 @@ export type Event = {
   /** People the host invited who have not joined yet. Only the host and the invited person see these. */
   member_invites?: { user_id: string; created_at: string; profile: Profile }[];
   guide_assignment: GuideAssignment | null;
+  /** A trek a company posted. Its Host is still one named person. */
+  company_id?: string | null;
+  company?: CompanyRef | null;
 };
 
 /** Where and when an Event's group first gathers. Only the group can read it. */
@@ -230,7 +275,7 @@ export type NewEvent = Pick<
   | 'poster_text_color'
   | 'route_key'
   | 'stops'
->;
+> & { company_id?: string | null };
 
 export type Message = {
   id: number;
@@ -285,7 +330,9 @@ export type NotificationKind =
   | 'medical_released'
   | 'id_reviewed'
   | 'invited'
-  | 'followed_hosts';
+  | 'followed_hosts'
+  | 'company'
+  | 'guide_matches';
 
 /** An in-app notification. Push, email and SMS come later. */
 export type Notification = {

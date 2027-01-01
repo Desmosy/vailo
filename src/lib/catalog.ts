@@ -171,3 +171,9 @@ export const REVIEW_TAGS = {
   good: ['Reliable', 'Good company', 'Good pace', 'Well prepared', 'Helpful', 'Calm when it got hard', 'Knows the route'],
   bad: ['Often late', 'Unprepared', 'Hard to reach', 'Did not pull their weight'],
 } as const;
+
+/** Tags for a Company Review. Same list as company_review_tags() in the database. */
+export const COMPANY_REVIEW_TAGS = {
+  good: ['Well organised', 'Fair price', 'Clear about costs', 'Good porters', 'Good guide', 'Looked after us', 'Easy to reach'],
+  bad: ['Disorganised', 'Hidden costs', 'Hard to reach', 'Porters overloaded', 'Late or no-show'],
+} as const;

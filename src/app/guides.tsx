@@ -8,7 +8,7 @@ import { TopBar } from '@/components/TopBar';
 import { Avatar, Badge, Button, Card, Chip, Empty, ErrorNote, Loading, T } from '@/components/ui';
 import { useGuideDirectory, useHostedEvents, useInviteGuide } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
-import { REGIONS, region as regionOf } from '@/lib/catalog';
+import { REGIONS, ROUTES, region as regionOf } from '@/lib/catalog';
 import { compactRange, today } from '@/lib/format';
 import type { DirectoryGuide, Event, Region } from '@/lib/types';
 import { space, useWide } from '@/theme';
@@ -24,7 +24,14 @@ export function generateMetadata(): Metadata {
 /** The public Guide directory: opted in, with an account and a licence our team has checked. */
 export default function Guides() {
   const wide = useWide();
-  const guides = useGuideDirectory();
+  const { userId } = useAuth();
+  // A Host can narrow the list to guides free on one of their treks' dates.
+  const hosted = useHostedEvents(userId ?? '');
+  const mine = userId
+    ? (hosted.data ?? []).filter((e) => e.status === 'open' && e.guide_slot === 'open' && e.start_date > today())
+    : [];
+  const [forTrek, setForTrek] = useState<Event | null>(null);
+  const guides = useGuideDirectory(forTrek ? { start: forTrek.start_date, end: forTrek.end_date } : null);
   const [region, setRegion] = useState<Region | 'all'>('all');
   const all = guides.data ?? [];
   const shown = region === 'all' ? all : all.filter((g) => g.regions.includes(region));
@@ -43,20 +50,38 @@ export default function Guides() {
               and read their reviews before you trek together.
             </T>
           </View>
+          <Card style={{ padding: space[5], gap: space[2], flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'flex-start', justifyContent: 'space-between' }}>
+            <View style={{ gap: 2, flexShrink: 1 }}>
+              <T v="strong">Are you a licensed guide?</T>
+              <T v="small" tone="text2">Add your licence. Then you can offer to guide treks, and Hosts can invite you.</T>
+            </View>
+            <Button label="Join as a guide" size="sm" variant="secondary" onPress={() => router.push('/guide')} />
+          </Card>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
             <Chip label="All regions" selected={region === 'all'} onPress={() => setRegion('all')} />
             {REGIONS.map((r) => (
               <Chip key={r.id} label={r.short} selected={region === r.id} onPress={() => setRegion(r.id)} />
             ))}
           </View>
+          {mine.length ? (
+            <View style={{ gap: space[2] }}>
+              <T v="label">Free on your trek&apos;s dates</T>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+                <Chip label="Any dates" selected={!forTrek} onPress={() => setForTrek(null)} />
+                {mine.map((e) => (
+                  <Chip key={e.id} label={`${e.title} · ${compactRange(e.start_date, e.end_date)}`} selected={forTrek?.id === e.id} onPress={() => setForTrek(e)} />
+                ))}
+              </View>
+            </View>
+          ) : null}
           {guides.isLoading ? (
             <Loading />
           ) : guides.error ? (
             <ErrorNote message={`Could not load guides. ${guides.error.message}`} />
           ) : shown.length === 0 ? (
             <Empty
-              title={all.length ? 'No guides listed here yet' : 'No guides listed yet'}
-              body="Are you a licensed guide? Add your licence from your profile, and once it is checked you can list yourself here."
+              title={forTrek ? 'No listed guides are free on those dates' : all.length ? 'No guides listed here yet' : 'No guides listed yet'}
+              body="Once a guide's licence is checked, they can list themselves here."
             />
           ) : (
             <View style={{ gap: space[4] }}>
@@ -69,6 +94,17 @@ export default function Guides() {
       </Page>
     </View>
   );
+}
+
+/** "8 years guiding · up to 5,364 m · usually $30 a day" */
+function portfolioLine(g: DirectoryGuide) {
+  return [
+    g.years_guiding != null ? `${g.years_guiding} year${g.years_guiding === 1 ? '' : 's'} guiding` : null,
+    g.max_altitude_m ? `up to ${g.max_altitude_m.toLocaleString()} m` : null,
+    g.day_rate_usd ? `usually $${g.day_rate_usd} a day` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 function GuideEntry({ guide }: { guide: DirectoryGuide }) {
@@ -99,6 +135,7 @@ function GuideEntry({ guide }: { guide: DirectoryGuide }) {
               .filter(Boolean)
               .join(' · ') || 'Nepal'}
           </T>
+          {portfolioLine(guide) ? <T v="small" tone="text2">{portfolioLine(guide)}</T> : null}
           <T v="small" tone="text3">
             {guide.completed === 1 ? '1 trek completed' : `${guide.completed} treks completed`}
             {guide.reviews ? ` · ${guide.would_again} of ${guide.reviews} would trek with ${first} again` : ' · no reviews yet'}
@@ -106,6 +143,10 @@ function GuideEntry({ guide }: { guide: DirectoryGuide }) {
         </View>
       </View>
       {guide.about ? <T>{guide.about}</T> : null}
+      {guide.routes.length ? (
+        <T v="small" tone="text2">Knows {ROUTES.filter((r) => guide.routes.includes(r.key)).map((r) => r.name).join(', ')}</T>
+      ) : null}
+      {guide.certificates.length ? <T v="small" tone="text2">Certificates (self-declared): {guide.certificates.join(', ')}</T> : null}
       {isMe ? null : offering ? (
         <OfferPlace guide={guide} onClose={() => setOffering(false)} />
       ) : (

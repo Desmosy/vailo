@@ -2,9 +2,20 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Avatar, Badge, Button, Card, Chip, ErrorNote, Input, SectionTitle, T } from '@/components/ui';
-import { useAttendanceMarker, useMarkAttendance, useMyReviews, useWriteReview } from '@/lib/api';
+import {
+  useAttendanceMarker,
+  useCompaniesICanHostFor,
+  useEventCompanies,
+  useMarkAttendance,
+  useMyGuide,
+  useMyCompanyReviews,
+  useMyReviews,
+  useWriteCompanyReview,
+  useWriteReview,
+  type EventCompany,
+} from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { REVIEW_TAGS } from '@/lib/catalog';
+import { COMPANY_REVIEW_TAGS, REVIEW_TAGS } from '@/lib/catalog';
 import { eventState } from '@/lib/event';
 import { addDays, shortDate, today } from '@/lib/format';
 import type { Event } from '@/lib/types';
@@ -23,6 +34,7 @@ export function AfterTrek({ event }: { event: Event }) {
     <>
       <Attendance event={event} />
       {s.isPast ? <Reviews event={event} /> : null}
+      {s.isPast ? <CompanyReviews event={event} /> : null}
     </>
   );
 }
@@ -215,6 +227,109 @@ function ReviewForm({ event, subject, onDone }: { event: Event; subject: Subject
               { onSuccess: onDone },
             )
           }
+        />
+        <Button label="Not now" size="sm" variant="ghost" onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// reviewing the companies that worked on the trek
+// ---------------------------------------------------------------------------
+
+const ROLE = { posted: 'ran the trek', guide: 'sent the guide', porters: 'sent the porters' } as const;
+
+function CompanyReviews({ event }: { event: Event }) {
+  const { userId } = useAuth();
+  const s = eventState(event, userId);
+  const closes = addDays(event.end_date, 30);
+  const me = s.going.find((m) => m.user_id === userId);
+  const iWent = s.isGuide ? event.guide_assignment?.attendance !== 'no_show' : me?.attendance !== 'no_show';
+  const open = iWent && today() <= closes;
+  const companies = useEventCompanies(event.id, open);
+  const mine = useMyCompanyReviews(event.id, userId);
+  // The database refuses a review of a company you run or guide for, so don't offer one.
+  const myGuide = useMyGuide(userId);
+  const own = new Set(useCompaniesICanHostFor(userId, myGuide.data?.id ?? null).map((c) => c.id));
+  const reviewable = (companies.data ?? []).filter((c) => !own.has(c.company_id));
+  const [writing, setWriting] = useState<string | null>(null);
+  if (!open || !reviewable.length) return null;
+
+  return (
+    <View>
+      <SectionTitle sub={`Would you use them again? Your review shows on the company's page with your first name. Open until ${shortDate(closes)}.`}>
+        Review the company
+      </SectionTitle>
+      <View style={{ gap: space[3] }}>
+        {reviewable.map((c) => {
+          const done = (mine.data ?? []).find((r) => r.company_id === c.company_id);
+          return (
+            <Card key={c.company_id} style={{ padding: space[4], gap: space[3] }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
+                <View style={{ flex: 1 }}>
+                  <T v="strong">{c.company_name}</T>
+                  <T v="small" tone="text2">{c.roles.map((r) => ROLE[r]).join(', ').replace(/^./, (x) => x.toUpperCase())}</T>
+                </View>
+                {done ? (
+                  <Badge label={done.would_again ? 'Would use again' : 'Would not use again'} tone={done.would_again ? 'green' : 'neutral'} />
+                ) : writing === c.company_id ? null : (
+                  <Button label="Review" size="sm" variant="secondary" onPress={() => setWriting(c.company_id)} />
+                )}
+              </View>
+              {!done && writing === c.company_id ? <CompanyReviewForm event={event} company={c} onDone={() => setWriting(null)} /> : null}
+            </Card>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+function CompanyReviewForm({ event, company, onDone }: { event: Event; company: EventCompany; onDone: () => void }) {
+  const t = useTheme();
+  const write = useWriteCompanyReview(event.id);
+  const [again, setAgain] = useState<'yes' | 'no' | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
+  const [body, setBody] = useState('');
+
+  function toggle(tag: string) {
+    setTags((cur) => (cur.includes(tag) ? cur.filter((x) => x !== tag) : cur.length >= 3 ? cur : [...cur, tag]));
+  }
+
+  return (
+    <View style={{ gap: space[3] }}>
+      <T v="label">Would you use {company.company_name} again?</T>
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Chip label="Yes" selected={again === 'yes'} onPress={() => setAgain('yes')} />
+        <Chip label="No" selected={again === 'no'} onPress={() => setAgain('no')} />
+      </View>
+      <T v="label">Up to 3 that fit ({tags.length}/3)</T>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+        {[...COMPANY_REVIEW_TAGS.good, ...COMPANY_REVIEW_TAGS.bad].map((tag) => (
+          <Chip key={tag} label={tag} selected={tags.includes(tag)} onPress={() => toggle(tag)} />
+        ))}
+      </View>
+      <Input
+        multiline
+        accessibilityLabel="A few words, optional"
+        placeholder="How were the guide, porters and planning? Optional"
+        value={body}
+        onChangeText={setBody}
+        maxLength={1000}
+        style={{ minHeight: 72, backgroundColor: t.bg }}
+      />
+      <View style={{ backgroundColor: t.pill, borderRadius: radius.md, padding: space[3] }}>
+        <T v="small" tone="text2">It shows on the company&apos;s page straight away, with your first name. You can&apos;t change it after sending.</T>
+      </View>
+      <ErrorNote message={write.error?.message} />
+      <View style={{ flexDirection: 'row', gap: space[2] }}>
+        <Button
+          label="Send review"
+          size="sm"
+          disabled={!again}
+          loading={write.isPending}
+          onPress={() => write.mutate({ companyId: company.company_id, wouldAgain: again === 'yes', tags, body: body.trim() }, { onSuccess: onDone })}
         />
         <Button label="Not now" size="sm" variant="ghost" onPress={onDone} />
       </View>

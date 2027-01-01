@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 
+import { PublicGuideCard } from '@/components/GuideDashboard';
 import { ProfilePosts } from '@/components/ProfilePosts';
 import { ProfileHeader } from '@/components/ProfileHeader';
 import { TopBar } from '@/components/TopBar';
@@ -102,6 +103,7 @@ export default function UserPage() {
               </View>
             ) : null}
             {blocked ? null : <ProfilePosts userId={id} />}
+            <PublicGuideCard profileId={id} />
             <ReviewsAbout userId={id} />
             <Hosted userId={id} />
           </View>

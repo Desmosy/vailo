@@ -22,6 +22,8 @@ const KINDS: Record<string, { label: string; group: Group; tone: Tone; todo?: st
   member_left: { label: 'Someone left', group: 'requests', tone: 'neutral' },
   followed_hosts: { label: 'Someone you follow', group: 'place', tone: 'blue', todo: 'Open the trek to ask to join' },
   invited: { label: 'Invite', group: 'place', tone: 'blue', todo: 'Open the trek to join' },
+  company: { label: 'Guides and porters', group: 'changes', tone: 'blue' },
+  guide_matches: { label: 'Treks for you', group: 'place', tone: 'blue', todo: 'Open your Guide dashboard to offer' },
   reconfirm: { label: 'Reconfirm', group: 'place', tone: 'amber', todo: 'Open the trek to answer' },
   request_approved: { label: 'You are in', group: 'place', tone: 'green' },
   request_declined: { label: 'Not this time', group: 'place', tone: 'neutral' },
@@ -54,6 +56,11 @@ const FILTERS: { id: Group | 'all'; label: string }[] = [
   { id: 'account', label: 'Account' },
 ];
 
+/** Treks that fit a Guide, or a company that added them: both open the guide page. */
+function guideNote(note: Notification) {
+  return note.kind === 'guide_matches' || (note.kind === 'company' && note.title.includes('as one of their guides'));
+}
+
 function Row({ note }: { note: Notification }) {
   const t = useTheme();
   const k = kindOf(note);
@@ -63,7 +70,7 @@ function Row({ note }: { note: Notification }) {
       accessibilityRole="link"
       onPress={() =>
         // A Join Request opens a chat with the person who asked, where the Host can answer.
-        router.push(note.kind === 'request_new' && note.actor_id ? `/chat/dm/${note.actor_id}` : note.event_id ? `/t/${note.event_id}` : '/profile')
+        router.push(note.kind === 'request_new' && note.actor_id ? `/chat/dm/${note.actor_id}` : note.event_id ? `/t/${note.event_id}` : guideNote(note) ? '/guide' : '/profile')
       }
       style={pstyle(({ hovered }) => [styles.row, { backgroundColor: hovered ? t.soft : 'transparent' }])}>
       <View style={{ width: 10, paddingTop: 7 }}>
@@ -82,7 +89,7 @@ function Row({ note }: { note: Notification }) {
             {note.body}
           </T>
         ) : null}
-        {k.todo && note.event_id ? (
+        {k.todo && (note.event_id || note.kind === 'guide_matches') ? (
           <T v="label" style={{ textDecorationLine: 'underline' }}>
             {k.todo}
           </T>

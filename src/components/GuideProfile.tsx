@@ -3,12 +3,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { EventGrid } from '@/components/EventGrid';
+import { FreeDates, Portfolio, TreksForMe } from '@/components/GuideDashboard';
 import { LicenceBadge, OfferCard } from '@/components/GuideSection';
-import { Button, Card, Chip, ErrorNote, Field, Input, SectionTitle, Segmented, T } from '@/components/ui';
-import { useGuideAssignments, useMyGuide, useMyGuideOffers, useRegisterGuide, useSetGuideListing } from '@/lib/api';
-import { REGIONS } from '@/lib/catalog';
+import { PhoneField, phoneOk } from '@/components/PhoneField';
+import { Button, Card, ErrorNote, Field, Input, SectionTitle, Segmented, T } from '@/components/ui';
+import { useGuideAssignments, useMyGuide, useMyGuideOffers, useRegisterGuide } from '@/lib/api';
 import { rangeLabel } from '@/lib/format';
-import type { Guide, Profile, Region } from '@/lib/types';
+import type { Guide, Profile } from '@/lib/types';
 import { space } from '@/theme';
 
 type Gender = NonNullable<Guide['gender']> | 'unsaid';
@@ -21,15 +22,15 @@ const GENDERS: { value: Gender; label: string }[] = [
 ];
 
 /** "I'm a guide" on your own profile: add a licence, then see invites, offers and treks you guide. */
-export function MyGuideCard({ profile }: { profile: Profile }) {
+export function MyGuideCard({ profile, startOpen = false }: { profile: Profile; startOpen?: boolean }) {
   const guide = useMyGuide(profile.id);
   if (guide.isLoading) return null;
-  return guide.data ? <GuideHome guide={guide.data} /> : <RegisterGuide profile={profile} />;
+  return guide.data ? <GuideHome guide={guide.data} /> : <RegisterGuide profile={profile} startOpen={startOpen} />;
 }
 
-function RegisterGuide({ profile }: { profile: Profile }) {
+function RegisterGuide({ profile, startOpen }: { profile: Profile; startOpen: boolean }) {
   const register = useRegisterGuide();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   const [licence, setLicence] = useState('');
   const [name, setName] = useState(profile.name);
   const [phone, setPhone] = useState('');
@@ -51,7 +52,7 @@ function RegisterGuide({ profile }: { profile: Profile }) {
     <Card style={{ padding: space[5], gap: space[4] }}>
       <T v="h3">Your guide licence</T>
       <T v="small" tone="text2">
-        If a host already added you by your licence number, this links that record to your account.
+        Add your licence and we will check it. Then you can offer to guide treks, and Hosts can invite you.
       </T>
       <Field label="Licence number">
         <Input accessibilityLabel="Licence number" value={licence} onChangeText={setLicence} autoCapitalize="characters" maxLength={40} />
@@ -59,9 +60,12 @@ function RegisterGuide({ profile }: { profile: Profile }) {
       <Field label="Name on the licence">
         <Input accessibilityLabel="Name on the licence" value={name} onChangeText={setName} maxLength={80} />
       </Field>
-      <Field label="Phone" hint="Only our team and hosts of treks you guide see it">
-        <Input accessibilityLabel="Phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
+      <Field label="Phone" hint="Needed. Only our team, your companies and Hosts of treks you guide see it.">
+        <PhoneField accessibilityLabel="Phone" value={phone} onChange={setPhone} defaultCountry={profile.country ?? 'NP'} />
       </Field>
+      {phone.trim() && !phoneOk(phone) ? (
+        <T v="small" tone="red">That phone number does not look right. Check the country code and the number.</T>
+      ) : null}
       <Field label="Gender" hint="Shown on treks you guide. Some groups ask for a female guide.">
         <Segmented value={gender} onChange={setGender} options={GENDERS} />
       </Field>
@@ -70,13 +74,13 @@ function RegisterGuide({ profile }: { profile: Profile }) {
         <Button
           label="Send for checking"
           size="sm"
-          disabled={licence.trim().length < 3 || name.trim().length < 2}
+          disabled={licence.trim().length < 3 || name.trim().length < 2 || !phoneOk(phone)}
           loading={register.isPending}
           onPress={() =>
             register.mutate({ licence, name: name.trim(), phone: phone.trim(), gender: gender === 'unsaid' ? null : gender })
           }
         />
-        <Button label="Cancel" size="sm" variant="ghost" onPress={() => setOpen(false)} />
+        {startOpen ? null : <Button label="Cancel" size="sm" variant="ghost" onPress={() => setOpen(false)} />}
       </View>
     </Card>
   );
@@ -87,6 +91,7 @@ function GuideHome({ guide }: { guide: Guide }) {
   const guiding = useGuideAssignments(guide.id);
   const invites = (offers.data ?? []).filter((o) => o.direction === 'invite');
   const sent = (offers.data ?? []).filter((o) => o.direction === 'offer');
+  const active = guide.licence_status !== 'rejected' && !guide.suspended_at;
 
   return (
     <View style={{ gap: space[6] }}>
@@ -102,15 +107,8 @@ function GuideHome({ guide }: { guide: Guide }) {
               ? `Licence ${guide.licence_number}. We are checking it. You can already offer to guide; hosts will see it is being checked.`
               : `We could not confirm licence ${guide.licence_number}. Contact us if you think this is a mistake.`}
         </T>
-        <Button
-          label="Find treks looking for a guide"
-          size="sm"
-          variant="secondary"
-          style={{ alignSelf: 'flex-start', marginTop: space[2] }}
-          onPress={() => router.push('/')}
-        />
       </Card>
-      {guide.licence_status === 'verified' && !guide.suspended_at ? <DirectoryListing guide={guide} /> : null}
+      {active ? <TreksForMe guide={guide} /> : null}
       {invites.length > 0 ? (
         <View style={{ gap: space[3] }}>
           <SectionTitle>Invites to guide</SectionTitle>
@@ -133,6 +131,8 @@ function GuideHome({ guide }: { guide: Guide }) {
           <EventGrid events={guiding.data!} />
         </View>
       ) : null}
+      {active ? <FreeDates guide={guide} /> : null}
+      <Portfolio guide={guide} />
     </View>
   );
 }
@@ -162,85 +162,6 @@ export function StaffCard() {
         Reports, guide licences, citizenship cards, appeals, strikes and bans, medical info releases and the log.
       </T>
       <Button label="Open the staff area" size="sm" variant="secondary" style={{ alignSelf: 'flex-start' }} onPress={() => router.push('/staff')} />
-    </Card>
-  );
-}
-
-/** The Guide's own entry in the public Guide directory: off until they turn it on. */
-function DirectoryListing({ guide }: { guide: Guide }) {
-  const save = useSetGuideListing();
-  const [editing, setEditing] = useState(false);
-  const [regions, setRegions] = useState<Region[]>(guide.regions);
-  const [languages, setLanguages] = useState(guide.languages.join(', '));
-  const [about, setAbout] = useState(guide.about);
-
-  const values = (listed: boolean) => ({
-    listed,
-    regions,
-    languages: languages.split(',').map((l) => l.trim()).filter(Boolean),
-    about,
-  });
-
-  if (!editing) {
-    return (
-      <Card style={{ padding: space[5], gap: space[2] }}>
-        <T v="h3">{guide.listed ? 'You are in the Guide directory' : 'Be found in the Guide directory'}</T>
-        <T v="small" tone="text2">
-          {guide.listed
-            ? 'Anyone can see your name, photo, regions, languages, completed treks and reviews. Hosts can invite you to their treks from there.'
-            : 'A public list of licensed guides. Hosts looking for a guide can invite you from it. It is off until you turn it on.'}
-        </T>
-        <View style={{ flexDirection: 'row', gap: space[2], marginTop: space[2], flexWrap: 'wrap' }}>
-          <Button label={guide.listed ? 'Edit my listing' : 'Set up my listing'} size="sm" variant="secondary" onPress={() => setEditing(true)} />
-          {guide.listed ? (
-            <>
-              <Button label="See the directory" size="sm" variant="ghost" onPress={() => router.push('/guides')} />
-              <Button label="Take me off" size="sm" variant="ghost" loading={save.isPending} onPress={() => save.mutate(values(false))} />
-            </>
-          ) : null}
-        </View>
-        <ErrorNote message={save.error?.message} />
-      </Card>
-    );
-  }
-
-  return (
-    <Card style={{ padding: space[5], gap: space[4] }}>
-      <T v="h3">Your directory listing</T>
-      <Field label="Regions you guide in">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          {REGIONS.map((r) => {
-            const on = regions.includes(r.id);
-            return (
-              <Chip
-                key={r.id}
-                label={r.short}
-                selected={on}
-                onPress={() => setRegions((cur) => (on ? cur.filter((x) => x !== r.id) : [...cur, r.id]))}
-              />
-            );
-          })}
-        </View>
-      </Field>
-      <Field label="Languages you speak">
-        <Input autoComplete="off" placeholder="Nepali, English" value={languages} onChangeText={setLanguages} maxLength={200} />
-      </Field>
-      <Field label="About you">
-        <Input
-          autoComplete="off"
-          multiline
-          placeholder="How long you have guided, what you like to walk, what groups say about you."
-          value={about}
-          onChangeText={setAbout}
-          maxLength={500}
-          style={{ minHeight: 100 }}
-        />
-      </Field>
-      <ErrorNote message={save.error?.message} />
-      <View style={{ flexDirection: 'row', gap: space[2] }}>
-        <Button label={guide.listed ? 'Save' : 'List me'} loading={save.isPending} onPress={() => save.mutate(values(true), { onSuccess: () => setEditing(false) })} />
-        <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
-      </View>
     </Card>
   );
 }

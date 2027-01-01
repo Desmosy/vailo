@@ -78,7 +78,7 @@ export default function ArticlePage() {
               </Card>
             ) : null}
             <Markdown source={article.body} showChecks={article.status === 'draft'} />
-            {route ? <OpenEvents routeKey={route.key} name={route.name} /> : null}
+            {route ? <OpenEvents routeKey={route.key} name={route.name} slug={article.slug} /> : null}
           </View>
         )}
       </Page>
@@ -87,7 +87,7 @@ export default function ArticlePage() {
 }
 
 /** The Route's open Events. Loaded in the browser, so the list is always current. */
-function OpenEvents({ routeKey, name }: { routeKey: string; name: string }) {
+function OpenEvents({ routeKey, name, slug }: { routeKey: string; name: string; slug: string }) {
   const events = useEvents();
   const open = (events.data ?? []).filter((e) => e.route_key === routeKey).slice(0, 6);
   return (
@@ -104,7 +104,7 @@ function OpenEvents({ routeKey, name }: { routeKey: string; name: string }) {
       )}
       <View style={{ flexDirection: 'row', gap: space[2] }}>
         <Button label="Host this trek" onPress={() => router.push('/create')} />
-        <Button label="See all treks" variant="secondary" onPress={() => router.push('/')} />
+        <Button label={`All ${name} groups`} variant="secondary" onPress={() => router.push(`/treks/${slug}`)} />
       </View>
     </View>
   );

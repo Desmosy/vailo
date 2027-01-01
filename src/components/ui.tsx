@@ -144,11 +144,11 @@ export function Badge({
   );
 }
 
-/** The tick beside a name: our team checked this person's ID. */
-export function VerifiedTick({ size = 16 }: { size?: number }) {
+/** The tick beside a name: our team checked this person's ID, or a company's registration. */
+export function VerifiedTick({ size = 16, what = 'their ID' }: { size?: number; what?: string }) {
   const t = useTheme();
   return (
-    <View accessibilityRole="image" accessibilityLabel="Verified" {...web({ title: 'Verified: our team checked their ID' })}>
+    <View accessibilityRole="image" accessibilityLabel="Verified" {...web({ title: `Verified: our team checked ${what}` })}>
       {/* "verify" by moon studio from Noun Project, tinted green. */}
       <Image source={require('../../assets/images/verified.png')} tintColor={t.green} style={{ width: size * 1.15, height: size * 1.15 }} contentFit="contain" />
     </View>
@@ -279,6 +279,11 @@ export function Input({ style, ...props }: TextInputProps & { ref?: Ref<Componen
       )}
     </View>
   );
+}
+
+/** Whole numbers only: letters and signs are dropped as they're typed, and a pasted "12.50" keeps the 12. */
+export function NumberInput({ onChangeText, ...props }: Omit<TextInputProps, 'keyboardType' | 'onChangeText'> & { onChangeText: (v: string) => void }) {
+  return <Input {...props} keyboardType="number-pad" onChangeText={(v) => onChangeText(v.replace(/\..*$/, '').replace(/\D/g, ''))} />;
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

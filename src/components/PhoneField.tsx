@@ -27,7 +27,7 @@ export function splitPhone(value: string, fallback: string): { country: string; 
 }
 
 export function joinPhone(country: string, number: string) {
-  const value = number.trim().replace(/[(). -]/g, '');
+  const value = number.replace(/[^\d+]/g, '');
   if (!value) return '';
   if (!value.startsWith('+')) return `+${DIAL[country]} ${value}`;
   const parsed = splitPhone(value, country);
@@ -139,4 +139,26 @@ export function PhoneField({
       </Sheet>
     </View>
   );
+}
+
+/**
+ * Whether a number looks real. The same rule as phone_ok in the database:
+ * Nepal (+977, or no code) takes a 10-digit mobile starting 96, 97 or 98, or an
+ * 8-digit landline with its area code; any other country 6 to 12 digits.
+ */
+export function phoneOk(value: string): boolean {
+  const v = value.trim();
+  if (!v) return false;
+  const clean = (s: string) => s.replace(/[\s().-]/g, '');
+  if (/^\+977(\s|$)/.test(v) || !v.startsWith('+')) {
+    return /^(9[678]\d{8}|0?[1-8]\d{7})$/.test(clean(v.replace(/^\+977/, '')));
+  }
+  const m = /^\+\d{1,4}\s(.*)$/.exec(v);
+  return !!m && /^\d{6,12}$/.test(clean(m[1]));
+}
+
+/** What to tell someone about the number they typed, or null when it is fine. */
+export function phoneProblem(value: string, required = true): string | null {
+  if (!value.trim()) return required ? 'Add a phone number.' : null;
+  return phoneOk(value) ? null : 'That phone number does not look right. Check the country code and the number.';
 }

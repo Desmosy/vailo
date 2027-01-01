@@ -2,8 +2,9 @@ import { Link } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { CompanyName } from '@/components/CompanyName';
 import { BadgeCheck } from '@/components/Icon';
-import { Badge, Button, Card, Chip, ErrorNote, Field, Input, SectionTitle, T } from '@/components/ui';
+import { Badge, Button, Card, Chip, ErrorNote, Field, Input, NumberInput, SectionTitle, T } from '@/components/ui';
 import {
   useEventGuideOffers,
   useGuideMyEvent,
@@ -18,8 +19,10 @@ import {
 } from '@/lib/api';
 import { useAuth, useRequireAuth } from '@/lib/auth';
 import { GUIDE_REMINDER } from '@/lib/catalog';
+import { PhoneField, phoneProblem } from '@/components/PhoneField';
 import { useRecordLine } from '@/components/Record';
 import { eventState } from '@/lib/event';
+import { MAX_TREK_FEE, feeProblem } from '@/lib/format';
 import type { Event, Guide, GuideOffer } from '@/lib/types';
 import { radius, space, useTheme } from '@/theme';
 
@@ -95,6 +98,7 @@ function AssignedGuide({ event }: { event: Event }) {
         <T v="h3">{guide.name}</T>
         <LicenceBadge guide={guide} />
       </View>
+      {event.guide_assignment?.company ? <CompanyName company={event.guide_assignment.company} prefix="With" v="small" /> : null}
       <T v="small" tone="text2">
         {s.guideRate == null
           ? 'Fee not set yet.'
@@ -155,6 +159,7 @@ function HostGuideActions({ event, offers, myGuide }: { event: Event; offers: Gu
                 label="Save fee"
                 size="sm"
                 loading={setFee.isPending}
+                disabled={!!feeProblem(rate, MAX_TREK_FEE)}
                 onPress={() => setFee.mutate(next, { onSuccess: () => setEditingFee(false) })}
               />
               <Button label="Never mind" size="sm" variant="ghost" onPress={() => setEditingFee(false)} />
@@ -200,7 +205,7 @@ function HostGuideActions({ event, offers, myGuide }: { event: Event; offers: Gu
     <View style={{ gap: space[5] }}>
       {fromGuides.length > 0 ? (
         <View style={{ gap: space[3] }}>
-          <T v="label">{fromGuides.length === 1 ? 'A guide offered to take this trek' : `${fromGuides.length} guides offered`}</T>
+          <T v="label">{fromGuides.length === 1 ? 'A guide was offered for this trek' : `${fromGuides.length} guides offered`}</T>
           {fromGuides.map((o) => (
             <OfferCard key={o.id} offer={o} eventId={event.id} answer />
           ))}
@@ -225,6 +230,7 @@ function HostGuideActions({ event, offers, myGuide }: { event: Event; offers: Gu
             label="I will guide this trek"
             size="sm"
             style={{ alignSelf: 'flex-start' }}
+            disabled={!!feeProblem(rate, MAX_TREK_FEE)}
             onPress={() => self.mutate(parseRate(rate))}
             loading={self.isPending}
           />
@@ -246,6 +252,7 @@ function InviteGuide({ event }: { event: Event }) {
   const [rate, setRate] = useState('');
   const [gender, setGender] = useState<Guide['gender']>(null);
   const [done, setDone] = useState<string | null>(null);
+  const phoneIssue = phoneProblem(phone, false);
 
   if (!open) {
     return (
@@ -288,7 +295,7 @@ function InviteGuide({ event }: { event: Event }) {
           {picks.map((g) => (
             <Chip
               key={g.id}
-              label={g.name}
+              label={picks.some((o) => o.id !== g.id && o.name === g.name) ? `${g.name} (${g.licence_number})` : g.name}
               selected={licence === g.licence_number}
               onPress={() => {
                 setLicence(g.licence_number);
@@ -305,7 +312,7 @@ function InviteGuide({ event }: { event: Event }) {
         <Input accessibilityLabel="Guide's name" value={name} onChangeText={setName} maxLength={80} />
       </Field>
       <Field label="Phone" hint="Only you and our team see it">
-        <Input accessibilityLabel="Guide's phone" value={phone} onChangeText={setPhone} keyboardType="phone-pad" maxLength={30} />
+        <PhoneField accessibilityLabel="Guide's phone" value={phone} onChange={setPhone} defaultCountry="NP" />
       </Field>
       <Field
         label="Guide's gender"
@@ -317,14 +324,14 @@ function InviteGuide({ event }: { event: Event }) {
         </View>
       </Field>
       <RateInput value={rate} onChange={setRate} />
-      <ErrorNote message={invite.error?.message} />
+      <ErrorNote message={phoneIssue ?? invite.error?.message} />
       {done ? (
         <T v="small" tone="green">
           {done}
         </T>
       ) : null}
       <View style={{ flexDirection: 'row', gap: space[2] }}>
-        <Button label="Send" size="sm" onPress={send} loading={invite.isPending} disabled={licence.trim().length < 3} />
+        <Button label="Send" size="sm" onPress={send} loading={invite.isPending} disabled={licence.trim().length < 3 || !!phoneIssue || !!feeProblem(rate, MAX_TREK_FEE)} />
         <Button label="Close" size="sm" variant="ghost" onPress={() => setOpen(false)} />
       </View>
     </Card>
@@ -398,6 +405,7 @@ function GuideViewerActions({ event, offers, myGuide }: { event: Event; offers: 
         label="Send offer"
         size="sm"
         style={{ alignSelf: 'flex-start' }}
+        disabled={!!feeProblem(rate, MAX_TREK_FEE)}
         onPress={() => requireAuth(() => offer.mutate(parseRate(rate)))}
         loading={offer.isPending}
       />
@@ -415,14 +423,14 @@ function Box({ children }: { children: ReactNode }) {
 function RateInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <Field label="Guide fee for the whole trek (USD)" hint="Optional. The group pays the guide directly.">
-      <Input
+      <NumberInput
         accessibilityLabel="Guide fee for the whole trek in US dollars"
         placeholder="Optional"
-        keyboardType="number-pad"
         value={value}
-        onChangeText={(v) => onChange(v.replace(/\D/g, ''))}
+        onChangeText={onChange}
         maxLength={5}
       />
+      <ErrorNote message={feeProblem(value, MAX_TREK_FEE)} />
     </Field>
   );
 }
@@ -457,6 +465,7 @@ export function OfferCard({
           <LicenceBadge guide={offer.guide} />
         </View>
       )}
+      {offer.company ? <CompanyName company={offer.company} prefix="Offered by" v="small" /> : null}
       <T v="small" tone="text2">
         {offer.rate_usd == null ? 'No fee proposed yet.' : `Proposed fee ${dollars(offer.rate_usd)} for the whole trek.`}
       </T>

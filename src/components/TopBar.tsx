@@ -11,6 +11,7 @@ import { setFilters, useFilters } from '@/lib/filters';
 import { HEADER, font, sans, space, useTheme, useWide, web } from '@/theme';
 
 import { Menu } from './Menu';
+import { useWorkLinks } from './MyCompaniesCard';
 import { Avatar, Button, T } from './ui';
 import { Tap } from './Motion';
 
@@ -82,13 +83,16 @@ const ACCOUNT = [
 /** Your photo in the header opens the account menu. */
 function AccountMenu() {
   const { profile, signOut } = useAuth();
+  const work = useWorkLinks(profile?.id ?? null);
   if (!profile) return null;
+  // Guides and company managers get their pages in the menu, before Sign out.
+  const options = [...ACCOUNT.slice(0, -1), ...work.map((w) => ({ value: w.path.slice(1), label: w.label })), ACCOUNT[ACCOUNT.length - 1]];
   const pick = (v: string) => {
     if (v === 'out') signOut().then(() => router.navigate('/'), signOutFailed);
     else router.navigate(`/${v}` as never);
   };
   return (
-    <Menu options={ACCOUNT} value="" onChange={pick} label="Your account" width={220}>
+    <Menu options={options} value="" onChange={pick} label="Your account" width={220}>
       {() => <Avatar person={profile} size={38} />}
     </Menu>
   );

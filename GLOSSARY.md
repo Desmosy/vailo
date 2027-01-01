@@ -60,6 +60,10 @@ _Avoid_: Major edit, material change
 A member or the Guide saying they are still coming, asked after a Big change and 3 days before the start (or on approval, if that is closer than 3 days). A member has 24 hours to answer; after that their place is released with no Strike. Dropping out before reconfirming has no penalty; after reconfirming it counts as a no-show.
 _Avoid_: RSVP, check in, confirm attendance
 
+**Reply Pledge**:
+A Host's explicit promise to Synoh, recorded by Staff, to approve or decline Join Requests within 24 hours during the pilot. Private, never shown to members, and breaking it brings no Strike. It does not change when a Join Request expires.
+_Avoid_: Pilot host, response guarantee, SLA
+
 **Join Request**:
 A person's ask to join an Event, waiting on the Host. It is waitlisted, approved, declined, expired or withdrawn.
 _Avoid_: Application, pending membership
@@ -118,15 +122,38 @@ _Avoid_: Punishment, suspension (except a Guide's suspended badge)
 Whether each member and the Guide made it on an Event: completed or no-show, marked by the Host, or by the Guide once the Host's 7 days run out. Unmarked means unrecorded.
 _Avoid_: Check-in (that is a safety record), turnout
 
+**Synoh Meeting**:
+A member's completed Attendance on an Event where they say they trekked with someone they first connected with through Synoh for that Event. At most one per member per Event; the Host and the Guide are never asked. It is what the pilot counts as success.
+_Avoid_: Match, outing, meetup
+
 ## People
 
 **Local**:
-A Nepali citizen, as shown by the ID they verify with.
+A person who says they are a Nepali citizen. Confirmed when they are Verified with a Nepali ID; unknown when they haven't said.
 _Avoid_: Resident, Nepali user
 
 **Visitor**:
 Anyone who is not a Local.
 _Avoid_: Foreigner, tourist, international user
+
+**Company**:
+A trekking company with a public page, run by one or more managers. It posts Events, lists the Guides it works with, offers them to Events, and answers Porter Requests. Staff check its registration and give it a tick; an unchecked Company can still do everything, and Staff can remove a bad one. No money moves through Synoh.
+
+**Company Review**:
+A verdict on a Company from someone who went on a trek it worked on (posted it, sent its Guide, or sent Porters): would use it again or not, up to three tags, and optional words. Same window as a Review, but it shows on the Company page at once, with the reviewer's first name. The Company's own managers and Guides can't write one; Staff can remove one.
+_Avoid_: Company rating
+
+**Manager Invite**:
+How someone becomes a Company manager. A manager types their email; Synoh emails them a link that only the account with that email can accept, once, within 7 days. There is no shared manager link.
+_Avoid_: Agency, operator, business account
+
+**Company Guide**:
+A Guide a Company works with, added by licence number. A Guide with an account confirms it; either side can end it. A Guide can be with several Companies and still freelance: an offer the Guide makes is freelance, an offer the Company makes is the Company's, and the Guide Assignment keeps whose it was.
+_Avoid_: Employee, staff guide
+
+**Company Event**:
+An Event a Company posted. Its Host is still one named person, a manager or one of the Company's confirmed Guides, and the Event shows the Company's name.
+_Avoid_: Package, tour
 
 **Staff**:
 A member of the Synoh team who reviews licences and ID, handles reports, Strikes and appeals, releases Medical Info, and watches how the app is doing.
@@ -135,6 +162,18 @@ _Avoid_: Admin, moderator, ops
 **Test account**:
 An account made by the team for trying the app, not a real person. Left out of every count and list Staff see unless they ask for it, as are Staff's own accounts.
 _Avoid_: Seed user, fake account, dummy
+
+**Claim link**:
+How Staff hand a trek to an organiser they found elsewhere. Staff fill in the trek as a draft, which is not an Event, and send its link. The organiser signs in, checks or changes it, and posts it as its Host under the usual rules. The link works once, for 14 days or until the start date, whichever is first. Only Staff can see that Synoh set the trek up.
+_Avoid_: Handover invite, transfer, ghost-hosting
+
+**Test Event**:
+An Event whose Host is a Test account. Nothing else makes an Event a test: a real person's Event that looks fake is handled by Removal or moderation, not by calling it a test. Only Staff, Test accounts and the Event's existing members can see it, and only Staff and Test accounts can join it.
+_Avoid_: Sample trek, demo trek, fake event
+
+**Activation**:
+A new account's first real step within 7 days of signing up: hosting an Event, sending a Join Request that reaches the Host, or joining directly. Joining a Waitlist does not count.
+_Avoid_: Active (that is about Last seen), conversion, onboarding
 
 **Last seen**:
 When a person last used the app while signed in. Only the person and Staff can see it.
@@ -184,6 +223,14 @@ _Avoid_: Story, photo, update
 A tall image of an upcoming Event, made for Instagram and Facebook Stories, carrying the Event's link. Members get one that says they are going; everyone else gets one inviting people to join.
 _Avoid_: Poster, flyer, share image
 
+**Placement**:
+A link made by Staff for one source, campaign and creative, such as one Instagram post in one week. It points at a page in the app and never grants access to anything. Not the share link a member gets with a Story Card.
+_Avoid_: Campaign link, UTM, ad
+
+**Acquisition source**:
+The one Placement or member referral credited with bringing in a new account, set once when they sign up and never changed. Unknown when nothing can be credited.
+_Avoid_: Attribution, referrer, channel
+
 ## Route Packs
 
 **Route Pack**:
@@ -199,14 +246,22 @@ A Host's ask for beds for their group at one Teahouse on one night. Staff phone 
 _Avoid_: Booking, reservation
 
 **Porter Request**:
-A Host's ask for a number of Porters for an Event's dates. Staff find the Porters and confirm who is coming. The group pays the Porters directly.
+A Host's ask for a number of Porters for an Event's dates. Companies answer it with Porter Offers and the Host picks one. Staff find Porters by phone for any request still open after 48 hours. The group pays the Porters directly.
 _Avoid_: Porter booking, hire
+
+**Porter Offer**:
+A Company's answer to a Porter Request: how many Porters, who to call, and optionally a daily rate. The Host picks one, which closes the request. Porters are not listed by name.
+_Avoid_: Porter quote, porter booking
 
 **Custom route**:
 The Host's own list of stops for one Event that follows no Route. It belongs to that Event only and is never reused or checked by Staff. Planned alongside Route Packs, not launched.
 _Avoid_: User route, own route, itinerary
 
 ## Articles
+
+**Route page**:
+A lasting public page for one Route that has a published Article, at /treks/<slug>, written for people searching the web: the Route's facts, common questions, and its open Events, loaded when someone visits. Route pages, not single Events, go in the sitemap.
+_Avoid_: Landing page, SEO page
 
 **Article**:
 A public piece of writing by the Synoh team, written for people searching the web, such as a Route's days and permits or how to choose a trek. One about a Route lists its open Events.

@@ -149,6 +149,9 @@ async function load(link: Link): Promise<CardData | null> {
     .eq('id', id)
     .maybeSingle();
   if (!e) return null;
+  // A Test Event (ADR 0004) looks the same as one that no longer exists.
+  const { data: isTest } = await db.rpc('event_is_test', { p_event: id });
+  if (isTest) return null;
 
   const [{ data: going }, { data: assignment }] = await Promise.all([
     db.from('memberships').select('user_id').eq('event_id', id).eq('status', 'going'),
